@@ -119,9 +119,6 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         return
 
     chat_id = update.effective_chat.id
-    file = await context.bot.get_file(voice.file_id)
-    audio_bytes = await file.download_as_bytearray()
-    text = await transcribe_voice(bytes(audio_bytes))
 
     async with async_session_factory() as session:
         tenant, _user = await get_or_create_tenant(
@@ -134,6 +131,10 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             msg = GATE_MESSAGES.get(tenant.onboarding_step, GATE_MESSAGES["new"])
             await context.bot.send_message(chat_id=chat_id, text=msg)
             return
+
+        file = await context.bot.get_file(voice.file_id)
+        audio_bytes = await file.download_as_bytearray()
+        text = await transcribe_voice(bytes(audio_bytes))
 
         # Try memo pipeline first
         memo_summary = await process_voice_memo(session, tenant.id, text)

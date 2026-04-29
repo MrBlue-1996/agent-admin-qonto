@@ -3,12 +3,14 @@
 import asyncio
 import logging
 import uuid
+from urllib.parse import quote
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
 from src.models.proxy import ProxyConnection
+from src.models.tenant import Tenant, User
 
 logger = logging.getLogger(__name__)
 
@@ -26,8 +28,8 @@ async def build_railway_messages(session: AsyncSession, tenant_id: uuid.UUID) ->
     template_url = (
         f"{settings.railway_template_url}"
         f"?envs=SHARED_TOKEN,CENTRAL_WS_URL"
-        f"&SHARED_TOKEN={proxy.shared_token}"
-        f"&CENTRAL_WS_URL={ws_url}/ws/{tenant_id}"
+        f"&SHARED_TOKEN={quote(proxy.shared_token, safe='')}"
+        f"&CENTRAL_WS_URL={quote(f'{ws_url}/ws/{tenant_id}', safe='')}"
     )
 
     return [
@@ -48,14 +50,10 @@ async def send_onboarding_messages(bot, session: AsyncSession, tenant_id: uuid.U
         await bot.send_message(chat_id=chat_id, text=msg)
 
 
-from src.models.tenant import Tenant, User
-
 
 async def activate_tenant_on_proxy_connect(session: AsyncSession, tenant_id_str: str, bot) -> None:
     """Activate tenant and notify when proxy connects for the first time."""
-    import uuid as _uuid
-
-    tenant_uuid = _uuid.UUID(tenant_id_str)
+    tenant_uuid = uuid.UUID(tenant_id_str)
 
     result = await session.execute(select(Tenant).where(Tenant.id == tenant_uuid))
     tenant = result.scalar_one_or_none()
