@@ -45,3 +45,31 @@ async def send_onboarding_messages(bot, session: AsyncSession, tenant_id: uuid.U
     messages = await build_railway_messages(session, tenant_id)
     for msg in messages:
         await bot.send_message(chat_id=chat_id, text=msg)
+
+
+from src.models.tenant import Tenant, User
+
+
+async def activate_tenant_on_proxy_connect(session: AsyncSession, tenant_id_str: str, bot) -> None:
+    """Activate tenant and notify when proxy connects for the first time."""
+    import uuid as _uuid
+
+    tenant_uuid = _uuid.UUID(tenant_id_str)
+
+    result = await session.execute(select(Tenant).where(Tenant.id == tenant_uuid))
+    tenant = result.scalar_one_or_none()
+    if tenant is None or tenant.onboarding_step != "paid":
+        return
+
+    tenant.onboarding_step = "active"
+    await session.commit()
+
+    user_result = await session.execute(select(User).where(User.tenant_id == tenant_uuid))
+    user = user_result.scalar_one_or_none()
+    if user is None:
+        return
+
+    await bot.send_message(
+        chat_id=user.telegram_user_id,
+        text="Connecte ! Ton proxy Qonto est operationnel. Envoie-moi ton premier vocal.",
+    )

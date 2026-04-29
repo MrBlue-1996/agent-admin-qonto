@@ -219,3 +219,48 @@ async def test_send_onboarding_messages_sends_three_messages():
     calls = mock_bot.send_message.call_args_list
     assert len(calls) == 3
     assert "Paiement" in calls[0].kwargs["text"]
+
+
+@pytest.mark.asyncio
+async def test_proxy_first_connection_activates_tenant(db_session):
+    from src.telegram.onboarding import activate_tenant_on_proxy_connect
+
+    tenant = Tenant(name="ProxyTest", onboarding_step="paid")
+    db_session.add(tenant)
+    await db_session.flush()
+    user = User(telegram_user_id=77777, first_name="Proxy", tenant_id=tenant.id)
+    db_session.add(user)
+    proxy = ProxyConnection(tenant_id=tenant.id, shared_token="tok_proxy", is_connected=False)
+    db_session.add(proxy)
+    await db_session.commit()
+
+    mock_bot = MagicMock()
+    mock_bot.send_message = AsyncMock()
+
+    await activate_tenant_on_proxy_connect(db_session, str(tenant.id), mock_bot)
+
+    await db_session.refresh(tenant)
+    assert tenant.onboarding_step == "active"
+    mock_bot.send_message.assert_called_once()
+    assert "Connect" in mock_bot.send_message.call_args.kwargs["text"]
+
+
+@pytest.mark.asyncio
+async def test_proxy_connection_ignores_already_active(db_session):
+    from src.telegram.onboarding import activate_tenant_on_proxy_connect
+
+    tenant = Tenant(name="Already", onboarding_step="active")
+    db_session.add(tenant)
+    await db_session.flush()
+    user = User(telegram_user_id=88888, first_name="Active", tenant_id=tenant.id)
+    db_session.add(user)
+    proxy = ProxyConnection(tenant_id=tenant.id, shared_token="tok_active", is_connected=True)
+    db_session.add(proxy)
+    await db_session.commit()
+
+    mock_bot = MagicMock()
+    mock_bot.send_message = AsyncMock()
+
+    await activate_tenant_on_proxy_connect(db_session, str(tenant.id), mock_bot)
+
+    mock_bot.send_message.assert_not_called()
