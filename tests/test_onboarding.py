@@ -306,3 +306,52 @@ async def test_reminder_skipped_when_already_active(db_session):
     await schedule_setup_reminder(db_session, tenant.id, mock_bot, delay_seconds=0)
 
     mock_bot.send_message.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# Task 6: Gate handlers for non-active tenants
+# ---------------------------------------------------------------------------
+
+from src.telegram.handlers import handle_message
+
+
+@pytest.mark.asyncio
+async def test_handle_message_blocked_for_paid_user():
+    update = _make_update()
+    update.message = MagicMock()
+    update.message.text = "Cree un devis"
+    context = _make_context()
+    tenant = _make_tenant("paid")
+    user = MagicMock()
+    mock_factory, _ = _mock_session_factory()
+
+    with (
+        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
+        patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value="should not run")) as mock_agent,
+        patch("src.telegram.handlers.async_session_factory", mock_factory),
+    ):
+        await handle_message(update, context)
+
+    mock_agent.assert_not_called()
+    call_kwargs = context.bot.send_message.call_args.kwargs
+    assert "proxy" in call_kwargs["text"].lower() or "/start" in call_kwargs["text"]
+
+
+@pytest.mark.asyncio
+async def test_handle_message_allowed_for_active_user():
+    update = _make_update()
+    update.message = MagicMock()
+    update.message.text = "Bonjour"
+    context = _make_context()
+    tenant = _make_tenant("active")
+    user = MagicMock()
+    mock_factory, _ = _mock_session_factory()
+
+    with (
+        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
+        patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value="Reponse")) as mock_agent,
+        patch("src.telegram.handlers.async_session_factory", mock_factory),
+    ):
+        await handle_message(update, context)
+
+    mock_agent.assert_called_once()

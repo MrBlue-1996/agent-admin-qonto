@@ -79,6 +79,13 @@ async def handle_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             )
 
 
+GATE_MESSAGES = {
+    "new": "Tu n'as pas encore d'abonnement. Tape /start pour commencer.",
+    "payment_pending": "Ton paiement est en attente. Tape /start pour obtenir le lien de paiement.",
+    "paid": "Ton proxy Qonto n'est pas encore connecte. Tape /start pour revoir les instructions.",
+}
+
+
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not update.message or not update.effective_user or not update.effective_chat:
         return
@@ -92,6 +99,12 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             update.effective_user.id,
             update.effective_user.first_name or "inconnu",
         )
+
+        if tenant.onboarding_step != "active":
+            msg = GATE_MESSAGES.get(tenant.onboarding_step, GATE_MESSAGES["new"])
+            await context.bot.send_message(chat_id=chat_id, text=msg)
+            return
+
         response = await run_agent(session, tenant.id, text)
 
     await context.bot.send_message(chat_id=chat_id, text=response)
@@ -116,6 +129,11 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             update.effective_user.id,
             update.effective_user.first_name or "inconnu",
         )
+
+        if tenant.onboarding_step != "active":
+            msg = GATE_MESSAGES.get(tenant.onboarding_step, GATE_MESSAGES["new"])
+            await context.bot.send_message(chat_id=chat_id, text=msg)
+            return
 
         # Try memo pipeline first
         memo_summary = await process_voice_memo(session, tenant.id, text)
