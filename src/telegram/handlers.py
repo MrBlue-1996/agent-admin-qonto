@@ -3,6 +3,7 @@ from telegram.ext import ContextTypes
 
 from src.agent.loop import run_agent
 from src.agent.tools.transcribe import transcribe_voice
+from src.billing.stripe_checkout import create_checkout_session
 from src.config import settings
 from src.db import async_session_factory
 from src.rag.entity_detector import should_index
@@ -34,12 +35,48 @@ async def process_voice_memo(session, tenant_id, transcription: str) -> str | No
 
 
 async def handle_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    first_name = update.effective_user.first_name if update.effective_user else "inconnu"
+    if not update.effective_user or not update.effective_chat:
+        return
+
     chat_id = update.effective_chat.id
-    await context.bot.send_message(
-        chat_id=chat_id,
-        text=f"Bienvenue {first_name} ! Je suis ton assistant Qonto. Envoie-moi un message texte ou vocal.",
-    )
+    first_name = update.effective_user.first_name or "inconnu"
+
+    async with async_session_factory() as session:
+        tenant, _user = await get_or_create_tenant(
+            session,
+            update.effective_user.id,
+            first_name,
+        )
+
+        step = tenant.onboarding_step
+
+        if step in ("new", "payment_pending"):
+            if step == "new":
+                tenant.onboarding_step = "payment_pending"
+                await session.commit()
+
+            checkout_url = await create_checkout_session(update.effective_user.id)
+            await context.bot.send_message(
+                chat_id=chat_id,
+                text=f"Bienvenue {first_name} ! Je suis ton assistant Qonto.",
+            )
+            await context.bot.send_message(
+                chat_id=chat_id,
+                text=f"Pour commencer, active ton abonnement ici :\n{checkout_url}",
+            )
+
+        elif step == "paid":
+            from src.telegram.onboarding import build_railway_messages
+
+            messages = await build_railway_messages(session, tenant.id)
+            for msg in messages:
+                await context.bot.send_message(chat_id=chat_id, text=msg)
+
+        elif step == "active":
+            await context.bot.send_message(
+                chat_id=chat_id,
+                text=f"Bienvenue {first_name} ! Ton assistant Qonto est pret. Envoie-moi un message texte ou vocal.",
+            )
 
 
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
