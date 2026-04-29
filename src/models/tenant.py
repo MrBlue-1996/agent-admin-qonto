@@ -13,6 +13,7 @@ class Tenant(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(255))
+    onboarding_step: Mapped[str] = mapped_column(String(30), default="new")
 
     users: Mapped[list["User"]] = relationship("User", back_populates="tenant")
 
