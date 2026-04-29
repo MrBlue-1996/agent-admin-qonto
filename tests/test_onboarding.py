@@ -264,3 +264,45 @@ async def test_proxy_connection_ignores_already_active(db_session):
     await activate_tenant_on_proxy_connect(db_session, str(tenant.id), mock_bot)
 
     mock_bot.send_message.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# Task 5: schedule_setup_reminder
+# ---------------------------------------------------------------------------
+
+from src.telegram.onboarding import schedule_setup_reminder
+
+
+@pytest.mark.asyncio
+async def test_reminder_fires_when_still_paid(db_session):
+    tenant = Tenant(name="Remind", onboarding_step="paid")
+    db_session.add(tenant)
+    await db_session.flush()
+    user = User(telegram_user_id=66666, first_name="Lazy", tenant_id=tenant.id)
+    db_session.add(user)
+    await db_session.commit()
+
+    mock_bot = MagicMock()
+    mock_bot.send_message = AsyncMock()
+
+    await schedule_setup_reminder(db_session, tenant.id, mock_bot, delay_seconds=0)
+
+    mock_bot.send_message.assert_called_once()
+    assert "proxy" in mock_bot.send_message.call_args.kwargs["text"].lower()
+
+
+@pytest.mark.asyncio
+async def test_reminder_skipped_when_already_active(db_session):
+    tenant = Tenant(name="Fast", onboarding_step="active")
+    db_session.add(tenant)
+    await db_session.flush()
+    user = User(telegram_user_id=44444, first_name="Quick", tenant_id=tenant.id)
+    db_session.add(user)
+    await db_session.commit()
+
+    mock_bot = MagicMock()
+    mock_bot.send_message = AsyncMock()
+
+    await schedule_setup_reminder(db_session, tenant.id, mock_bot, delay_seconds=0)
+
+    mock_bot.send_message.assert_not_called()

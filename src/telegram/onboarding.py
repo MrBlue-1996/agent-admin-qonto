@@ -1,5 +1,6 @@
 """Onboarding message builders and reminder logic."""
 
+import asyncio
 import logging
 import uuid
 
@@ -72,4 +73,36 @@ async def activate_tenant_on_proxy_connect(session: AsyncSession, tenant_id_str:
     await bot.send_message(
         chat_id=user.telegram_user_id,
         text="Connecte ! Ton proxy Qonto est operationnel. Envoie-moi ton premier vocal.",
+    )
+
+
+async def schedule_setup_reminder(
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    bot,
+    delay_seconds: int = 3600,
+) -> None:
+    """Wait, then send a one-shot reminder if tenant is still in 'paid' state.
+
+    In production, callers must provide a fresh session (not one that was open before the delay).
+    The _schedule_onboarding_reminder helper in webhooks.py creates a fresh session.
+    The delay_seconds=0 path (tests) works with any session.
+    """
+    if delay_seconds > 0:
+        await asyncio.sleep(delay_seconds)
+
+    result = await session.execute(select(Tenant).where(Tenant.id == tenant_id))
+    tenant = result.scalar_one_or_none()
+    if tenant is None or tenant.onboarding_step != "paid":
+        return
+
+    user_result = await session.execute(select(User).where(User.tenant_id == tenant_id))
+    user = user_result.scalar_one_or_none()
+    if user is None:
+        return
+
+    await bot.send_message(
+        chat_id=user.telegram_user_id,
+        text="Tu n'as pas encore connecte ton proxy Qonto. "
+        "Tape /start pour revoir les instructions de deploiement Railway.",
     )
