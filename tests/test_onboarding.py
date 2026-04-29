@@ -122,3 +122,100 @@ async def test_start_active_user_sends_welcome():
 
     call_kwargs = context.bot.send_message.call_args.kwargs
     assert "Bienvenue" in call_kwargs["text"]
+
+
+# ---------------------------------------------------------------------------
+# Task 3: build_railway_messages
+# ---------------------------------------------------------------------------
+
+from src.telegram.onboarding import build_railway_messages
+from src.models.proxy import ProxyConnection
+
+
+@pytest.mark.asyncio
+async def test_build_railway_messages_returns_instructions(db_session):
+    from src.models.tenant import Tenant
+
+    tenant = Tenant(name="Test")
+    db_session.add(tenant)
+    await db_session.flush()
+
+    proxy = ProxyConnection(
+        tenant_id=tenant.id,
+        shared_token="tok_abc123",
+        is_connected=False,
+    )
+    db_session.add(proxy)
+    await db_session.commit()
+
+    messages = await build_railway_messages(db_session, tenant.id)
+
+    assert len(messages) == 2
+    assert "railway" in messages[0].lower()
+    assert "tok_abc123" in messages[0]
+    assert "QONTO" in messages[1].upper()
+
+
+# ---------------------------------------------------------------------------
+# Task 3: checkout webhook creates ProxyConnection
+# ---------------------------------------------------------------------------
+
+from src.billing.webhooks import handle_stripe_webhook
+from src.models.subscription import Subscription
+from src.models.tenant import Tenant, User
+
+
+@pytest.mark.asyncio
+async def test_checkout_webhook_sets_paid_and_creates_proxy(db_session):
+    tenant = Tenant(name="WebhookTest", onboarding_step="payment_pending")
+    db_session.add(tenant)
+    await db_session.flush()
+    user = User(telegram_user_id=55555, first_name="WH", tenant_id=tenant.id)
+    db_session.add(user)
+    await db_session.commit()
+
+    fake_event = MagicMock()
+    fake_event.type = "checkout.session.completed"
+    fake_event.data.object = {
+        "metadata": {"telegram_user_id": "55555", "plan": "solo"},
+        "customer": "cus_wh",
+        "subscription": "sub_wh",
+    }
+
+    with patch("src.billing.webhooks.stripe.Webhook.construct_event", return_value=fake_event):
+        await handle_stripe_webhook(b"payload", "sig_header", db_session)
+
+    await db_session.refresh(tenant)
+    assert tenant.onboarding_step == "paid"
+
+    from sqlalchemy import select
+    result = await db_session.execute(
+        select(ProxyConnection).where(ProxyConnection.tenant_id == tenant.id)
+    )
+    proxy = result.scalar_one_or_none()
+    assert proxy is not None
+    assert len(proxy.shared_token) > 20
+
+
+# ---------------------------------------------------------------------------
+# Task 3: send_onboarding_messages
+# ---------------------------------------------------------------------------
+
+from src.telegram.onboarding import send_onboarding_messages
+
+
+@pytest.mark.asyncio
+async def test_send_onboarding_messages_sends_three_messages():
+    mock_bot = MagicMock()
+    mock_bot.send_message = AsyncMock()
+    mock_session = AsyncMock()
+
+    with patch(
+        "src.telegram.onboarding.build_railway_messages",
+        new=AsyncMock(return_value=["msg1", "msg2"]),
+    ):
+        await send_onboarding_messages(mock_bot, mock_session, uuid.uuid4(), chat_id=123)
+
+    calls = mock_bot.send_message.call_args_list
+    assert len(calls) == 3
+    assert "Paiement" in calls[0].kwargs["text"]
