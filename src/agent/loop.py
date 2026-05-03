@@ -5,8 +5,67 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agent.context import build_context
 from src.agent.router import select_model
+from src.agent.tools.qonto_clients import (
+    qonto_client_create,
+    qonto_client_find,
+    qonto_client_update,
+)
 from src.config import settings
 from src.models.conversation import ConversationMessage
+
+TOOLS: list[dict] = [
+    {
+        "name": "qonto_client_find",
+        "description": "Search Qonto clients by name.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "Client name to search for"},
+            },
+            "required": ["name"],
+        },
+    },
+    {
+        "name": "qonto_client_create",
+        "description": "Create a new Qonto client. Requires user confirmation.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "client_data": {
+                    "type": "object",
+                    "description": "Client data (name, kind, email, etc.)",
+                },
+            },
+            "required": ["client_data"],
+        },
+    },
+    {
+        "name": "qonto_client_update",
+        "description": "Update an existing Qonto client. Requires user confirmation.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "client_id": {"type": "string", "description": "ID of the client to update"},
+                "update_data": {
+                    "type": "object",
+                    "description": "Fields to update on the client",
+                },
+            },
+            "required": ["client_id", "update_data"],
+        },
+    },
+]
+
+_TOOL_DISPATCH: dict = {
+    "qonto_client_find": qonto_client_find,
+    "qonto_client_create": qonto_client_create,
+    "qonto_client_update": qonto_client_update,
+}
+
+_WRITE_TOOLS: set[str] = {
+    "qonto_client_create",
+    "qonto_client_update",
+}
 
 
 async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: str) -> str:
