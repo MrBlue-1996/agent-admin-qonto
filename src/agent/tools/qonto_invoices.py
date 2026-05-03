@@ -97,3 +97,20 @@ async def qonto_mark_invoice_paid(tenant_id: str, invoice_id: str) -> dict:
     if response.error:
         return {"error": response.error}
     return response.data
+
+
+async def qonto_cancel_invoice(tenant_id: str, invoice_id: str) -> dict:
+    """Cancel a finalized invoice. IRREVERSIBLE — generates a credit note.
+
+    Only works on finalized invoices. Draft invoices cannot be cancelled.
+    Write operation — requires explicit confirmation with warning.
+    """
+    command = WSCommand(
+        id=str(uuid.uuid4()),
+        method="POST",
+        endpoint=f"/invoices/{invoice_id}/cancel",
+    )
+    response = await ws_manager.send_command(tenant_id, command)
+    if response.error:
+        return {"error": response.error}
+    return response.data
