@@ -1,12 +1,17 @@
 import asyncio
 import json
+import logging
 import uuid
 
 import anthropic
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.agent.client_enrichment import enrich_client_context_from_conversation
+from src.agent.client_enrichment import (
+    ENRICHABLE_TOOLS,
+    enrich_client_context_from_conversation,
+    enrich_client_context_from_tool,
+)
 from src.agent.context import build_context
 from src.agent.router import select_model
 from src.agent.tenant_enrichment import enrich_tenant_profile
@@ -364,6 +369,21 @@ def _extract_ref(tool_name: str, result: dict | list | str) -> str | None:
         return f"[ref:{tool_name} id={rid}, number={number}]"
     return f"[ref:{tool_name} id={rid}]"
 
+logger = logging.getLogger(__name__)
+
+
+def _maybe_enrich(tenant_id: str, tool_name: str, result: dict, session: AsyncSession) -> None:
+    if tool_name in ENRICHABLE_TOOLS and isinstance(result, dict) and "error" not in result:
+        task = asyncio.create_task(
+            enrich_client_context_from_tool(tenant_id, tool_name, result, session)
+        )
+        task.add_done_callback(_log_enrichment_error)
+
+
+def _log_enrichment_error(task: asyncio.Task) -> None:
+    if task.exception():
+        logger.warning("client_context enrichment failed: %s", task.exception())
+
 
 async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: str) -> str:
     history = await build_context(session, tenant_id)
@@ -412,6 +432,8 @@ async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: s
                 ref = _extract_ref(block.name, result)
                 if ref:
                     refs.append(ref)
+
+            _maybe_enrich(str(tenant_id), block.name, result, session)
 
             tool_results.append(
                 {
