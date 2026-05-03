@@ -1,3 +1,4 @@
+import json
 import uuid
 
 import anthropic
@@ -5,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agent.context import build_context
 from src.agent.router import select_model
+from src.agent.tools.export import export_data
 from src.agent.tools.qonto_clients import (
     qonto_client_create,
     qonto_client_find,
@@ -142,6 +144,18 @@ TOOLS: list[dict] = [
             "required": ["invoice_id"],
         },
     },
+    {
+        "name": "export_data",
+        "description": (
+            "Exporte toutes les données du tenant (memos et conversations) "
+            "dans un fichier ZIP envoyé via Telegram."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+        },
+    },
 ]
 
 _TOOL_DISPATCH: dict = {
@@ -155,6 +169,7 @@ _TOOL_DISPATCH: dict = {
     "qonto_cancel_invoice": lambda tenant_id, **kw: qonto_cancel_invoice(tenant_id, kw["invoice_id"]),
     "qonto_mark_invoice_paid": lambda tenant_id, **kw: qonto_mark_invoice_paid(tenant_id, kw["invoice_id"]),
     "qonto_get_invoice": lambda tenant_id, **kw: qonto_get_invoice(tenant_id, kw["invoice_id"]),
+    "export_data": export_data,
 }
 
 _WRITE_TOOLS: set[str] = {
@@ -169,7 +184,32 @@ _WRITE_TOOLS: set[str] = {
 }
 
 
-async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: str) -> str:
+async def _handle_tool_call(
+    tool_name: str,
+    tool_input: dict,
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    *,
+    bot=None,
+    chat_id: int | None = None,
+) -> str:
+    fn = _TOOL_DISPATCH[tool_name]
+    kwargs: dict = {"session": session, "tenant_id": tenant_id, **tool_input}
+    if tool_name == "export_data":
+        kwargs["bot"] = bot
+        kwargs["chat_id"] = chat_id
+    result = await fn(**kwargs)
+    return json.dumps(result, ensure_ascii=False)
+
+
+async def run_agent(
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    user_message: str,
+    *,
+    bot=None,
+    chat_id: int | None = None,
+) -> str:
     history = await build_context(session, tenant_id)
     model = select_model(user_message)
 
@@ -184,10 +224,45 @@ async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: s
             "Tu es un assistant Qonto pour freelances français. Tu aides à gérer devis, factures et memos business. "
             "Réponds en français. Sois concis et professionnel."
         ),
+        tools=TOOLS,
         messages=messages,
     )
 
-    assistant_text = response.content[0].text
+    while response.stop_reason == "tool_use":
+        tool_block = next(b for b in response.content if b.type == "tool_use")
+        tool_result = await _handle_tool_call(
+            tool_block.name,
+            tool_block.input,
+            session,
+            tenant_id,
+            bot=bot,
+            chat_id=chat_id,
+        )
+        messages.append({"role": "assistant", "content": response.content})
+        messages.append(
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": tool_block.id,
+                        "content": tool_result,
+                    }
+                ],
+            }
+        )
+        response = await client.messages.create(
+            model=model,
+            max_tokens=1024,
+            system=(
+                "Tu es un assistant Qonto pour freelances français. Tu aides à gérer devis, factures et memos business. "
+                "Réponds en français. Sois concis et professionnel."
+            ),
+            tools=TOOLS,
+            messages=messages,
+        )
+
+    assistant_text = next(b.text for b in response.content if hasattr(b, "text"))
 
     session.add(ConversationMessage(tenant_id=tenant_id, role="user", content=user_message))
     session.add(ConversationMessage(tenant_id=tenant_id, role="assistant", content=assistant_text))
