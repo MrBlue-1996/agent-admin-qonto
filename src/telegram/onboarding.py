@@ -1,18 +1,35 @@
 """Onboarding message builders and reminder logic."""
 
 import asyncio
+import json
 import logging
 import uuid
 from urllib.parse import quote
 
+import anthropic
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
 from src.models.proxy import ProxyConnection
 from src.models.tenant import Tenant, User
+from src.models.tenant_profile import TenantProfile
 
 logger = logging.getLogger(__name__)
+
+PROFILE_PROMPT = (
+    "Tu veux me donner quelques infos sur ton activité ? "
+    "Ça m'aidera à mieux t'assister. (Tu peux aussi dire 'plus tard')"
+)
+
+SKIP_KEYWORDS = {"plus tard", "non", "pas maintenant"}
+
+EXTRACTION_SYSTEM = (
+    "Extrais les informations business structurées du message utilisateur. "
+    "Retourne un JSON avec les clés pertinentes parmi : "
+    "activite, secteur, statut_juridique, nb_employes, localisation, services, notes. "
+    "Ne retourne que du JSON valide, sans texte autour."
+)
 
 
 async def build_railway_messages(session: AsyncSession, tenant_id: uuid.UUID) -> list[str]:
@@ -73,6 +90,9 @@ async def activate_tenant_on_proxy_connect(session: AsyncSession, tenant_id_str:
         text="Connecte ! Ton proxy Qonto est operationnel. Envoie-moi ton premier vocal.",
     )
 
+    if await should_prompt_profile(session, tenant_uuid):
+        await bot.send_message(chat_id=user.telegram_user_id, text=PROFILE_PROMPT)
+
 
 async def schedule_setup_reminder(
     session: AsyncSession,
@@ -104,3 +124,46 @@ async def schedule_setup_reminder(
         text="Tu n'as pas encore connecte ton proxy Qonto. "
         "Tape /start pour revoir les instructions de deploiement Railway.",
     )
+
+
+async def get_or_create_profile(session: AsyncSession, tenant_id: uuid.UUID) -> TenantProfile:
+    result = await session.execute(
+        select(TenantProfile).where(TenantProfile.tenant_id == tenant_id)
+    )
+    profile = result.scalar_one_or_none()
+    if profile is None:
+        profile = TenantProfile(tenant_id=tenant_id)
+        session.add(profile)
+        await session.flush()
+    return profile
+
+
+async def should_prompt_profile(session: AsyncSession, tenant_id: uuid.UUID) -> bool:
+    profile = await get_or_create_profile(session, tenant_id)
+    return not profile.profile_prompted
+
+
+async def extract_profile(description: str) -> dict:
+    client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
+    response = await client.messages.create(
+        model="claude-haiku-4-5-20251001",
+        max_tokens=512,
+        system=EXTRACTION_SYSTEM,
+        messages=[{"role": "user", "content": description}],
+    )
+    return json.loads(response.content[0].text)
+
+
+def is_skip_response(text: str) -> bool:
+    return text.strip().lower() in SKIP_KEYWORDS
+
+
+async def save_profile(
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    profile_data: dict | None,
+) -> None:
+    profile = await get_or_create_profile(session, tenant_id)
+    profile.profile_json = profile_data
+    profile.profile_prompted = True
+    await session.commit()
