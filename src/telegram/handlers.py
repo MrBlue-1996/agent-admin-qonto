@@ -6,8 +6,9 @@ from src.agent.tools.transcribe import transcribe_voice
 from src.billing.stripe_checkout import create_checkout_session
 from src.config import settings
 from src.db import async_session_factory
-from src.rag.entity_detector import should_index
+from src.rag.entity_detector import extract_entities, should_index
 from src.rag.indexer import index_text
+from src.rag.metadata_extractor import extract_metadata_with_summary
 from src.telegram.auth import get_or_create_tenant
 from src.telegram.onboarding import (
     PROFILE_PROMPT,
@@ -24,10 +25,22 @@ async def process_voice_memo(session, tenant_id, transcription: str) -> str | No
     if not should_index(transcription):
         return None
 
-    # Index in RAG
-    await index_text(session, tenant_id, transcription)
+    metadata = extract_entities(transcription)
+    summary: str | None = None
 
-    # Generate confirmatory summary
+    # LLM fallback when regex extraction is sparse
+    if len(metadata) <= 1:
+        llm_result = await extract_metadata_with_summary(transcription)
+        summary = llm_result.pop("summary", None)
+        metadata.update(llm_result)
+
+    metadata["source_type"] = metadata.get("source_type", "voice_memo")
+
+    await index_text(session, tenant_id, transcription, **metadata)
+
+    if summary:
+        return f"Note : {summary}" if not summary.startswith("Note") else summary
+
     client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
     response = await client.messages.create(
         model="claude-haiku-4-5-20251001",
