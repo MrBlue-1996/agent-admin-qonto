@@ -48,3 +48,8 @@ async def finalize_invoice(invoice_id: str, body: dict[str, Any] | None = None) 
 @router.post("/{invoice_id}/send")
 async def send_invoice(invoice_id: str, body: dict[str, Any] | None = None) -> dict:
     return await api_fetch("POST", f"{_ENDPOINT}/{invoice_id}/send", body=body or {})
+
+
+@router.post("/{invoice_id}/mark_paid")
+async def mark_invoice_paid(invoice_id: str, body: dict[str, Any] | None = None) -> dict:
+    return await api_fetch("POST", f"{_ENDPOINT}/{invoice_id}/mark_paid", body=body or {})

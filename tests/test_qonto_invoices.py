@@ -237,3 +237,43 @@ async def test_get_invoice_error_propagation():
         result = await qonto_get_invoice("tenant-1", "inv-1")
 
     assert result == {"error": "Proxy not connected"}
+
+
+# ---------------------------------------------------------------------------
+# qonto_mark_invoice_paid
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_mark_invoice_paid_sends_post():
+    """POST /invoices/{id}/mark_paid is called with no body."""
+    mock_response = WSResponse(id="any", status=200, data={"id": "inv-1", "status": "paid"})
+
+    with patch("src.agent.tools.qonto_invoices.ws_manager") as mock_ws:
+        mock_ws.send_command = AsyncMock(return_value=mock_response)
+
+        from src.agent.tools.qonto_invoices import qonto_mark_invoice_paid
+
+        result = await qonto_mark_invoice_paid("tenant-1", "inv-1")
+
+    tenant_called, command = mock_ws.send_command.call_args[0]
+    assert tenant_called == "tenant-1"
+    assert command.method == "POST"
+    assert command.endpoint == "/invoices/inv-1/mark_paid"
+    assert command.body is None
+    assert result == {"id": "inv-1", "status": "paid"}
+
+
+@pytest.mark.asyncio
+async def test_mark_invoice_paid_error_propagation():
+    """Error from ws_manager is surfaced as {'error': ...}."""
+    mock_response = WSResponse(id="any", status=503, error="Proxy not connected")
+
+    with patch("src.agent.tools.qonto_invoices.ws_manager") as mock_ws:
+        mock_ws.send_command = AsyncMock(return_value=mock_response)
+
+        from src.agent.tools.qonto_invoices import qonto_mark_invoice_paid
+
+        result = await qonto_mark_invoice_paid("tenant-1", "inv-1")
+
+    assert result == {"error": "Proxy not connected"}
