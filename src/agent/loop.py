@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agent.context import build_context
 from src.agent.router import select_model
+from src.agent.tools.company_search import search_company
 from src.agent.tools.export import export_data
 from src.agent.tools.qonto_clients import (
     qonto_client_create,
@@ -156,6 +157,20 @@ TOOLS: list[dict] = [
             "required": [],
         },
     },
+    {
+        "name": "search_company",
+        "description": (
+            "Recherche une entreprise française via l'API publique recherche-entreprises.api.gouv.fr. "
+            "Retourne nom, SIREN, SIRET, adresse et numéro de TVA intracommunautaire."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Nom de l'entreprise ou SIREN/SIRET"},
+            },
+            "required": ["query"],
+        },
+    },
 ]
 
 _TOOL_DISPATCH: dict = {
@@ -170,6 +185,7 @@ _TOOL_DISPATCH: dict = {
     "qonto_mark_invoice_paid": lambda tenant_id, **kw: qonto_mark_invoice_paid(tenant_id, kw["invoice_id"]),
     "qonto_get_invoice": lambda tenant_id, **kw: qonto_get_invoice(tenant_id, kw["invoice_id"]),
     "export_data": export_data,
+    "search_company": lambda tenant_id, **kw: search_company(kw["query"]),
 }
 
 _WRITE_TOOLS: set[str] = {
