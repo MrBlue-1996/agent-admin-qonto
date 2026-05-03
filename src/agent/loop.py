@@ -6,6 +6,7 @@ import anthropic
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.agent.client_enrichment import enrich_client_context_from_conversation
 from src.agent.context import build_context
 from src.agent.router import select_model
 from src.agent.tenant_enrichment import enrich_tenant_profile
@@ -454,6 +455,9 @@ async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: s
     ]
     asyncio.create_task(
         enrich_tenant_profile(tenant_id, last_exchange, current_profile, session)
+    )
+    asyncio.create_task(
+        enrich_client_context_from_conversation(tenant_id, messages, session)
     )
 
     return assistant_text
