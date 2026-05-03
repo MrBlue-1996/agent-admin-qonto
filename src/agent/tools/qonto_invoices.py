@@ -84,3 +84,16 @@ async def qonto_get_invoice(tenant_id: str, invoice_id: str) -> dict:
     if response.error:
         return {"error": response.error}
     return response.data
+
+
+async def qonto_mark_invoice_paid(tenant_id: str, invoice_id: str) -> dict:
+    """Mark an invoice as paid. Write operation — requires confirmation."""
+    command = WSCommand(
+        id=str(uuid.uuid4()),
+        method="POST",
+        endpoint=f"/invoices/{invoice_id}/mark_paid",
+    )
+    response = await ws_manager.send_command(tenant_id, command)
+    if response.error:
+        return {"error": response.error}
+    return response.data
