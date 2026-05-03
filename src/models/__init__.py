@@ -4,6 +4,7 @@ from src.models.memory import MemoryEmbedding
 from src.models.proxy import ProxyConnection
 from src.models.subscription import Subscription
 from src.models.tenant import Base, Tenant, User
+from src.models.tenant_profile import TenantProfile
 
 __all__ = [
     "Base",
@@ -13,5 +14,6 @@ __all__ = [
     "ProxyConnection",
     "Subscription",
     "Tenant",
+    "TenantProfile",
     "User",
 ]
