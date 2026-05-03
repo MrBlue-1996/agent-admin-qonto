@@ -99,3 +99,30 @@ async def test_product_create_sends_post():
         assert command.endpoint == "/products"
         assert command.body == {"name": "Widget Pro", "unit_price": 4900}
         assert result == {"id": "new-product-id"}
+
+
+@pytest.mark.asyncio
+async def test_client_update_sends_patch():
+    with patch("src.agent.tools.qonto_clients.ws_manager") as mock_ws:
+        mock_ws.send_command = AsyncMock(
+            return_value=WSResponse(id="test", status=200, data={"id": "client-42", "name": "Updated Corp"})
+        )
+        from src.agent.tools.qonto_clients import qonto_client_update
+
+        result = await qonto_client_update("tenant-1", "client-42", {"name": "Updated Corp"})
+
+        command = mock_ws.send_command.call_args[0][1]
+        assert command.method == "PATCH"
+        assert command.endpoint == "/clients/client-42"
+        assert command.body == {"name": "Updated Corp"}
+        assert result == {"id": "client-42", "name": "Updated Corp"}
+
+
+@pytest.mark.asyncio
+async def test_client_update_returns_error_on_proxy_failure():
+    with patch("src.agent.tools.qonto_clients.ws_manager") as mock_ws:
+        mock_ws.send_command = AsyncMock(return_value=WSResponse(id="test", status=503, error="Proxy not connected"))
+        from src.agent.tools.qonto_clients import qonto_client_update
+
+        result = await qonto_client_update("tenant-1", "client-42", {"name": "Fail"})
+        assert result == {"error": "Proxy not connected"}
