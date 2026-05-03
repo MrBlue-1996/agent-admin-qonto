@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from src.agent.loop import TOOLS, _TOOL_DISPATCH, _WRITE_TOOLS
 from src.websocket.protocol import WSResponse
 
 # ---------------------------------------------------------------------------
@@ -277,3 +278,82 @@ async def test_mark_invoice_paid_error_propagation():
         result = await qonto_mark_invoice_paid("tenant-1", "inv-1")
 
     assert result == {"error": "Proxy not connected"}
+
+
+# ---------------------------------------------------------------------------
+# qonto_cancel_invoice
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_cancel_invoice_sends_post():
+    """POST /invoices/{id}/cancel is called with no body."""
+    mock_response = WSResponse(id="any", status=200, data={"id": "inv-1", "status": "cancelled"})
+
+    with patch("src.agent.tools.qonto_invoices.ws_manager") as mock_ws:
+        mock_ws.send_command = AsyncMock(return_value=mock_response)
+
+        from src.agent.tools.qonto_invoices import qonto_cancel_invoice
+
+        result = await qonto_cancel_invoice("tenant-1", "inv-1")
+
+    tenant_called, command = mock_ws.send_command.call_args[0]
+    assert tenant_called == "tenant-1"
+    assert command.method == "POST"
+    assert command.endpoint == "/invoices/inv-1/cancel"
+    assert command.body is None
+    assert result == {"id": "inv-1", "status": "cancelled"}
+
+
+@pytest.mark.asyncio
+async def test_cancel_invoice_error_propagation():
+    """Error from ws_manager is surfaced as {'error': ...}."""
+    mock_response = WSResponse(id="any", status=503, error="Proxy not connected")
+
+    with patch("src.agent.tools.qonto_invoices.ws_manager") as mock_ws:
+        mock_ws.send_command = AsyncMock(return_value=mock_response)
+
+        from src.agent.tools.qonto_invoices import qonto_cancel_invoice
+
+        result = await qonto_cancel_invoice("tenant-1", "inv-1")
+
+    assert result == {"error": "Proxy not connected"}
+
+
+@pytest.mark.asyncio
+async def test_cancel_invoice_api_error():
+    """API-level error (e.g. invoice not finalized) is returned."""
+    mock_response = WSResponse(id="any", status=422, error="Invoice must be finalized before cancellation")
+
+    with patch("src.agent.tools.qonto_invoices.ws_manager") as mock_ws:
+        mock_ws.send_command = AsyncMock(return_value=mock_response)
+
+        from src.agent.tools.qonto_invoices import qonto_cancel_invoice
+
+        result = await qonto_cancel_invoice("tenant-1", "inv-draft")
+
+    assert result == {"error": "Invoice must be finalized before cancellation"}
+
+
+# ---------------------------------------------------------------------------
+# Tool registration in loop.py
+# ---------------------------------------------------------------------------
+
+
+def test_cancel_invoice_registered_in_tools():
+    """qonto_cancel_invoice appears in the TOOLS list with correct schema."""
+    tool_names = [t["name"] for t in TOOLS]
+    assert "qonto_cancel_invoice" in tool_names
+    tool = next(t for t in TOOLS if t["name"] == "qonto_cancel_invoice")
+    assert "invoice_id" in tool["parameters"]["properties"]
+    assert "invoice_id" in tool["parameters"]["required"]
+
+
+def test_cancel_invoice_in_tool_dispatch():
+    """qonto_cancel_invoice is wired in _TOOL_DISPATCH."""
+    assert "qonto_cancel_invoice" in _TOOL_DISPATCH
+
+
+def test_cancel_invoice_is_write_tool():
+    """qonto_cancel_invoice is classified as a write operation."""
+    assert "qonto_cancel_invoice" in _WRITE_TOOLS
