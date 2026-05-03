@@ -1,3 +1,4 @@
+from src.models.client_context import ClientContext
 from src.models.conversation import ConversationMessage
 from src.models.memory import MemoryEmbedding
 from src.models.proxy import ProxyConnection
@@ -6,10 +7,11 @@ from src.models.tenant import Base, Tenant, User
 
 __all__ = [
     "Base",
-    "Tenant",
-    "User",
+    "ClientContext",
     "ConversationMessage",
-    "Subscription",
     "MemoryEmbedding",
     "ProxyConnection",
+    "Subscription",
+    "Tenant",
+    "User",
 ]
