@@ -8,6 +8,7 @@ from src.agent.context import build_context
 from src.agent.router import select_model
 from src.agent.tools.company_search import search_company
 from src.agent.tools.export import export_data
+from src.agent.tools.memory import save_memo, search_memo
 from src.agent.tools.qonto_clients import (
     qonto_client_create,
     qonto_client_find,
@@ -22,65 +23,156 @@ from src.agent.tools.qonto_invoices import (
     qonto_send_invoice,
     qonto_update_invoice,
 )
+from src.agent.tools.qonto_products import qonto_product_create, qonto_product_find
+from src.agent.tools.qonto_quotes import (
+    qonto_create_quote,
+    qonto_get_quote,
+    qonto_list_quotes,
+    qonto_send_quote,
+    qonto_update_quote,
+    qonto_validate_quote,
+)
+from src.agent.tools.qonto_reports import (
+    qonto_list_invoices,
+    qonto_pending_payments,
+)
 from src.config import settings
 from src.models.conversation import ConversationMessage
 
-TOOLS: list[dict] = [
+SYSTEM_PROMPT = (
+    "Tu es un assistant Qonto pour freelances français. "
+    "Tu aides à gérer devis, factures et memos business. "
+    "Réponds en français. Sois concis et professionnel.\n\n"
+    "Règles:\n"
+    "1. Demande confirmation avant toute action d'écriture (création, envoi, finalisation).\n"
+    "2. Ne finalise jamais une facture sans confirmation explicite — c'est irréversible.\n"
+    "3. Résume toujours les montants TTC et HT quand tu présentes un devis ou une facture.\n"
+    "4. Si l'utilisateur mentionne un client par nom, utilise qonto_client_find pour résoudre l'ID.\n"
+    "5. Avant toute action sur un client/devis/facture, résous d'abord l'ID en utilisant "
+    "le tool list correspondant (qonto_client_find, qonto_list_quotes, qonto_list_invoices).\n"
+    "6. Quand l'utilisateur confirme une action, exécute-la sur l'élément existant identifié "
+    "— ne crée PAS un nouveau doublon."
+)
+
+TOOLS = [
     {
         "name": "qonto_client_find",
         "description": "Search Qonto clients by name.",
-        "parameters": {
+        "input_schema": {
             "type": "object",
-            "properties": {
-                "name": {"type": "string", "description": "Client name to search for"},
-            },
+            "properties": {"name": {"type": "string"}},
             "required": ["name"],
         },
     },
     {
         "name": "qonto_client_create",
-        "description": "Create a new Qonto client. Requires user confirmation.",
-        "parameters": {
+        "description": "Create a new Qonto client.",
+        "input_schema": {
             "type": "object",
-            "properties": {
-                "client_data": {
-                    "type": "object",
-                    "description": "Client data (name, kind, email, etc.)",
-                },
-            },
+            "properties": {"client_data": {"type": "object"}},
             "required": ["client_data"],
         },
     },
     {
         "name": "qonto_client_update",
         "description": "Update an existing Qonto client. Requires user confirmation.",
-        "parameters": {
+        "input_schema": {
             "type": "object",
             "properties": {
-                "client_id": {"type": "string", "description": "ID of the client to update"},
-                "update_data": {
-                    "type": "object",
-                    "description": "Fields to update on the client",
-                },
+                "client_id": {"type": "string"},
+                "update_data": {"type": "object"},
             },
             "required": ["client_id", "update_data"],
         },
     },
     {
-        "name": "qonto_create_invoice",
-        "description": "Create a new draft invoice. Requires user confirmation.",
-        "parameters": {
+        "name": "qonto_list_quotes",
+        "description": "List quotes with optional filters.",
+        "input_schema": {
             "type": "object",
             "properties": {
-                "invoice_data": {"type": "object"},
+                "status": {"type": "string"},
+                "client_id": {"type": "string"},
+                "page": {"type": "integer"},
             },
+        },
+    },
+    {
+        "name": "qonto_create_quote",
+        "description": "Create a new quote.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"quote_data": {"type": "object"}},
+            "required": ["quote_data"],
+        },
+    },
+    {
+        "name": "qonto_update_quote",
+        "description": "Update a draft quote.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "quote_id": {"type": "string"},
+                "update_data": {"type": "object"},
+            },
+            "required": ["quote_id", "update_data"],
+        },
+    },
+    {
+        "name": "qonto_get_quote",
+        "description": "Get a single quote by ID.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"quote_id": {"type": "string"}},
+            "required": ["quote_id"],
+        },
+    },
+    {
+        "name": "qonto_send_quote",
+        "description": "Send a quote by email.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "quote_id": {"type": "string"},
+                "send_data": {"type": "object"},
+            },
+            "required": ["quote_id", "send_data"],
+        },
+    },
+    {
+        "name": "qonto_validate_quote",
+        "description": "Validate a quote and create a draft invoice from it.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"quote_id": {"type": "string"}},
+            "required": ["quote_id"],
+        },
+    },
+    {
+        "name": "qonto_list_invoices",
+        "description": "List invoices with optional filters.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "status": {"type": "string"},
+                "client_id": {"type": "string"},
+                "page": {"type": "integer"},
+            },
+        },
+    },
+    {
+        "name": "qonto_create_invoice",
+        "description": "Create a new draft invoice.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"invoice_data": {"type": "object"}},
             "required": ["invoice_data"],
         },
     },
     {
         "name": "qonto_update_invoice",
         "description": "Update a draft invoice.",
-        "parameters": {
+        "input_schema": {
             "type": "object",
             "properties": {
                 "invoice_id": {"type": "string"},
@@ -90,20 +182,27 @@ TOOLS: list[dict] = [
         },
     },
     {
-        "name": "qonto_finalize_invoice",
-        "description": "Finalize a draft invoice. IRREVERSIBLE. Requires explicit confirmation.",
-        "parameters": {
+        "name": "qonto_get_invoice",
+        "description": "Get a single invoice by ID.",
+        "input_schema": {
             "type": "object",
-            "properties": {
-                "invoice_id": {"type": "string"},
-            },
+            "properties": {"invoice_id": {"type": "string"}},
+            "required": ["invoice_id"],
+        },
+    },
+    {
+        "name": "qonto_finalize_invoice",
+        "description": "Finalize a draft invoice. IRREVERSIBLE.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"invoice_id": {"type": "string"}},
             "required": ["invoice_id"],
         },
     },
     {
         "name": "qonto_send_invoice",
-        "description": "Send an invoice by email. Requires user confirmation.",
-        "parameters": {
+        "description": "Send an invoice by email.",
+        "input_schema": {
             "type": "object",
             "properties": {
                 "invoice_id": {"type": "string"},
@@ -114,35 +213,61 @@ TOOLS: list[dict] = [
     },
     {
         "name": "qonto_cancel_invoice",
-        "description": "Cancel a finalized invoice. IRREVERSIBLE — generates a credit note. Requires explicit confirmation.",
-        "parameters": {
+        "description": "Cancel a finalized invoice. IRREVERSIBLE — generates a credit note.",
+        "input_schema": {
             "type": "object",
-            "properties": {
-                "invoice_id": {"type": "string"},
-            },
+            "properties": {"invoice_id": {"type": "string"}},
             "required": ["invoice_id"],
         },
     },
     {
         "name": "qonto_mark_invoice_paid",
         "description": "Mark an invoice as paid.",
-        "parameters": {
+        "input_schema": {
             "type": "object",
-            "properties": {
-                "invoice_id": {"type": "string"},
-            },
+            "properties": {"invoice_id": {"type": "string"}},
             "required": ["invoice_id"],
         },
     },
     {
-        "name": "qonto_get_invoice",
-        "description": "Get a single invoice by ID.",
-        "parameters": {
+        "name": "qonto_product_find",
+        "description": "Search Qonto products/articles by name.",
+        "input_schema": {
             "type": "object",
-            "properties": {
-                "invoice_id": {"type": "string"},
-            },
-            "required": ["invoice_id"],
+            "properties": {"name": {"type": "string"}},
+            "required": ["name"],
+        },
+    },
+    {
+        "name": "qonto_product_create",
+        "description": "Create a new Qonto product/article.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"product_data": {"type": "object"}},
+            "required": ["product_data"],
+        },
+    },
+    {
+        "name": "qonto_pending_payments",
+        "description": "Calculate total pending payments.",
+        "input_schema": {"type": "object", "properties": {}},
+    },
+    {
+        "name": "save_memo",
+        "description": "Save text to tenant vector memory.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"text": {"type": "string"}},
+            "required": ["text"],
+        },
+    },
+    {
+        "name": "search_memo",
+        "description": "Search tenant vector memory.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"query": {"type": "string"}},
+            "required": ["query"],
         },
     },
     {
@@ -151,11 +276,7 @@ TOOLS: list[dict] = [
             "Exporte toutes les données du tenant (memos et conversations) "
             "dans un fichier ZIP envoyé via Telegram."
         ),
-        "parameters": {
-            "type": "object",
-            "properties": {},
-            "required": [],
-        },
+        "input_schema": {"type": "object", "properties": {}},
     },
     {
         "name": "search_company",
@@ -163,69 +284,83 @@ TOOLS: list[dict] = [
             "Recherche une entreprise française via l'API publique recherche-entreprises.api.gouv.fr. "
             "Retourne nom, SIREN, SIRET, adresse et numéro de TVA intracommunautaire."
         ),
-        "parameters": {
+        "input_schema": {
             "type": "object",
-            "properties": {
-                "query": {"type": "string", "description": "Nom de l'entreprise ou SIREN/SIRET"},
-            },
+            "properties": {"query": {"type": "string"}},
             "required": ["query"],
         },
     },
 ]
 
-_TOOL_DISPATCH: dict = {
-    "qonto_client_find": qonto_client_find,
-    "qonto_client_create": qonto_client_create,
-    "qonto_client_update": qonto_client_update,
-    "qonto_create_invoice": lambda tenant_id, **kw: qonto_create_invoice(tenant_id, kw["invoice_data"]),
-    "qonto_update_invoice": lambda tenant_id, **kw: qonto_update_invoice(tenant_id, kw["invoice_id"], kw["update_data"]),
-    "qonto_finalize_invoice": lambda tenant_id, **kw: qonto_finalize_invoice(tenant_id, kw["invoice_id"]),
-    "qonto_send_invoice": lambda tenant_id, **kw: qonto_send_invoice(tenant_id, kw["invoice_id"], kw["send_data"]),
-    "qonto_cancel_invoice": lambda tenant_id, **kw: qonto_cancel_invoice(tenant_id, kw["invoice_id"]),
-    "qonto_mark_invoice_paid": lambda tenant_id, **kw: qonto_mark_invoice_paid(tenant_id, kw["invoice_id"]),
-    "qonto_get_invoice": lambda tenant_id, **kw: qonto_get_invoice(tenant_id, kw["invoice_id"]),
-    "export_data": export_data,
-    "search_company": lambda tenant_id, **kw: search_company(kw["query"]),
+_TOOL_DISPATCH: dict[str, callable] = {
+    "qonto_client_find": lambda tid, _s, inp: qonto_client_find(tid, **inp),
+    "qonto_client_create": lambda tid, _s, inp: qonto_client_create(tid, **inp),
+    "qonto_client_update": lambda tid, _s, inp: qonto_client_update(tid, **inp),
+    "qonto_list_quotes": lambda tid, _s, inp: qonto_list_quotes(tid, **inp),
+    "qonto_create_quote": lambda tid, _s, inp: qonto_create_quote(tid, **inp),
+    "qonto_update_quote": lambda tid, _s, inp: qonto_update_quote(tid, **inp),
+    "qonto_get_quote": lambda tid, _s, inp: qonto_get_quote(tid, **inp),
+    "qonto_send_quote": lambda tid, _s, inp: qonto_send_quote(tid, **inp),
+    "qonto_validate_quote": lambda tid, _s, inp: qonto_validate_quote(tid, **inp),
+    "qonto_list_invoices": lambda tid, _s, inp: qonto_list_invoices(tid, **inp),
+    "qonto_create_invoice": lambda tid, _s, inp: qonto_create_invoice(tid, **inp),
+    "qonto_update_invoice": lambda tid, _s, inp: qonto_update_invoice(tid, **inp),
+    "qonto_get_invoice": lambda tid, _s, inp: qonto_get_invoice(tid, **inp),
+    "qonto_finalize_invoice": lambda tid, _s, inp: qonto_finalize_invoice(tid, **inp),
+    "qonto_send_invoice": lambda tid, _s, inp: qonto_send_invoice(tid, **inp),
+    "qonto_cancel_invoice": lambda tid, _s, inp: qonto_cancel_invoice(tid, **inp),
+    "qonto_mark_invoice_paid": lambda tid, _s, inp: qonto_mark_invoice_paid(tid, **inp),
+    "qonto_product_find": lambda tid, _s, inp: qonto_product_find(tid, **inp),
+    "qonto_product_create": lambda tid, _s, inp: qonto_product_create(tid, **inp),
+    "qonto_pending_payments": lambda tid, _s, inp: qonto_pending_payments(tid, **inp),
+    "save_memo": lambda _tid, s, inp: save_memo(s[0], s[1], **inp),
+    "search_memo": lambda _tid, s, inp: search_memo(s[0], s[1], **inp),
+    "export_data": lambda _tid, s, inp: export_data(s[1], s[0], **inp),
+    "search_company": lambda _tid, _s, inp: search_company(**inp),
 }
 
-_WRITE_TOOLS: set[str] = {
+_WRITE_TOOLS = frozenset({
     "qonto_client_create",
     "qonto_client_update",
+    "qonto_create_quote",
+    "qonto_update_quote",
+    "qonto_send_quote",
+    "qonto_validate_quote",
     "qonto_create_invoice",
     "qonto_update_invoice",
     "qonto_finalize_invoice",
     "qonto_send_invoice",
     "qonto_cancel_invoice",
     "qonto_mark_invoice_paid",
-}
+    "qonto_product_create",
+    "save_memo",
+})
+
+_MAX_TOOL_ROUNDS = 15
 
 
-async def _handle_tool_call(
-    tool_name: str,
-    tool_input: dict,
-    session: AsyncSession,
-    tenant_id: uuid.UUID,
-    *,
-    bot=None,
-    chat_id: int | None = None,
-) -> str:
-    fn = _TOOL_DISPATCH[tool_name]
-    kwargs: dict = {"session": session, "tenant_id": tenant_id, **tool_input}
-    if tool_name == "export_data":
-        kwargs["bot"] = bot
-        kwargs["chat_id"] = chat_id
-    result = await fn(**kwargs)
-    return json.dumps(result, ensure_ascii=False)
+def _extract_ref(tool_name: str, result: dict | list | str) -> str | None:
+    """Build a persistent ref tag from a write-tool result."""
+    if not isinstance(result, dict):
+        return None
+
+    obj = result
+    for key in ("quote", "client_invoice", "client", "product"):
+        if key in obj:
+            obj = obj[key]
+            break
+
+    rid = obj.get("id")
+    if not rid:
+        return None
+
+    number = obj.get("number") or obj.get("reference")
+    if number:
+        return f"[ref:{tool_name} id={rid}, number={number}]"
+    return f"[ref:{tool_name} id={rid}]"
 
 
-async def run_agent(
-    session: AsyncSession,
-    tenant_id: uuid.UUID,
-    user_message: str,
-    *,
-    bot=None,
-    chat_id: int | None = None,
-) -> str:
+async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: str) -> str:
     history = await build_context(session, tenant_id)
     model = select_model(user_message)
 
@@ -236,49 +371,68 @@ async def run_agent(
     response = await client.messages.create(
         model=model,
         max_tokens=1024,
-        system=(
-            "Tu es un assistant Qonto pour freelances français. Tu aides à gérer devis, factures et memos business. "
-            "Réponds en français. Sois concis et professionnel."
-        ),
+        system=SYSTEM_PROMPT,
         tools=TOOLS,
         messages=messages,
     )
 
-    while response.stop_reason == "tool_use":
-        tool_block = next(b for b in response.content if b.type == "tool_use")
-        tool_result = await _handle_tool_call(
-            tool_block.name,
-            tool_block.input,
-            session,
-            tenant_id,
-            bot=bot,
-            chat_id=chat_id,
-        )
+    refs: list[str] = []
+
+    for _ in range(_MAX_TOOL_ROUNDS):
+        if response.stop_reason != "tool_use":
+            break
+
+        tool_blocks = [b for b in response.content if b.type == "tool_use"]
+        if not tool_blocks:
+            break
+
         messages.append({"role": "assistant", "content": response.content})
-        messages.append(
-            {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "tool_result",
-                        "tool_use_id": tool_block.id,
-                        "content": tool_result,
-                    }
-                ],
-            }
-        )
+
+        tool_results = []
+        for block in tool_blocks:
+            dispatcher = _TOOL_DISPATCH.get(block.name)
+            if dispatcher is None:
+                result = {"error": f"Unknown tool: {block.name}"}
+            else:
+                try:
+                    result = await dispatcher(
+                        str(tenant_id),
+                        (session, tenant_id),
+                        block.input,
+                    )
+                except Exception as exc:
+                    result = {"error": str(exc)}
+
+            if block.name in _WRITE_TOOLS:
+                ref = _extract_ref(block.name, result)
+                if ref:
+                    refs.append(ref)
+
+            tool_results.append(
+                {
+                    "type": "tool_result",
+                    "tool_use_id": block.id,
+                    "content": json.dumps(result, default=str),
+                }
+            )
+
+        messages.append({"role": "user", "content": tool_results})
+
         response = await client.messages.create(
             model=model,
             max_tokens=1024,
-            system=(
-                "Tu es un assistant Qonto pour freelances français. Tu aides à gérer devis, factures et memos business. "
-                "Réponds en français. Sois concis et professionnel."
-            ),
+            system=SYSTEM_PROMPT,
             tools=TOOLS,
             messages=messages,
         )
 
-    assistant_text = next(b.text for b in response.content if hasattr(b, "text"))
+    assistant_text = ""
+    for block in response.content:
+        if hasattr(block, "text"):
+            assistant_text += block.text
+
+    if refs:
+        assistant_text += "\n" + " ".join(refs)
 
     session.add(ConversationMessage(tenant_id=tenant_id, role="user", content=user_message))
     session.add(ConversationMessage(tenant_id=tenant_id, role="assistant", content=assistant_text))
