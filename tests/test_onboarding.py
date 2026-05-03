@@ -241,8 +241,10 @@ async def test_proxy_first_connection_activates_tenant(db_session):
 
     await db_session.refresh(tenant)
     assert tenant.onboarding_step == "active"
-    mock_bot.send_message.assert_called_once()
-    assert "Connect" in mock_bot.send_message.call_args.kwargs["text"]
+    assert mock_bot.send_message.call_count == 2
+    calls = mock_bot.send_message.call_args_list
+    assert "Connect" in calls[0].kwargs["text"]
+    assert "activité" in calls[1].kwargs["text"]
 
 
 @pytest.mark.asyncio
@@ -351,7 +353,172 @@ async def test_handle_message_allowed_for_active_user():
         patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
         patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value="Reponse")) as mock_agent,
         patch("src.telegram.handlers.async_session_factory", mock_factory),
+        patch("src.telegram.handlers.should_prompt_profile", new=AsyncMock(return_value=False)),
     ):
         await handle_message(update, context)
 
     mock_agent.assert_called_once()
+
+
+# ---------------------------------------------------------------------------
+# Issue #54: Onboarding business description flow
+# ---------------------------------------------------------------------------
+
+from src.telegram.onboarding import (
+    PROFILE_PROMPT,
+    activate_tenant_on_proxy_connect,
+    is_skip_response,
+)
+
+
+class TestProfilePromptOnActivation:
+    @pytest.mark.asyncio
+    async def test_sends_profile_prompt_on_activation(self):
+        bot = MagicMock()
+        bot.send_message = AsyncMock()
+        session = AsyncMock()
+
+        tenant = MagicMock()
+        tenant.onboarding_step = "paid"
+
+        user = MagicMock()
+        user.telegram_user_id = 42
+
+        tenant_result = MagicMock()
+        tenant_result.scalar_one_or_none.return_value = tenant
+        user_result = MagicMock()
+        user_result.scalar_one_or_none.return_value = user
+        profile_result = MagicMock()
+        profile_result.scalar_one_or_none.return_value = None
+
+        session.execute = AsyncMock(
+            side_effect=[tenant_result, user_result, profile_result]
+        )
+        session.flush = AsyncMock()
+        session.commit = AsyncMock()
+
+        await activate_tenant_on_proxy_connect(session, str(FAKE_TENANT_ID), bot)
+
+        assert bot.send_message.call_count == 2
+        calls = bot.send_message.call_args_list
+        assert "operationnel" in calls[0].kwargs["text"]
+        assert calls[1].kwargs["text"] == PROFILE_PROMPT
+
+    @pytest.mark.asyncio
+    async def test_no_profile_prompt_when_already_prompted(self):
+        bot = MagicMock()
+        bot.send_message = AsyncMock()
+        session = AsyncMock()
+
+        tenant = MagicMock()
+        tenant.onboarding_step = "paid"
+
+        user = MagicMock()
+        user.telegram_user_id = 42
+
+        profile = MagicMock()
+        profile.profile_prompted = True
+
+        tenant_result = MagicMock()
+        tenant_result.scalar_one_or_none.return_value = tenant
+        user_result = MagicMock()
+        user_result.scalar_one_or_none.return_value = user
+        profile_result = MagicMock()
+        profile_result.scalar_one_or_none.return_value = profile
+
+        session.execute = AsyncMock(
+            side_effect=[tenant_result, user_result, profile_result]
+        )
+        session.commit = AsyncMock()
+
+        await activate_tenant_on_proxy_connect(session, str(FAKE_TENANT_ID), bot)
+
+        assert bot.send_message.call_count == 1
+        assert "operationnel" in bot.send_message.call_args.kwargs["text"]
+
+
+class TestHandleMessageProfileFlow:
+    @pytest.mark.asyncio
+    async def test_skip_response_sets_prompted_with_no_profile(self):
+        update = _make_update()
+        update.message = MagicMock()
+        update.message.text = "plus tard"
+        context = _make_context()
+        tenant = _make_tenant("active")
+        user = MagicMock()
+        mock_factory, mock_session = _mock_session_factory()
+
+        with (
+            patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
+            patch("src.telegram.handlers.async_session_factory", mock_factory),
+            patch("src.telegram.handlers.should_prompt_profile", new=AsyncMock(return_value=True)),
+            patch("src.telegram.handlers.save_profile", new=AsyncMock()) as mock_save,
+        ):
+            await handle_message(update, context)
+
+        mock_save.assert_called_once_with(mock_session, FAKE_TENANT_ID, None)
+        assert "passe" in context.bot.send_message.call_args.kwargs["text"]
+
+    @pytest.mark.asyncio
+    async def test_business_description_triggers_extraction_and_save(self):
+        update = _make_update()
+        update.message = MagicMock()
+        update.message.text = "Je suis développeur freelance à Paris"
+        context = _make_context()
+        tenant = _make_tenant("active")
+        user = MagicMock()
+        mock_factory, mock_session = _mock_session_factory()
+
+        extracted = {"activite": "développeur freelance", "localisation": "Paris"}
+
+        with (
+            patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
+            patch("src.telegram.handlers.async_session_factory", mock_factory),
+            patch("src.telegram.handlers.should_prompt_profile", new=AsyncMock(return_value=True)),
+            patch("src.telegram.handlers.extract_profile", new=AsyncMock(return_value=extracted)) as mock_extract,
+            patch("src.telegram.handlers.save_profile", new=AsyncMock()) as mock_save,
+        ):
+            await handle_message(update, context)
+
+        mock_extract.assert_called_once_with("Je suis développeur freelance à Paris")
+        mock_save.assert_called_once_with(mock_session, FAKE_TENANT_ID, extracted)
+        assert "Merci" in context.bot.send_message.call_args.kwargs["text"]
+
+    @pytest.mark.asyncio
+    async def test_profile_already_prompted_goes_to_agent(self):
+        update = _make_update()
+        update.message = MagicMock()
+        update.message.text = "Fais-moi un devis"
+        context = _make_context()
+        tenant = _make_tenant("active")
+        user = MagicMock()
+        mock_factory, _ = _mock_session_factory()
+
+        with (
+            patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
+            patch("src.telegram.handlers.async_session_factory", mock_factory),
+            patch("src.telegram.handlers.should_prompt_profile", new=AsyncMock(return_value=False)),
+            patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value="Voici ton devis")) as mock_agent,
+        ):
+            await handle_message(update, context)
+
+        mock_agent.assert_called_once()
+        assert context.bot.send_message.call_args.kwargs["text"] == "Voici ton devis"
+
+
+class TestIsSkipResponse:
+    @pytest.mark.parametrize("text", ["plus tard", "Plus tard", "PLUS TARD", " plus tard "])
+    def test_skip_variants(self, text):
+        assert is_skip_response(text) is True
+
+    @pytest.mark.parametrize("text", ["non", "Non", "NON"])
+    def test_non_variants(self, text):
+        assert is_skip_response(text) is True
+
+    @pytest.mark.parametrize("text", ["pas maintenant", "Pas maintenant"])
+    def test_pas_maintenant_variants(self, text):
+        assert is_skip_response(text) is True
+
+    @pytest.mark.parametrize("text", ["oui", "Je suis freelance", "peut-être plus tard"])
+    def test_non_skip(self, text):
+        assert is_skip_response(text) is False

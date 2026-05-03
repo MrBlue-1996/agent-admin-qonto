@@ -9,6 +9,13 @@ from src.db import async_session_factory
 from src.rag.entity_detector import should_index
 from src.rag.indexer import index_text
 from src.telegram.auth import get_or_create_tenant
+from src.telegram.onboarding import (
+    PROFILE_PROMPT,
+    extract_profile,
+    is_skip_response,
+    save_profile,
+    should_prompt_profile,
+)
 from telegram import Update
 
 
@@ -105,7 +112,24 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             await context.bot.send_message(chat_id=chat_id, text=msg)
             return
 
-        response = await run_agent(session, tenant.id, text, bot=context.bot, chat_id=chat_id)
+        if await should_prompt_profile(session, tenant.id):
+            if is_skip_response(text):
+                await save_profile(session, tenant.id, None)
+                await context.bot.send_message(
+                    chat_id=chat_id,
+                    text="Pas de souci, on passe à la suite !",
+                )
+                return
+
+            profile_data = await extract_profile(text)
+            await save_profile(session, tenant.id, profile_data)
+            await context.bot.send_message(
+                chat_id=chat_id,
+                text="Merci ! J'ai bien noté tes infos. Comment puis-je t'aider ?",
+            )
+            return
+
+        response = await run_agent(session, tenant.id, text)
 
     await context.bot.send_message(chat_id=chat_id, text=response)
 

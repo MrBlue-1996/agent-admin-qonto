@@ -112,6 +112,7 @@ async def test_handle_message_calls_agent_and_replies() -> None:
         patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(fake_tenant, fake_user))),
         patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value="Réponse agent")),
         patch("src.telegram.handlers.async_session_factory") as mock_factory,
+        patch("src.telegram.handlers.should_prompt_profile", new=AsyncMock(return_value=False)),
     ):
         mock_session = AsyncMock()
         mock_factory.return_value.__aenter__ = AsyncMock(return_value=mock_session)
@@ -141,6 +142,7 @@ async def test_handle_message_sends_to_correct_chat() -> None:
         patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(fake_tenant, fake_user))),
         patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value="OK")),
         patch("src.telegram.handlers.async_session_factory") as mock_factory,
+        patch("src.telegram.handlers.should_prompt_profile", new=AsyncMock(return_value=False)),
     ):
         mock_session = AsyncMock()
         mock_factory.return_value.__aenter__ = AsyncMock(return_value=mock_session)
