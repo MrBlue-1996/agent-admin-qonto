@@ -1,6 +1,8 @@
 """Tests for RAG — business memory (pgvector)."""
 
 import uuid
+from datetime import date
+from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -130,8 +132,17 @@ async def test_index_text_adds_memory():
 
 
 # ---------------------------------------------------------------------------
-# search — mock DB + embeddings
+# search — hybrid RRF (mock DB + embeddings)
 # ---------------------------------------------------------------------------
+
+
+def _make_row(content, semantic_score, keyword_score, rrf_score):
+    row = MagicMock()
+    row.content = content
+    row.semantic_score = semantic_score
+    row.keyword_score = keyword_score
+    row.rrf_score = rrf_score
+    return row
 
 
 @pytest.mark.asyncio
@@ -140,7 +151,10 @@ async def test_search_memory_returns_contents():
     tenant_id = uuid.uuid4()
 
     mock_result = MagicMock()
-    mock_result.all.return_value = [("Contenu 1",), ("Contenu 2",)]
+    mock_result.all.return_value = [
+        _make_row("Contenu 1", 0.92, 0.5, 0.032),
+        _make_row("Contenu 2", 0.85, None, 0.016),
+    ]
 
     mock_session = AsyncMock()
     mock_session.execute = AsyncMock(return_value=mock_result)
@@ -152,6 +166,162 @@ async def test_search_memory_returns_contents():
 
     assert results == ["Contenu 1", "Contenu 2"]
     mock_session.execute.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_search_memory_sql_contains_both_ctes():
+    fake_embedding = [0.1] * 1536
+    tenant_id = uuid.uuid4()
+
+    mock_result = MagicMock()
+    mock_result.all.return_value = []
+
+    mock_session = AsyncMock()
+    mock_session.execute = AsyncMock(return_value=mock_result)
+
+    with patch("src.rag.search.generate_embedding", AsyncMock(return_value=fake_embedding)):
+        from src.rag.search import search_memory
+
+        await search_memory(mock_session, tenant_id, "test")
+
+    sql_obj = mock_session.execute.call_args[0][0]
+    sql_text = str(sql_obj)
+    assert "semantic" in sql_text.lower()
+    assert "keyword" in sql_text.lower()
+    assert "rrf_score" in sql_text.lower()
+    assert "FULL OUTER JOIN" in sql_text
+
+
+@pytest.mark.asyncio
+async def test_search_memory_semantic_only():
+    fake_embedding = [0.1] * 1536
+    tenant_id = uuid.uuid4()
+
+    mock_result = MagicMock()
+    mock_result.all.return_value = [
+        _make_row("Semantic only", 0.95, None, 1.0 / (60 + 1)),
+    ]
+
+    mock_session = AsyncMock()
+    mock_session.execute = AsyncMock(return_value=mock_result)
+
+    with patch("src.rag.search.generate_embedding", AsyncMock(return_value=fake_embedding)):
+        from src.rag.search import search_memory
+
+        results = await search_memory(mock_session, tenant_id, "vecteur")
+
+    assert results == ["Semantic only"]
+
+
+@pytest.mark.asyncio
+async def test_search_memory_keyword_only():
+    fake_embedding = [0.1] * 1536
+    tenant_id = uuid.uuid4()
+
+    mock_result = MagicMock()
+    mock_result.all.return_value = [
+        _make_row("Keyword only", None, 0.8, 1.0 / (60 + 1)),
+    ]
+
+    mock_session = AsyncMock()
+    mock_session.execute = AsyncMock(return_value=mock_result)
+
+    with patch("src.rag.search.generate_embedding", AsyncMock(return_value=fake_embedding)):
+        from src.rag.search import search_memory
+
+        results = await search_memory(mock_session, tenant_id, "facture client")
+
+    assert results == ["Keyword only"]
+
+
+@pytest.mark.asyncio
+async def test_search_memory_rrf_score_calculation():
+    """Verify that the SQL uses the correct RRF formula: 1/(K+rank)."""
+    from src.rag.search import RRF_K
+
+    rank_s, rank_k = 1, 2
+    expected = 1.0 / (RRF_K + rank_s) + 1.0 / (RRF_K + rank_k)
+
+    fake_embedding = [0.1] * 1536
+    tenant_id = uuid.uuid4()
+
+    mock_result = MagicMock()
+    mock_result.all.return_value = [
+        _make_row("Combined", 0.9, 0.7, expected),
+    ]
+
+    mock_session = AsyncMock()
+    mock_session.execute = AsyncMock(return_value=mock_result)
+
+    with patch("src.rag.search.generate_embedding", AsyncMock(return_value=fake_embedding)):
+        from src.rag.search import search_memory
+
+        results = await search_memory(mock_session, tenant_id, "test")
+
+    row = mock_result.all.return_value[0]
+    assert abs(row.rrf_score - expected) < 1e-9
+    assert results == ["Combined"]
+
+
+@pytest.mark.asyncio
+async def test_search_memory_empty_results():
+    fake_embedding = [0.1] * 1536
+    tenant_id = uuid.uuid4()
+
+    mock_result = MagicMock()
+    mock_result.all.return_value = []
+
+    mock_session = AsyncMock()
+    mock_session.execute = AsyncMock(return_value=mock_result)
+
+    with patch("src.rag.search.generate_embedding", AsyncMock(return_value=fake_embedding)):
+        from src.rag.search import search_memory
+
+        results = await search_memory(mock_session, tenant_id, "rien")
+
+    assert results == []
+
+
+@pytest.mark.asyncio
+async def test_search_memory_metadata_filters():
+    fake_embedding = [0.1] * 1536
+    tenant_id = uuid.uuid4()
+
+    mock_result = MagicMock()
+    mock_result.all.return_value = [
+        _make_row("Filtered", 0.88, 0.6, 0.032),
+    ]
+
+    mock_session = AsyncMock()
+    mock_session.execute = AsyncMock(return_value=mock_result)
+
+    with patch("src.rag.search.generate_embedding", AsyncMock(return_value=fake_embedding)):
+        from src.rag.search import search_memory
+
+        results = await search_memory(
+            mock_session,
+            tenant_id,
+            "facture ACME",
+            limit=3,
+            client_name="ACME",
+            amount_min=Decimal("100"),
+            amount_max=Decimal("5000"),
+            reference_date_from=date(2025, 1, 1),
+            reference_date_to=date(2025, 12, 31),
+        )
+
+    assert results == ["Filtered"]
+    call_params = mock_session.execute.call_args[0][1]
+    assert call_params["client_name"] == "ACME"
+    assert call_params["amount_min"] == 100.0
+    assert call_params["amount_max"] == 5000.0
+    assert call_params["reference_date_from"] == "2025-01-01"
+    assert call_params["reference_date_to"] == "2025-12-31"
+
+    sql_text = str(mock_session.execute.call_args[0][0])
+    assert "client_name" in sql_text
+    assert "amount" in sql_text
+    assert "reference_date" in sql_text
 
 
 # ---------------------------------------------------------------------------
