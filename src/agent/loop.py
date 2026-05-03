@@ -1,11 +1,14 @@
+import asyncio
 import json
 import uuid
 
 import anthropic
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agent.context import build_context
 from src.agent.router import select_model
+from src.agent.tenant_enrichment import enrich_tenant_profile
 from src.agent.tools.company_search import search_company
 from src.agent.tools.export import export_data
 from src.agent.tools.memory import save_memo, search_memo
@@ -38,6 +41,7 @@ from src.agent.tools.qonto_reports import (
 )
 from src.config import settings
 from src.models.conversation import ConversationMessage
+from src.models.tenant_profile import TenantProfile
 
 SYSTEM_PROMPT = (
     "Tu es un assistant Qonto pour freelances français. "
@@ -437,5 +441,19 @@ async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: s
     session.add(ConversationMessage(tenant_id=tenant_id, role="user", content=user_message))
     session.add(ConversationMessage(tenant_id=tenant_id, role="assistant", content=assistant_text))
     await session.commit()
+
+    result = await session.execute(
+        select(TenantProfile).where(TenantProfile.tenant_id == tenant_id)
+    )
+    profile = result.scalar_one_or_none()
+    current_profile = profile.profile_json if profile else None
+
+    last_exchange = [
+        {"role": "user", "content": user_message},
+        {"role": "assistant", "content": assistant_text},
+    ]
+    asyncio.create_task(
+        enrich_tenant_profile(tenant_id, last_exchange, current_profile, session)
+    )
 
     return assistant_text
