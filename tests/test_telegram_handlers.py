@@ -11,6 +11,7 @@ FAKE_TENANT_ID = uuid.uuid4()
 def _make_fake_tenant():
     tenant = MagicMock()
     tenant.id = FAKE_TENANT_ID
+    tenant.onboarding_step = "active"
     return tenant
 
 
@@ -18,11 +19,23 @@ def _make_fake_tenant():
 async def test_start_sends_welcome() -> None:
     update = MagicMock()
     update.effective_user.first_name = "Test"
+    update.effective_user.id = 42
     update.effective_chat.id = 123
     context = MagicMock()
     context.bot.send_message = AsyncMock()
 
-    await handle_start(update, context)
+    fake_tenant = _make_fake_tenant()
+    fake_user = MagicMock()
+
+    with (
+        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(fake_tenant, fake_user))),
+        patch("src.telegram.handlers.async_session_factory") as mock_factory,
+    ):
+        mock_session = AsyncMock()
+        mock_factory.return_value.__aenter__ = AsyncMock(return_value=mock_session)
+        mock_factory.return_value.__aexit__ = AsyncMock(return_value=False)
+
+        await handle_start(update, context)
 
     context.bot.send_message.assert_called_once()
     call_kwargs = context.bot.send_message.call_args.kwargs
@@ -34,11 +47,23 @@ async def test_start_sends_welcome() -> None:
 async def test_start_sends_to_correct_chat() -> None:
     update = MagicMock()
     update.effective_user.first_name = "Alice"
+    update.effective_user.id = 43
     update.effective_chat.id = 456
     context = MagicMock()
     context.bot.send_message = AsyncMock()
 
-    await handle_start(update, context)
+    fake_tenant = _make_fake_tenant()
+    fake_user = MagicMock()
+
+    with (
+        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(fake_tenant, fake_user))),
+        patch("src.telegram.handlers.async_session_factory") as mock_factory,
+    ):
+        mock_session = AsyncMock()
+        mock_factory.return_value.__aenter__ = AsyncMock(return_value=mock_session)
+        mock_factory.return_value.__aexit__ = AsyncMock(return_value=False)
+
+        await handle_start(update, context)
 
     call_kwargs = context.bot.send_message.call_args.kwargs
     assert call_kwargs["chat_id"] == 456
@@ -48,11 +73,23 @@ async def test_start_sends_to_correct_chat() -> None:
 async def test_start_welcome_contains_assistant_mention() -> None:
     update = MagicMock()
     update.effective_user.first_name = "Bob"
+    update.effective_user.id = 44
     update.effective_chat.id = 789
     context = MagicMock()
     context.bot.send_message = AsyncMock()
 
-    await handle_start(update, context)
+    fake_tenant = _make_fake_tenant()
+    fake_user = MagicMock()
+
+    with (
+        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(fake_tenant, fake_user))),
+        patch("src.telegram.handlers.async_session_factory") as mock_factory,
+    ):
+        mock_session = AsyncMock()
+        mock_factory.return_value.__aenter__ = AsyncMock(return_value=mock_session)
+        mock_factory.return_value.__aexit__ = AsyncMock(return_value=False)
+
+        await handle_start(update, context)
 
     call_kwargs = context.bot.send_message.call_args.kwargs
     assert "assistant Qonto" in call_kwargs["text"]

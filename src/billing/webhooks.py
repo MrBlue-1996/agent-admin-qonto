@@ -1,8 +1,11 @@
+import secrets
+
 import stripe
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
+from src.models.proxy import ProxyConnection
 from src.models.subscription import Subscription
 from src.models.tenant import Tenant, User
 
@@ -69,7 +72,56 @@ async def _handle_checkout_completed(checkout_session: dict, session: AsyncSessi
         )
         session.add(subscription)
 
+    # Create ProxyConnection if none exists for this tenant
+    proxy_result = await session.execute(
+        select(ProxyConnection).where(ProxyConnection.tenant_id == tenant.id)
+    )
+    existing_proxy = proxy_result.scalar_one_or_none()
+    if existing_proxy is None:
+        proxy = ProxyConnection(
+            tenant_id=tenant.id,
+            shared_token=secrets.token_urlsafe(32),
+            is_connected=False,
+        )
+        session.add(proxy)
+
+    tenant.onboarding_step = "paid"
+
     await session.commit()
+
+    _schedule_onboarding_reminder(tenant.id)
+
+
+def _schedule_onboarding_reminder(tenant_id) -> None:
+    """Launch the 1h reminder as a background asyncio task."""
+    import asyncio
+
+    async def _run_reminder():
+        from src.db import async_session_factory
+        from src.telegram.onboarding import schedule_setup_reminder
+
+        try:
+            bot = None
+            try:
+                from src.main import bot_app
+                if bot_app:
+                    bot = bot_app.bot
+            except Exception:
+                pass
+            if bot is None:
+                return
+
+            async with async_session_factory() as session:
+                await schedule_setup_reminder(session, tenant_id, bot, delay_seconds=3600)
+        except Exception:
+            import logging
+            logging.getLogger(__name__).exception("Onboarding reminder failed for tenant %s", tenant_id)
+
+    try:
+        loop = asyncio.get_running_loop()
+        loop.create_task(_run_reminder())
+    except RuntimeError:
+        pass
 
 
 async def _handle_subscription_deleted(stripe_sub: dict, session: AsyncSession) -> None:

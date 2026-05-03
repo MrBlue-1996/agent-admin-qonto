@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
     webhook_base_url: str = "https://example.com"
+    railway_template_url: str = "https://railway.app/template/agent-qonto"
 
 
 settings = Settings()

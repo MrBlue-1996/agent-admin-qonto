@@ -3,6 +3,7 @@ from telegram.ext import ContextTypes
 
 from src.agent.loop import run_agent
 from src.agent.tools.transcribe import transcribe_voice
+from src.billing.stripe_checkout import create_checkout_session
 from src.config import settings
 from src.db import async_session_factory
 from src.rag.entity_detector import should_index
@@ -34,12 +35,55 @@ async def process_voice_memo(session, tenant_id, transcription: str) -> str | No
 
 
 async def handle_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    first_name = update.effective_user.first_name if update.effective_user else "inconnu"
+    if not update.effective_user or not update.effective_chat:
+        return
+
     chat_id = update.effective_chat.id
-    await context.bot.send_message(
-        chat_id=chat_id,
-        text=f"Bienvenue {first_name} ! Je suis ton assistant Qonto. Envoie-moi un message texte ou vocal.",
-    )
+    first_name = update.effective_user.first_name or "inconnu"
+
+    async with async_session_factory() as session:
+        tenant, _user = await get_or_create_tenant(
+            session,
+            update.effective_user.id,
+            first_name,
+        )
+
+        step = tenant.onboarding_step
+
+        if step in ("new", "payment_pending"):
+            if step == "new":
+                tenant.onboarding_step = "payment_pending"
+                await session.commit()
+
+            checkout_url = await create_checkout_session(update.effective_user.id)
+            await context.bot.send_message(
+                chat_id=chat_id,
+                text=f"Bienvenue {first_name} ! Je suis ton assistant Qonto.",
+            )
+            await context.bot.send_message(
+                chat_id=chat_id,
+                text=f"Pour commencer, active ton abonnement ici :\n{checkout_url}",
+            )
+
+        elif step == "paid":
+            from src.telegram.onboarding import build_railway_messages
+
+            messages = await build_railway_messages(session, tenant.id)
+            for msg in messages:
+                await context.bot.send_message(chat_id=chat_id, text=msg)
+
+        elif step == "active":
+            await context.bot.send_message(
+                chat_id=chat_id,
+                text=f"Bienvenue {first_name} ! Ton assistant Qonto est pret. Envoie-moi un message texte ou vocal.",
+            )
+
+
+GATE_MESSAGES = {
+    "new": "Tu n'as pas encore d'abonnement. Tape /start pour commencer.",
+    "payment_pending": "Ton paiement est en attente. Tape /start pour obtenir le lien de paiement.",
+    "paid": "Ton proxy Qonto n'est pas encore connecte. Tape /start pour revoir les instructions.",
+}
 
 
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -55,6 +99,12 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             update.effective_user.id,
             update.effective_user.first_name or "inconnu",
         )
+
+        if tenant.onboarding_step != "active":
+            msg = GATE_MESSAGES.get(tenant.onboarding_step, GATE_MESSAGES["new"])
+            await context.bot.send_message(chat_id=chat_id, text=msg)
+            return
+
         response = await run_agent(session, tenant.id, text)
 
     await context.bot.send_message(chat_id=chat_id, text=response)
@@ -69,9 +119,6 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         return
 
     chat_id = update.effective_chat.id
-    file = await context.bot.get_file(voice.file_id)
-    audio_bytes = await file.download_as_bytearray()
-    text = await transcribe_voice(bytes(audio_bytes))
 
     async with async_session_factory() as session:
         tenant, _user = await get_or_create_tenant(
@@ -79,6 +126,15 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             update.effective_user.id,
             update.effective_user.first_name or "inconnu",
         )
+
+        if tenant.onboarding_step != "active":
+            msg = GATE_MESSAGES.get(tenant.onboarding_step, GATE_MESSAGES["new"])
+            await context.bot.send_message(chat_id=chat_id, text=msg)
+            return
+
+        file = await context.bot.get_file(voice.file_id)
+        audio_bytes = await file.download_as_bytearray()
+        text = await transcribe_voice(bytes(audio_bytes))
 
         # Try memo pipeline first
         memo_summary = await process_voice_memo(session, tenant.id, text)

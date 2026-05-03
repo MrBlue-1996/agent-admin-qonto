@@ -1,8 +1,17 @@
 """WebSocket server manager for the central backend."""
 
-from fastapi import WebSocket, WebSocketDisconnect
+import logging
+import secrets
+import uuid as _uuid
 
+from fastapi import WebSocket, WebSocketDisconnect
+from sqlalchemy import select
+
+from src.db import get_db
+from src.models.proxy import ProxyConnection
 from src.websocket.protocol import WSCommand, WSResponse
+
+logger = logging.getLogger(__name__)
 
 
 class WSManager:
@@ -28,22 +37,8 @@ class WSManager:
 ws_manager = WSManager()
 
 
-def valid_token(token: str | None, tenant_id: str) -> bool:
-    """Validate the shared token against the DB record for this tenant."""
-    # Import here to avoid circular imports at module load time
-    # Actual validation is deferred to the endpoint which has DB access
-    return token is not None and len(token) > 0
-
-
 async def websocket_endpoint(websocket: WebSocket, tenant_id: str) -> None:
     """FastAPI WebSocket endpoint handler — to be registered in main.py."""
-    import uuid as _uuid
-
-    from sqlalchemy import select
-
-    from src.db import get_db
-    from src.models.proxy import ProxyConnection
-
     token = websocket.query_params.get("token")
 
     # Validate token against DB
@@ -53,7 +48,7 @@ async def websocket_endpoint(websocket: WebSocket, tenant_id: str) -> None:
             select(ProxyConnection).where(ProxyConnection.tenant_id == _uuid.UUID(tenant_id))
         )
         proxy_conn = result.scalar_one_or_none()
-        if proxy_conn and proxy_conn.shared_token == token:
+        if proxy_conn and token and secrets.compare_digest(proxy_conn.shared_token, token):
             token_valid = True
         break
 
@@ -73,6 +68,24 @@ async def websocket_endpoint(websocket: WebSocket, tenant_id: str) -> None:
             proxy_conn.is_connected = True
             await session.commit()
         break
+
+    # Activate tenant on first proxy connection
+    try:
+        from src.telegram.onboarding import activate_tenant_on_proxy_connect
+
+        async for session in get_db():
+            bot = None
+            try:
+                from src.main import bot_app
+                if bot_app:
+                    bot = bot_app.bot
+            except Exception:
+                pass
+            if bot:
+                await activate_tenant_on_proxy_connect(session, tenant_id, bot)
+            break
+    except Exception:
+        logger.exception("Failed to activate tenant %s on proxy connect", tenant_id)
 
     try:
         while True:

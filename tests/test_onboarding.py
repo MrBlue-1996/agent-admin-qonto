@@ -1,0 +1,357 @@
+import uuid
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+from src.telegram.auth import get_or_create_tenant
+from src.telegram.handlers import handle_start
+
+FAKE_TENANT_ID = uuid.uuid4()
+
+
+@pytest.mark.asyncio
+async def test_new_tenant_has_onboarding_step_new(db_session):
+    tenant, user = await get_or_create_tenant(db_session, telegram_user_id=99999, first_name="Onboard")
+    assert tenant.onboarding_step == "new"
+
+
+def _make_update(user_id=42, first_name="Alice", chat_id=123):
+    update = MagicMock()
+    update.effective_user.id = user_id
+    update.effective_user.first_name = first_name
+    update.effective_chat.id = chat_id
+    return update
+
+
+def _make_context():
+    context = MagicMock()
+    context.bot.send_message = AsyncMock()
+    return context
+
+
+def _make_tenant(onboarding_step="new"):
+    tenant = MagicMock()
+    tenant.id = FAKE_TENANT_ID
+    tenant.onboarding_step = onboarding_step
+    return tenant
+
+
+def _mock_session_factory():
+    mock_factory = MagicMock()
+    mock_session = AsyncMock()
+    mock_factory.return_value.__aenter__ = AsyncMock(return_value=mock_session)
+    mock_factory.return_value.__aexit__ = AsyncMock(return_value=False)
+    return mock_factory, mock_session
+
+
+@pytest.mark.asyncio
+async def test_start_new_user_sends_stripe_link():
+    update = _make_update()
+    context = _make_context()
+    tenant = _make_tenant("new")
+    user = MagicMock()
+    mock_factory, _ = _mock_session_factory()
+
+    with (
+        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
+        patch("src.telegram.handlers.create_checkout_session", new=AsyncMock(return_value="https://checkout.stripe.com/test")),
+        patch("src.telegram.handlers.async_session_factory", mock_factory),
+    ):
+        await handle_start(update, context)
+
+    call_args_list = context.bot.send_message.call_args_list
+    texts = [call.kwargs["text"] for call in call_args_list]
+    combined = " ".join(texts)
+    assert "checkout.stripe.com" in combined
+
+
+@pytest.mark.asyncio
+async def test_start_payment_pending_user_sends_stripe_link():
+    update = _make_update()
+    context = _make_context()
+    tenant = _make_tenant("payment_pending")
+    user = MagicMock()
+    mock_factory, _ = _mock_session_factory()
+
+    with (
+        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
+        patch("src.telegram.handlers.create_checkout_session", new=AsyncMock(return_value="https://checkout.stripe.com/test")),
+        patch("src.telegram.handlers.async_session_factory", mock_factory),
+    ):
+        await handle_start(update, context)
+
+    call_args_list = context.bot.send_message.call_args_list
+    texts = [call.kwargs["text"] for call in call_args_list]
+    combined = " ".join(texts)
+    assert "checkout.stripe.com" in combined
+
+
+@pytest.mark.asyncio
+async def test_start_paid_user_sends_railway_link():
+    update = _make_update()
+    context = _make_context()
+    tenant = _make_tenant("paid")
+    user = MagicMock()
+    mock_factory, _ = _mock_session_factory()
+
+    with (
+        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
+        patch("src.telegram.handlers.async_session_factory", mock_factory),
+        patch("src.telegram.onboarding.build_railway_messages", new=AsyncMock(return_value=["Deploy: railway.app/...", "Add QONTO keys"])),
+    ):
+        await handle_start(update, context)
+
+    call_args_list = context.bot.send_message.call_args_list
+    texts = [call.kwargs["text"] for call in call_args_list]
+    combined = " ".join(texts)
+    assert "railway" in combined.lower()
+
+
+@pytest.mark.asyncio
+async def test_start_active_user_sends_welcome():
+    update = _make_update()
+    context = _make_context()
+    tenant = _make_tenant("active")
+    user = MagicMock()
+    mock_factory, _ = _mock_session_factory()
+
+    with (
+        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
+        patch("src.telegram.handlers.async_session_factory", mock_factory),
+    ):
+        await handle_start(update, context)
+
+    call_kwargs = context.bot.send_message.call_args.kwargs
+    assert "Bienvenue" in call_kwargs["text"]
+
+
+# ---------------------------------------------------------------------------
+# Task 3: build_railway_messages
+# ---------------------------------------------------------------------------
+
+from src.telegram.onboarding import build_railway_messages
+from src.models.proxy import ProxyConnection
+
+
+@pytest.mark.asyncio
+async def test_build_railway_messages_returns_instructions(db_session):
+    from src.models.tenant import Tenant
+
+    tenant = Tenant(name="Test")
+    db_session.add(tenant)
+    await db_session.flush()
+
+    proxy = ProxyConnection(
+        tenant_id=tenant.id,
+        shared_token="tok_abc123",
+        is_connected=False,
+    )
+    db_session.add(proxy)
+    await db_session.commit()
+
+    messages = await build_railway_messages(db_session, tenant.id)
+
+    assert len(messages) == 2
+    assert "railway" in messages[0].lower()
+    assert "tok_abc123" in messages[0]
+    assert "QONTO" in messages[1].upper()
+
+
+# ---------------------------------------------------------------------------
+# Task 3: checkout webhook creates ProxyConnection
+# ---------------------------------------------------------------------------
+
+from src.billing.webhooks import handle_stripe_webhook
+from src.models.subscription import Subscription
+from src.models.tenant import Tenant, User
+
+
+@pytest.mark.asyncio
+async def test_checkout_webhook_sets_paid_and_creates_proxy(db_session):
+    tenant = Tenant(name="WebhookTest", onboarding_step="payment_pending")
+    db_session.add(tenant)
+    await db_session.flush()
+    user = User(telegram_user_id=55555, first_name="WH", tenant_id=tenant.id)
+    db_session.add(user)
+    await db_session.commit()
+
+    fake_event = MagicMock()
+    fake_event.type = "checkout.session.completed"
+    fake_event.data.object = {
+        "metadata": {"telegram_user_id": "55555", "plan": "solo"},
+        "customer": "cus_wh",
+        "subscription": "sub_wh",
+    }
+
+    with patch("src.billing.webhooks.stripe.Webhook.construct_event", return_value=fake_event):
+        await handle_stripe_webhook(b"payload", "sig_header", db_session)
+
+    await db_session.refresh(tenant)
+    assert tenant.onboarding_step == "paid"
+
+    from sqlalchemy import select
+    result = await db_session.execute(
+        select(ProxyConnection).where(ProxyConnection.tenant_id == tenant.id)
+    )
+    proxy = result.scalar_one_or_none()
+    assert proxy is not None
+    assert len(proxy.shared_token) > 20
+
+
+# ---------------------------------------------------------------------------
+# Task 3: send_onboarding_messages
+# ---------------------------------------------------------------------------
+
+from src.telegram.onboarding import send_onboarding_messages
+
+
+@pytest.mark.asyncio
+async def test_send_onboarding_messages_sends_three_messages():
+    mock_bot = MagicMock()
+    mock_bot.send_message = AsyncMock()
+    mock_session = AsyncMock()
+
+    with patch(
+        "src.telegram.onboarding.build_railway_messages",
+        new=AsyncMock(return_value=["msg1", "msg2"]),
+    ):
+        await send_onboarding_messages(mock_bot, mock_session, uuid.uuid4(), chat_id=123)
+
+    calls = mock_bot.send_message.call_args_list
+    assert len(calls) == 3
+    assert "Paiement" in calls[0].kwargs["text"]
+
+
+@pytest.mark.asyncio
+async def test_proxy_first_connection_activates_tenant(db_session):
+    from src.telegram.onboarding import activate_tenant_on_proxy_connect
+
+    tenant = Tenant(name="ProxyTest", onboarding_step="paid")
+    db_session.add(tenant)
+    await db_session.flush()
+    user = User(telegram_user_id=77777, first_name="Proxy", tenant_id=tenant.id)
+    db_session.add(user)
+    proxy = ProxyConnection(tenant_id=tenant.id, shared_token="tok_proxy", is_connected=False)
+    db_session.add(proxy)
+    await db_session.commit()
+
+    mock_bot = MagicMock()
+    mock_bot.send_message = AsyncMock()
+
+    await activate_tenant_on_proxy_connect(db_session, str(tenant.id), mock_bot)
+
+    await db_session.refresh(tenant)
+    assert tenant.onboarding_step == "active"
+    mock_bot.send_message.assert_called_once()
+    assert "Connect" in mock_bot.send_message.call_args.kwargs["text"]
+
+
+@pytest.mark.asyncio
+async def test_proxy_connection_ignores_already_active(db_session):
+    from src.telegram.onboarding import activate_tenant_on_proxy_connect
+
+    tenant = Tenant(name="Already", onboarding_step="active")
+    db_session.add(tenant)
+    await db_session.flush()
+    user = User(telegram_user_id=88888, first_name="Active", tenant_id=tenant.id)
+    db_session.add(user)
+    proxy = ProxyConnection(tenant_id=tenant.id, shared_token="tok_active", is_connected=True)
+    db_session.add(proxy)
+    await db_session.commit()
+
+    mock_bot = MagicMock()
+    mock_bot.send_message = AsyncMock()
+
+    await activate_tenant_on_proxy_connect(db_session, str(tenant.id), mock_bot)
+
+    mock_bot.send_message.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# Task 5: schedule_setup_reminder
+# ---------------------------------------------------------------------------
+
+from src.telegram.onboarding import schedule_setup_reminder
+
+
+@pytest.mark.asyncio
+async def test_reminder_fires_when_still_paid(db_session):
+    tenant = Tenant(name="Remind", onboarding_step="paid")
+    db_session.add(tenant)
+    await db_session.flush()
+    user = User(telegram_user_id=66666, first_name="Lazy", tenant_id=tenant.id)
+    db_session.add(user)
+    await db_session.commit()
+
+    mock_bot = MagicMock()
+    mock_bot.send_message = AsyncMock()
+
+    await schedule_setup_reminder(db_session, tenant.id, mock_bot, delay_seconds=0)
+
+    mock_bot.send_message.assert_called_once()
+    assert "proxy" in mock_bot.send_message.call_args.kwargs["text"].lower()
+
+
+@pytest.mark.asyncio
+async def test_reminder_skipped_when_already_active(db_session):
+    tenant = Tenant(name="Fast", onboarding_step="active")
+    db_session.add(tenant)
+    await db_session.flush()
+    user = User(telegram_user_id=44444, first_name="Quick", tenant_id=tenant.id)
+    db_session.add(user)
+    await db_session.commit()
+
+    mock_bot = MagicMock()
+    mock_bot.send_message = AsyncMock()
+
+    await schedule_setup_reminder(db_session, tenant.id, mock_bot, delay_seconds=0)
+
+    mock_bot.send_message.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# Task 6: Gate handlers for non-active tenants
+# ---------------------------------------------------------------------------
+
+from src.telegram.handlers import handle_message
+
+
+@pytest.mark.asyncio
+async def test_handle_message_blocked_for_paid_user():
+    update = _make_update()
+    update.message = MagicMock()
+    update.message.text = "Cree un devis"
+    context = _make_context()
+    tenant = _make_tenant("paid")
+    user = MagicMock()
+    mock_factory, _ = _mock_session_factory()
+
+    with (
+        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
+        patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value="should not run")) as mock_agent,
+        patch("src.telegram.handlers.async_session_factory", mock_factory),
+    ):
+        await handle_message(update, context)
+
+    mock_agent.assert_not_called()
+    call_kwargs = context.bot.send_message.call_args.kwargs
+    assert "proxy" in call_kwargs["text"].lower() or "/start" in call_kwargs["text"]
+
+
+@pytest.mark.asyncio
+async def test_handle_message_allowed_for_active_user():
+    update = _make_update()
+    update.message = MagicMock()
+    update.message.text = "Bonjour"
+    context = _make_context()
+    tenant = _make_tenant("active")
+    user = MagicMock()
+    mock_factory, _ = _mock_session_factory()
+
+    with (
+        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
+        patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value="Reponse")) as mock_agent,
+        patch("src.telegram.handlers.async_session_factory", mock_factory),
+    ):
+        await handle_message(update, context)
+
+    mock_agent.assert_called_once()
