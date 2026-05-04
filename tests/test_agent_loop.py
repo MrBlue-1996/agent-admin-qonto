@@ -33,13 +33,14 @@ async def test_build_context_returns_last_10(db_session):
         )
     await db_session.commit()
 
-    result = await build_context(db_session, tenant_id)
+    extra_system, chat = await build_context(db_session, tenant_id)
 
-    assert len(result) == 10
-    assert result[0]["content"] == "message 5"
-    assert result[-1]["content"] == "message 14"
-    for entry in result:
-        assert "role" in entry
+    assert extra_system == ""
+    assert len(chat) == 10
+    assert chat[0]["content"] == "message 5"
+    assert chat[-1]["content"] == "message 14"
+    for entry in chat:
+        assert entry["role"] in ("user", "assistant")
         assert "content" in entry
 
 
@@ -47,9 +48,10 @@ async def test_build_context_returns_last_10(db_session):
 async def test_build_context_empty_tenant(db_session):
     tenant_id = uuid.uuid4()
 
-    result = await build_context(db_session, tenant_id)
+    extra_system, chat = await build_context(db_session, tenant_id)
 
-    assert result == []
+    assert extra_system == ""
+    assert chat == []
 
 
 @pytest.mark.asyncio
@@ -61,11 +63,13 @@ async def test_build_context_injects_profile(db_session):
     db_session.add(ConversationMessage(tenant_id=tenant_id, role="user", content="hello"))
     await db_session.commit()
 
-    result = await build_context(db_session, tenant_id)
+    extra_system, chat = await build_context(db_session, tenant_id)
 
-    assert result[0]["role"] == "system"
-    assert json.dumps(profile_data) in result[0]["content"]
-    assert result[-1]["content"] == "hello"
+    assert "Profil business" in extra_system
+    assert json.dumps(profile_data) in extra_system
+    assert chat[-1]["content"] == "hello"
+    for entry in chat:
+        assert entry["role"] in ("user", "assistant")
 
 
 @pytest.mark.asyncio
@@ -75,10 +79,10 @@ async def test_build_context_no_profile(db_session):
     db_session.add(ConversationMessage(tenant_id=tenant_id, role="user", content="hello"))
     await db_session.commit()
 
-    result = await build_context(db_session, tenant_id)
+    extra_system, chat = await build_context(db_session, tenant_id)
 
-    assert all(m["role"] != "system" or "Profil business" not in m["content"] for m in result)
-    assert result[-1]["content"] == "hello"
+    assert "Profil business" not in extra_system
+    assert chat[-1]["content"] == "hello"
 
 
 @pytest.mark.asyncio
@@ -89,9 +93,9 @@ async def test_build_context_profile_without_json(db_session):
     db_session.add(ConversationMessage(tenant_id=tenant_id, role="user", content="hello"))
     await db_session.commit()
 
-    result = await build_context(db_session, tenant_id)
+    extra_system, _chat = await build_context(db_session, tenant_id)
 
-    assert all(m["role"] != "system" or "Profil business" not in m["content"] for m in result)
+    assert "Profil business" not in extra_system
 
 
 def _mock_session():
@@ -206,7 +210,7 @@ async def test_run_agent_no_tools():
 
     with (
         patch("src.agent.loop.anthropic.AsyncAnthropic") as mock_cls,
-        patch("src.agent.loop.build_context", new_callable=AsyncMock, return_value=[]),
+        patch("src.agent.loop.build_context", new_callable=AsyncMock, return_value=("", [])),
     ):
         mock_cls.return_value.messages.create = mock_create
         result = await run_agent(session, tenant_id, "salut")
@@ -233,7 +237,7 @@ async def test_run_agent_tool_loop_with_ref():
 
     with (
         patch("src.agent.loop.anthropic.AsyncAnthropic") as mock_cls,
-        patch("src.agent.loop.build_context", new_callable=AsyncMock, return_value=[]),
+        patch("src.agent.loop.build_context", new_callable=AsyncMock, return_value=("", [])),
         patch.dict("src.agent.loop._TOOL_DISPATCH", {"qonto_create_quote": lambda t, s, i: mock_dispatch()}),
     ):
         mock_cls.return_value.messages.create = mock_create
@@ -261,7 +265,7 @@ async def test_run_agent_read_tool_no_ref():
 
     with (
         patch("src.agent.loop.anthropic.AsyncAnthropic") as mock_cls,
-        patch("src.agent.loop.build_context", new_callable=AsyncMock, return_value=[]),
+        patch("src.agent.loop.build_context", new_callable=AsyncMock, return_value=("", [])),
         patch.dict("src.agent.loop._TOOL_DISPATCH", {"qonto_list_quotes": lambda t, s, i: mock_dispatch()}),
     ):
         mock_cls.return_value.messages.create = mock_create
@@ -287,7 +291,7 @@ async def test_run_agent_unknown_tool():
 
     with (
         patch("src.agent.loop.anthropic.AsyncAnthropic") as mock_cls,
-        patch("src.agent.loop.build_context", new_callable=AsyncMock, return_value=[]),
+        patch("src.agent.loop.build_context", new_callable=AsyncMock, return_value=("", [])),
     ):
         mock_cls.return_value.messages.create = mock_create
         result = await run_agent(session, tenant_id, "fais un truc")
