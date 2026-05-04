@@ -386,17 +386,18 @@ def _log_enrichment_error(task: asyncio.Task) -> None:
 
 
 async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: str) -> str:
-    history = await build_context(session, tenant_id)
+    extra_system, history = await build_context(session, tenant_id)
     model = select_model(user_message)
 
     client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
 
+    full_system = f"{SYSTEM_PROMPT}\n\n{extra_system}" if extra_system else SYSTEM_PROMPT
     messages = history + [{"role": "user", "content": user_message}]
 
     response = await client.messages.create(
         model=model,
         max_tokens=1024,
-        system=SYSTEM_PROMPT,
+        system=full_system,
         tools=TOOLS,
         messages=messages,
     )
@@ -448,7 +449,7 @@ async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: s
         response = await client.messages.create(
             model=model,
             max_tokens=1024,
-            system=SYSTEM_PROMPT,
+            system=full_system,
             tools=TOOLS,
             messages=messages,
         )

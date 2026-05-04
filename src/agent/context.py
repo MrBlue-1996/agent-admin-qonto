@@ -9,13 +9,16 @@ from src.models.tenant_profile import TenantProfile
 from src.rag.search import search_memory
 
 
-async def build_context(session: AsyncSession, tenant_id: uuid.UUID) -> list[dict]:
-    """Return the last 10 ConversationMessages for a tenant in chronological order.
+async def build_context(session: AsyncSession, tenant_id: uuid.UUID) -> tuple[str, list[dict]]:
+    """Return ``(extra_system, chat_messages)`` for the Anthropic API.
 
-    If a TenantProfile with profile_json exists, it is injected as the first
-    system message.  If the most recent message is from the user, top-5 RAG
-    results are also prepended as a system message so the agent has relevant
-    business context.
+    ``chat_messages`` are the last 10 ConversationMessages in chronological
+    order, all with role ``user`` or ``assistant`` (Anthropic does not accept
+    ``system`` inside ``messages``).
+
+    ``extra_system`` is concatenated to the agent's base system prompt by the
+    caller. It carries the tenant business profile and top-5 RAG hits when the
+    most recent message is from the user.
     """
     result = await session.execute(
         select(ConversationMessage)
@@ -27,17 +30,12 @@ async def build_context(session: AsyncSession, tenant_id: uuid.UUID) -> list[dic
     messages = list(reversed(messages))
     chat_messages: list[dict] = [{"role": m.role, "content": m.content} for m in messages]
 
-    prefix: list[dict] = []
+    system_parts: list[str] = []
 
     profile_row = await session.execute(select(TenantProfile).where(TenantProfile.tenant_id == tenant_id))
     profile = profile_row.scalar_one_or_none()
     if profile and profile.profile_json:
-        prefix.append(
-            {
-                "role": "system",
-                "content": f"Profil business du tenant: {json.dumps(profile.profile_json)}",
-            }
-        )
+        system_parts.append(f"Profil business du tenant: {json.dumps(profile.profile_json)}")
 
     last_user_content: str | None = None
     for msg in reversed(chat_messages):
@@ -50,13 +48,8 @@ async def build_context(session: AsyncSession, tenant_id: uuid.UUID) -> list[dic
             rag_results = await search_memory(session, tenant_id, last_user_content, limit=5)
             if rag_results:
                 rag_text = "\n".join(f"- {r}" for r in rag_results)
-                prefix.append(
-                    {
-                        "role": "system",
-                        "content": f"Contexte mémoire pertinent:\n{rag_text}",
-                    }
-                )
+                system_parts.append(f"Contexte mémoire pertinent:\n{rag_text}")
         except Exception:
             pass
 
-    return prefix + chat_messages
+    return "\n\n".join(system_parts), chat_messages

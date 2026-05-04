@@ -179,6 +179,6 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             return
 
         # If not a memo, treat as regular command → agent loop
-        response = await run_agent(session, tenant.id, text, bot=context.bot, chat_id=chat_id)
+        response = await run_agent(session, tenant.id, text)
 
     await context.bot.send_message(chat_id=chat_id, text=response)
