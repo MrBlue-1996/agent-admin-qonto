@@ -145,6 +145,7 @@ from src.telegram.onboarding import build_railway_messages
 @pytest.mark.asyncio
 async def test_build_railway_messages_returns_instructions(db_session):
     from src.models.tenant import Tenant
+    from src.security.tokens import hash_token
 
     tenant = Tenant(name="Test")
     db_session.add(tenant)
@@ -152,13 +153,13 @@ async def test_build_railway_messages_returns_instructions(db_session):
 
     proxy = ProxyConnection(
         tenant_id=tenant.id,
-        shared_token="tok_abc123",
+        shared_token_hash=hash_token("tok_abc123"),
         is_connected=False,
     )
     db_session.add(proxy)
     await db_session.commit()
 
-    messages = await build_railway_messages(db_session, tenant.id)
+    messages = await build_railway_messages(db_session, tenant.id, plaintext_token="tok_abc123")
 
     assert len(messages) == 2
     assert "railway" in messages[0].lower()
@@ -202,7 +203,8 @@ async def test_checkout_webhook_sets_paid_and_creates_proxy(db_session):
     result = await db_session.execute(select(ProxyConnection).where(ProxyConnection.tenant_id == tenant.id))
     proxy = result.scalar_one_or_none()
     assert proxy is not None
-    assert len(proxy.shared_token) > 20
+    # SHA-256 hex is 64 chars; we just check it's a non-trivial hash and not the plaintext.
+    assert len(proxy.shared_token_hash) == 64
 
 
 # ---------------------------------------------------------------------------
@@ -222,7 +224,9 @@ async def test_send_onboarding_messages_sends_three_messages():
         "src.telegram.onboarding.build_railway_messages",
         new=AsyncMock(return_value=["msg1", "msg2"]),
     ):
-        await send_onboarding_messages(mock_bot, mock_session, uuid.uuid4(), chat_id=123)
+        await send_onboarding_messages(
+            mock_bot, mock_session, uuid.uuid4(), chat_id=123, plaintext_token="tok_test"
+        )
 
     calls = mock_bot.send_message.call_args_list
     assert len(calls) == 3
@@ -238,7 +242,7 @@ async def test_proxy_first_connection_activates_tenant(db_session):
     await db_session.flush()
     user = User(telegram_user_id=77777, first_name="Proxy", tenant_id=tenant.id)
     db_session.add(user)
-    proxy = ProxyConnection(tenant_id=tenant.id, shared_token="tok_proxy", is_connected=False)
+    proxy = ProxyConnection(tenant_id=tenant.id, shared_token_hash="hash_proxy", is_connected=False)
     db_session.add(proxy)
     await db_session.commit()
 
@@ -264,7 +268,7 @@ async def test_proxy_connection_ignores_already_active(db_session):
     await db_session.flush()
     user = User(telegram_user_id=88888, first_name="Active", tenant_id=tenant.id)
     db_session.add(user)
-    proxy = ProxyConnection(tenant_id=tenant.id, shared_token="tok_active", is_connected=True)
+    proxy = ProxyConnection(tenant_id=tenant.id, shared_token_hash="hash_active", is_connected=True)
     db_session.add(proxy)
     await db_session.commit()
 

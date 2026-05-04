@@ -85,9 +85,31 @@ async def handle_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             )
 
         elif step == "paid":
+            from sqlalchemy import select
+
+            from src.models.proxy import ProxyConnection
+            from src.security.tokens import generate_token, hash_token
             from src.telegram.onboarding import build_railway_messages
 
-            messages = await build_railway_messages(session, tenant.id)
+            # Re-running /start at "paid" rotates the proxy token.
+            # The user only ever sees the plaintext through Telegram messages.
+            proxy_result = await session.execute(
+                select(ProxyConnection).where(ProxyConnection.tenant_id == tenant.id)
+            )
+            proxy = proxy_result.scalar_one_or_none()
+            if proxy is None:
+                await context.bot.send_message(
+                    chat_id=chat_id,
+                    text="Erreur : configuration proxy introuvable. Contacte le support.",
+                )
+                return
+
+            plaintext_token = generate_token()
+            proxy.shared_token_hash = hash_token(plaintext_token)
+            proxy.is_connected = False
+            await session.commit()
+
+            messages = await build_railway_messages(session, tenant.id, plaintext_token)
             for msg in messages:
                 await context.bot.send_message(chat_id=chat_id, text=msg)
 

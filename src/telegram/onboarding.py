@@ -32,8 +32,17 @@ EXTRACTION_SYSTEM = (
 )
 
 
-async def build_railway_messages(session: AsyncSession, tenant_id: uuid.UUID) -> list[str]:
-    """Build the Railway deploy instruction messages for a tenant."""
+async def build_railway_messages(
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    plaintext_token: str,
+) -> list[str]:
+    """Build the Railway deploy instruction messages for a tenant.
+
+    The plaintext token is required because we only store its hash in DB.
+    Callers must rotate the token (generate + hash + store) before calling this,
+    so the user receives a fresh, working token.
+    """
     result = await session.execute(select(ProxyConnection).where(ProxyConnection.tenant_id == tenant_id))
     proxy = result.scalar_one_or_none()
     if proxy is None:
@@ -43,7 +52,7 @@ async def build_railway_messages(session: AsyncSession, tenant_id: uuid.UUID) ->
     template_url = (
         f"{settings.railway_template_url}"
         f"?envs=SHARED_TOKEN,CENTRAL_WS_URL"
-        f"&SHARED_TOKEN={quote(proxy.shared_token, safe='')}"
+        f"&SHARED_TOKEN={quote(plaintext_token, safe='')}"
         f"&CENTRAL_WS_URL={quote(f'{ws_url}/ws/{tenant_id}', safe='')}"
     )
 
@@ -56,11 +65,17 @@ async def build_railway_messages(session: AsyncSession, tenant_id: uuid.UUID) ->
     ]
 
 
-async def send_onboarding_messages(bot, session: AsyncSession, tenant_id: uuid.UUID, chat_id: int) -> None:
+async def send_onboarding_messages(
+    bot,
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    chat_id: int,
+    plaintext_token: str,
+) -> None:
     """Send the post-payment onboarding messages to the user."""
     await bot.send_message(chat_id=chat_id, text="Paiement recu ! Ton abonnement est actif.")
 
-    messages = await build_railway_messages(session, tenant_id)
+    messages = await build_railway_messages(session, tenant_id, plaintext_token)
     for msg in messages:
         await bot.send_message(chat_id=chat_id, text=msg)
 

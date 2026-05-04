@@ -40,7 +40,7 @@ async def _create_proxy(
 ) -> ProxyConnection:
     proxy = ProxyConnection(
         tenant_id=tenant_id,
-        shared_token="tok_test",
+        shared_token_hash="hash_test",
         consecutive_failures=consecutive_failures,
         last_health_check=last_health_check,
         is_connected=is_connected,
