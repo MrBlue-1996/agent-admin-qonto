@@ -1,7 +1,7 @@
 """add tenant_profile table
 
-Revision ID: 20260503_003
-Revises: 20260429_001
+Revision ID: 003
+Revises: 002
 Create Date: 2026-05-03
 """
 
@@ -9,8 +9,8 @@ from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 
-revision = "20260503_003"
-down_revision = "20260429_001"
+revision = "003"
+down_revision = "002"
 branch_labels = None
 depends_on = None
 

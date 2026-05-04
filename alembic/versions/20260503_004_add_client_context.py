@@ -1,7 +1,7 @@
 """Add client_context table.
 
 Revision ID: 004
-Revises: 001
+Revises: 003
 """
 
 import sqlalchemy as sa
@@ -10,7 +10,7 @@ from sqlalchemy.dialects import postgresql
 from alembic import op
 
 revision: str = "004"
-down_revision: str | None = "001"
+down_revision: str | None = "003"
 branch_labels: tuple[str, ...] | None = None
 depends_on: tuple[str, ...] | None = None
 
