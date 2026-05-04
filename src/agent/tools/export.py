@@ -30,14 +30,10 @@ async def export_data(
     bot=None,
     chat_id: int | None = None,
 ) -> dict:
-    memos_result = await session.execute(
-        select(MemoryEmbedding).where(MemoryEmbedding.tenant_id == tenant_id)
-    )
+    memos_result = await session.execute(select(MemoryEmbedding).where(MemoryEmbedding.tenant_id == tenant_id))
     memos = [_serialize_row(m) for m in memos_result.scalars().all()]
 
-    convos_result = await session.execute(
-        select(ConversationMessage).where(ConversationMessage.tenant_id == tenant_id)
-    )
+    convos_result = await session.execute(select(ConversationMessage).where(ConversationMessage.tenant_id == tenant_id))
     convos = [_serialize_row(c) for c in convos_result.scalars().all()]
 
     buf = io.BytesIO()

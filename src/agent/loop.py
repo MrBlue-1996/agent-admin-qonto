@@ -283,8 +283,7 @@ TOOLS = [
     {
         "name": "export_data",
         "description": (
-            "Exporte toutes les données du tenant (memos et conversations) "
-            "dans un fichier ZIP envoyé via Telegram."
+            "Exporte toutes les données du tenant (memos et conversations) dans un fichier ZIP envoyé via Telegram."
         ),
         "input_schema": {"type": "object", "properties": {}},
     },
@@ -329,22 +328,24 @@ _TOOL_DISPATCH: dict[str, callable] = {
     "search_company": lambda _tid, _s, inp: search_company(**inp),
 }
 
-_WRITE_TOOLS = frozenset({
-    "qonto_client_create",
-    "qonto_client_update",
-    "qonto_create_quote",
-    "qonto_update_quote",
-    "qonto_send_quote",
-    "qonto_validate_quote",
-    "qonto_create_invoice",
-    "qonto_update_invoice",
-    "qonto_finalize_invoice",
-    "qonto_send_invoice",
-    "qonto_cancel_invoice",
-    "qonto_mark_invoice_paid",
-    "qonto_product_create",
-    "save_memo",
-})
+_WRITE_TOOLS = frozenset(
+    {
+        "qonto_client_create",
+        "qonto_client_update",
+        "qonto_create_quote",
+        "qonto_update_quote",
+        "qonto_send_quote",
+        "qonto_validate_quote",
+        "qonto_create_invoice",
+        "qonto_update_invoice",
+        "qonto_finalize_invoice",
+        "qonto_send_invoice",
+        "qonto_cancel_invoice",
+        "qonto_mark_invoice_paid",
+        "qonto_product_create",
+        "save_memo",
+    }
+)
 
 _MAX_TOOL_ROUNDS = 15
 
@@ -369,14 +370,13 @@ def _extract_ref(tool_name: str, result: dict | list | str) -> str | None:
         return f"[ref:{tool_name} id={rid}, number={number}]"
     return f"[ref:{tool_name} id={rid}]"
 
+
 logger = logging.getLogger(__name__)
 
 
 def _maybe_enrich(tenant_id: str, tool_name: str, result: dict, session: AsyncSession) -> None:
     if tool_name in ENRICHABLE_TOOLS and isinstance(result, dict) and "error" not in result:
-        task = asyncio.create_task(
-            enrich_client_context_from_tool(tenant_id, tool_name, result, session)
-        )
+        task = asyncio.create_task(enrich_client_context_from_tool(tenant_id, tool_name, result, session))
         task.add_done_callback(_log_enrichment_error)
 
 
@@ -465,9 +465,7 @@ async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: s
     session.add(ConversationMessage(tenant_id=tenant_id, role="assistant", content=assistant_text))
     await session.commit()
 
-    result = await session.execute(
-        select(TenantProfile).where(TenantProfile.tenant_id == tenant_id)
-    )
+    result = await session.execute(select(TenantProfile).where(TenantProfile.tenant_id == tenant_id))
     profile = result.scalar_one_or_none()
     current_profile = profile.profile_json if profile else None
 
@@ -475,11 +473,7 @@ async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: s
         {"role": "user", "content": user_message},
         {"role": "assistant", "content": assistant_text},
     ]
-    asyncio.create_task(
-        enrich_tenant_profile(tenant_id, last_exchange, current_profile, session)
-    )
-    asyncio.create_task(
-        enrich_client_context_from_conversation(tenant_id, messages, session)
-    )
+    asyncio.create_task(enrich_tenant_profile(tenant_id, last_exchange, current_profile, session))
+    asyncio.create_task(enrich_client_context_from_conversation(tenant_id, messages, session))
 
     return assistant_text

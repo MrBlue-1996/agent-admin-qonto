@@ -7,15 +7,14 @@ import pytest
 
 from src.agent.context import build_context
 from src.agent.loop import (
+    _WRITE_TOOLS,
     SYSTEM_PROMPT,
     TOOLS,
-    _WRITE_TOOLS,
     _extract_ref,
     run_agent,
 )
 from src.models.conversation import ConversationMessage
 from src.models.tenant_profile import TenantProfile
-
 
 # ── context tests (pre-existing) ────────────────────────────────────
 
@@ -59,9 +58,7 @@ async def test_build_context_injects_profile(db_session):
     profile_data = {"sector": "SaaS", "employees": 12}
 
     db_session.add(TenantProfile(tenant_id=tenant_id, profile_json=profile_data))
-    db_session.add(
-        ConversationMessage(tenant_id=tenant_id, role="user", content="hello")
-    )
+    db_session.add(ConversationMessage(tenant_id=tenant_id, role="user", content="hello"))
     await db_session.commit()
 
     result = await build_context(db_session, tenant_id)
@@ -75,9 +72,7 @@ async def test_build_context_injects_profile(db_session):
 async def test_build_context_no_profile(db_session):
     tenant_id = uuid.uuid4()
 
-    db_session.add(
-        ConversationMessage(tenant_id=tenant_id, role="user", content="hello")
-    )
+    db_session.add(ConversationMessage(tenant_id=tenant_id, role="user", content="hello"))
     await db_session.commit()
 
     result = await build_context(db_session, tenant_id)
@@ -91,20 +86,22 @@ async def test_build_context_profile_without_json(db_session):
     tenant_id = uuid.uuid4()
 
     db_session.add(TenantProfile(tenant_id=tenant_id, profile_json=None))
-    db_session.add(
-        ConversationMessage(tenant_id=tenant_id, role="user", content="hello")
-    )
+    db_session.add(ConversationMessage(tenant_id=tenant_id, role="user", content="hello"))
     await db_session.commit()
 
     result = await build_context(db_session, tenant_id)
 
     assert all(m["role"] != "system" or "Profil business" not in m["content"] for m in result)
 
+
 def _mock_session():
     """Lightweight mock session for run_agent tests that avoids needing a real DB."""
     s = MagicMock()
     s.add = MagicMock()
     s.commit = AsyncMock()
+    empty_result = MagicMock()
+    empty_result.scalar_one_or_none = MagicMock(return_value=None)
+    s.execute = AsyncMock(return_value=empty_result)
     return s
 
 
@@ -123,7 +120,9 @@ def test_system_prompt_contains_rule_6():
 
 
 def test_system_prompt_has_six_rules():
-    lines = [l for l in SYSTEM_PROMPT.splitlines() if l.strip().startswith(("1.", "2.", "3.", "4.", "5.", "6."))]
+    lines = [
+        line for line in SYSTEM_PROMPT.splitlines() if line.strip().startswith(("1.", "2.", "3.", "4.", "5.", "6."))
+    ]
     assert len(lines) == 6
 
 

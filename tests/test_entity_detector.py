@@ -132,9 +132,7 @@ class TestDateExtraction:
         assert result["reference_date"] == "2026-05-05"
 
     def test_semaine_prochaine(self):
-        result = extract_entities(
-            "on planifie la semaine prochaine", today=date(2026, 5, 3)
-        )
+        result = extract_entities("on planifie la semaine prochaine", today=date(2026, 5, 3))
         assert result["reference_date"] == "2026-05-04"
 
     def test_lundi_prochain(self):
@@ -183,9 +181,7 @@ class TestEmptyAndCombined:
         assert extract_entities("") == {}
 
     def test_combined_entities(self):
-        result = extract_entities(
-            "devis de 2.5k€ pour ACME livraison 15/03/2026"
-        )
+        result = extract_entities("devis de 2.5k€ pour ACME livraison 15/03/2026")
         assert result["amount"] == 2500.0
         assert result["currency"] == "EUR"
         assert result["client_name"] == "ACME"

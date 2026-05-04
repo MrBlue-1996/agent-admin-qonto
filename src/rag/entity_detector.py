@@ -24,14 +24,28 @@ CLIENT_KEYWORDS = [
 ]
 
 _MONTH_MAP: dict[str, int] = {
-    "janvier": 1, "février": 2, "mars": 3, "avril": 4,
-    "mai": 5, "juin": 6, "juillet": 7, "août": 8,
-    "septembre": 9, "octobre": 10, "novembre": 11, "décembre": 12,
+    "janvier": 1,
+    "février": 2,
+    "mars": 3,
+    "avril": 4,
+    "mai": 5,
+    "juin": 6,
+    "juillet": 7,
+    "août": 8,
+    "septembre": 9,
+    "octobre": 10,
+    "novembre": 11,
+    "décembre": 12,
 }
 
 _WEEKDAY_MAP: dict[str, int] = {
-    "lundi": 0, "mardi": 1, "mercredi": 2, "jeudi": 3,
-    "vendredi": 4, "samedi": 5, "dimanche": 6,
+    "lundi": 0,
+    "mardi": 1,
+    "mercredi": 2,
+    "jeudi": 3,
+    "vendredi": 4,
+    "samedi": 5,
+    "dimanche": 6,
 }
 
 _EXTRACT_AMOUNT = re.compile(
@@ -51,9 +65,7 @@ _EXTRACT_DATE_DMY = re.compile(
 )
 
 _EXTRACT_DATE_MONTH_NAME = re.compile(
-    r"(?:(?P<day>\d{1,2})\s+)?(?P<month>"
-    + "|".join(_MONTH_MAP)
-    + r")(?:\s+(?P<year>\d{4}))?",
+    r"(?:(?P<day>\d{1,2})\s+)?(?P<month>" + "|".join(_MONTH_MAP) + r")(?:\s+(?P<year>\d{4}))?",
     re.IGNORECASE,
 )
 
@@ -64,9 +76,14 @@ _EXTRACT_RELATIVE = re.compile(
 )
 
 _CURRENCY_SYMBOLS: dict[str, str] = {
-    "€": "EUR", "euro": "EUR", "euros": "EUR", "eur": "EUR",
-    "$": "USD", "usd": "USD",
-    "£": "GBP", "gbp": "GBP",
+    "€": "EUR",
+    "euro": "EUR",
+    "euros": "EUR",
+    "eur": "EUR",
+    "$": "USD",
+    "usd": "USD",
+    "£": "GBP",
+    "gbp": "GBP",
     "balles": "EUR",
 }
 
@@ -143,10 +160,13 @@ def _parse_date(text: str, today: date | None = None) -> str | None:
             delta = (target_wd - today.weekday()) % 7 or 7
             return (today + timedelta(days=delta)).isoformat()
 
-    if not m and (weekday_match := re.search(
-        r"(?P<weekday>" + "|".join(_WEEKDAY_MAP) + r")\s+prochain",
-        text, re.IGNORECASE,
-    )):
+    if not m and (
+        weekday_match := re.search(
+            r"(?P<weekday>" + "|".join(_WEEKDAY_MAP) + r")\s+prochain",
+            text,
+            re.IGNORECASE,
+        )
+    ):
         target_wd = _WEEKDAY_MAP[weekday_match.group("weekday").lower()]
         delta = (target_wd - today.weekday()) % 7 or 7
         return (today + timedelta(days=delta)).isoformat()

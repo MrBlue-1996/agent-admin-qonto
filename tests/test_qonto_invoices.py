@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from src.agent.loop import TOOLS, _TOOL_DISPATCH, _WRITE_TOOLS
+from src.agent.loop import _TOOL_DISPATCH, _WRITE_TOOLS, TOOLS
 from src.websocket.protocol import WSResponse
 
 # ---------------------------------------------------------------------------
@@ -345,8 +345,8 @@ def test_cancel_invoice_registered_in_tools():
     tool_names = [t["name"] for t in TOOLS]
     assert "qonto_cancel_invoice" in tool_names
     tool = next(t for t in TOOLS if t["name"] == "qonto_cancel_invoice")
-    assert "invoice_id" in tool["parameters"]["properties"]
-    assert "invoice_id" in tool["parameters"]["required"]
+    assert "invoice_id" in tool["input_schema"]["properties"]
+    assert "invoice_id" in tool["input_schema"]["required"]
 
 
 def test_cancel_invoice_in_tool_dispatch():

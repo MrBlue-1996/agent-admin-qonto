@@ -29,15 +29,15 @@ async def build_context(session: AsyncSession, tenant_id: uuid.UUID) -> list[dic
 
     prefix: list[dict] = []
 
-    profile_row = await session.execute(
-        select(TenantProfile).where(TenantProfile.tenant_id == tenant_id)
-    )
+    profile_row = await session.execute(select(TenantProfile).where(TenantProfile.tenant_id == tenant_id))
     profile = profile_row.scalar_one_or_none()
     if profile and profile.profile_json:
-        prefix.append({
-            "role": "system",
-            "content": f"Profil business du tenant: {json.dumps(profile.profile_json)}",
-        })
+        prefix.append(
+            {
+                "role": "system",
+                "content": f"Profil business du tenant: {json.dumps(profile.profile_json)}",
+            }
+        )
 
     last_user_content: str | None = None
     for msg in reversed(chat_messages):
@@ -50,10 +50,12 @@ async def build_context(session: AsyncSession, tenant_id: uuid.UUID) -> list[dic
             rag_results = await search_memory(session, tenant_id, last_user_content, limit=5)
             if rag_results:
                 rag_text = "\n".join(f"- {r}" for r in rag_results)
-                prefix.append({
-                    "role": "system",
-                    "content": f"Contexte mémoire pertinent:\n{rag_text}",
-                })
+                prefix.append(
+                    {
+                        "role": "system",
+                        "content": f"Contexte mémoire pertinent:\n{rag_text}",
+                    }
+                )
         except Exception:
             pass
 

@@ -11,6 +11,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from src.models.tenant import Base
 
+_TSVECTOR_TYPE = Text().with_variant(TSVECTOR(), "postgresql")
+
 
 class MemoryEmbedding(Base):
     __tablename__ = "memory_embeddings"
@@ -25,7 +27,7 @@ class MemoryEmbedding(Base):
     currency: Mapped[str | None] = mapped_column(String(3), nullable=True)
     reference_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     external_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    ts_content = mapped_column(TSVECTOR)  # server-generated, never set in application code
+    ts_content = mapped_column(_TSVECTOR_TYPE)  # server-generated, never set in application code
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(UTC),

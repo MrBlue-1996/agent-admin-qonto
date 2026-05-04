@@ -2,6 +2,7 @@ import uuid
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+
 from src.telegram.auth import get_or_create_tenant
 from src.telegram.handlers import handle_start
 
@@ -53,7 +54,10 @@ async def test_start_new_user_sends_stripe_link():
 
     with (
         patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
-        patch("src.telegram.handlers.create_checkout_session", new=AsyncMock(return_value="https://checkout.stripe.com/test")),
+        patch(
+            "src.telegram.handlers.create_checkout_session",
+            new=AsyncMock(return_value="https://checkout.stripe.com/test"),
+        ),
         patch("src.telegram.handlers.async_session_factory", mock_factory),
     ):
         await handle_start(update, context)
@@ -74,7 +78,10 @@ async def test_start_payment_pending_user_sends_stripe_link():
 
     with (
         patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
-        patch("src.telegram.handlers.create_checkout_session", new=AsyncMock(return_value="https://checkout.stripe.com/test")),
+        patch(
+            "src.telegram.handlers.create_checkout_session",
+            new=AsyncMock(return_value="https://checkout.stripe.com/test"),
+        ),
         patch("src.telegram.handlers.async_session_factory", mock_factory),
     ):
         await handle_start(update, context)
@@ -96,7 +103,10 @@ async def test_start_paid_user_sends_railway_link():
     with (
         patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
         patch("src.telegram.handlers.async_session_factory", mock_factory),
-        patch("src.telegram.onboarding.build_railway_messages", new=AsyncMock(return_value=["Deploy: railway.app/...", "Add QONTO keys"])),
+        patch(
+            "src.telegram.onboarding.build_railway_messages",
+            new=AsyncMock(return_value=["Deploy: railway.app/...", "Add QONTO keys"]),
+        ),
     ):
         await handle_start(update, context)
 
@@ -128,8 +138,8 @@ async def test_start_active_user_sends_welcome():
 # Task 3: build_railway_messages
 # ---------------------------------------------------------------------------
 
-from src.telegram.onboarding import build_railway_messages
 from src.models.proxy import ProxyConnection
+from src.telegram.onboarding import build_railway_messages
 
 
 @pytest.mark.asyncio
@@ -161,7 +171,6 @@ async def test_build_railway_messages_returns_instructions(db_session):
 # ---------------------------------------------------------------------------
 
 from src.billing.webhooks import handle_stripe_webhook
-from src.models.subscription import Subscription
 from src.models.tenant import Tenant, User
 
 
@@ -189,9 +198,8 @@ async def test_checkout_webhook_sets_paid_and_creates_proxy(db_session):
     assert tenant.onboarding_step == "paid"
 
     from sqlalchemy import select
-    result = await db_session.execute(
-        select(ProxyConnection).where(ProxyConnection.tenant_id == tenant.id)
-    )
+
+    result = await db_session.execute(select(ProxyConnection).where(ProxyConnection.tenant_id == tenant.id))
     proxy = result.scalar_one_or_none()
     assert proxy is not None
     assert len(proxy.shared_token) > 20
@@ -391,9 +399,7 @@ class TestProfilePromptOnActivation:
         profile_result = MagicMock()
         profile_result.scalar_one_or_none.return_value = None
 
-        session.execute = AsyncMock(
-            side_effect=[tenant_result, user_result, profile_result]
-        )
+        session.execute = AsyncMock(side_effect=[tenant_result, user_result, profile_result])
         session.flush = AsyncMock()
         session.commit = AsyncMock()
 
@@ -426,9 +432,7 @@ class TestProfilePromptOnActivation:
         profile_result = MagicMock()
         profile_result.scalar_one_or_none.return_value = profile
 
-        session.execute = AsyncMock(
-            side_effect=[tenant_result, user_result, profile_result]
-        )
+        session.execute = AsyncMock(side_effect=[tenant_result, user_result, profile_result])
         session.commit = AsyncMock()
 
         await activate_tenant_on_proxy_connect(session, str(FAKE_TENANT_ID), bot)

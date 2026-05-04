@@ -73,9 +73,7 @@ async def _handle_checkout_completed(checkout_session: dict, session: AsyncSessi
         session.add(subscription)
 
     # Create ProxyConnection if none exists for this tenant
-    proxy_result = await session.execute(
-        select(ProxyConnection).where(ProxyConnection.tenant_id == tenant.id)
-    )
+    proxy_result = await session.execute(select(ProxyConnection).where(ProxyConnection.tenant_id == tenant.id))
     existing_proxy = proxy_result.scalar_one_or_none()
     if existing_proxy is None:
         proxy = ProxyConnection(
@@ -104,6 +102,7 @@ def _schedule_onboarding_reminder(tenant_id) -> None:
             bot = None
             try:
                 from src.main import bot_app
+
                 if bot_app:
                     bot = bot_app.bot
             except Exception:
@@ -115,6 +114,7 @@ def _schedule_onboarding_reminder(tenant_id) -> None:
                 await schedule_setup_reminder(session, tenant_id, bot, delay_seconds=3600)
         except Exception:
             import logging
+
             logging.getLogger(__name__).exception("Onboarding reminder failed for tenant %s", tenant_id)
 
     try:

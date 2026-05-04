@@ -42,9 +42,7 @@ async def test_haiku_called_with_correct_prompt():
 @pytest.mark.asyncio
 async def test_new_facts_merged_into_existing_profile():
     mock_client = AsyncMock()
-    mock_client.messages.create.return_value = _make_haiku_response(
-        '{"location": "Lyon", "team_size": "5"}'
-    )
+    mock_client.messages.create.return_value = _make_haiku_response('{"location": "Lyon", "team_size": "5"}')
 
     existing_profile = TenantProfile(tenant_id=TENANT_ID, profile_json={"industry": "architecture"})
 
@@ -55,9 +53,7 @@ async def test_new_facts_merged_into_existing_profile():
     session.execute.return_value = result_mock
 
     with patch("src.agent.tenant_enrichment.anthropic.AsyncAnthropic", return_value=mock_client):
-        await enrich_tenant_profile(
-            TENANT_ID, EXCHANGE, {"industry": "architecture"}, session
-        )
+        await enrich_tenant_profile(TENANT_ID, EXCHANGE, {"industry": "architecture"}, session)
 
     assert existing_profile.profile_json == {
         "industry": "architecture",
@@ -83,9 +79,7 @@ async def test_empty_response_no_db_write():
 @pytest.mark.asyncio
 async def test_creates_new_profile_when_none_exists():
     mock_client = AsyncMock()
-    mock_client.messages.create.return_value = _make_haiku_response(
-        '{"business_type": "freelance"}'
-    )
+    mock_client.messages.create.return_value = _make_haiku_response('{"business_type": "freelance"}')
 
     result_mock = MagicMock()
     result_mock.scalar_one_or_none.return_value = None
@@ -147,9 +141,7 @@ async def test_current_profile_included_in_system_prompt():
 @pytest.mark.asyncio
 async def test_markdown_fenced_json_parsed():
     mock_client = AsyncMock()
-    mock_client.messages.create.return_value = _make_haiku_response(
-        '```json\n{"location": "Paris"}\n```'
-    )
+    mock_client.messages.create.return_value = _make_haiku_response('```json\n{"location": "Paris"}\n```')
 
     result_mock = MagicMock()
     result_mock.scalar_one_or_none.return_value = None

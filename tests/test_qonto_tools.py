@@ -163,9 +163,7 @@ async def test_client_find_no_clients_returns_result_without_context():
     tenant_uuid = uuid.uuid4()
 
     with patch("src.agent.tools.qonto_clients.ws_manager") as mock_ws:
-        mock_ws.send_command = AsyncMock(
-            return_value=WSResponse(id="test", status=200, data={"clients": []})
-        )
+        mock_ws.send_command = AsyncMock(return_value=WSResponse(id="test", status=200, data={"clients": []}))
         from src.agent.tools.qonto_clients import qonto_client_find
 
         result = await qonto_client_find("tenant-1", "Ghost", db=mock_db, tenant_uuid=tenant_uuid)
@@ -181,9 +179,7 @@ async def test_client_find_error_skips_bootstrap():
     tenant_uuid = uuid.uuid4()
 
     with patch("src.agent.tools.qonto_clients.ws_manager") as mock_ws:
-        mock_ws.send_command = AsyncMock(
-            return_value=WSResponse(id="test", status=503, error="Proxy not connected")
-        )
+        mock_ws.send_command = AsyncMock(return_value=WSResponse(id="test", status=503, error="Proxy not connected"))
         from src.agent.tools.qonto_clients import qonto_client_find
 
         result = await qonto_client_find("tenant-1", "ACME", db=mock_db, tenant_uuid=tenant_uuid)

@@ -11,7 +11,6 @@ from src.rag.indexer import index_text
 from src.rag.metadata_extractor import extract_metadata_with_summary
 from src.telegram.auth import get_or_create_tenant
 from src.telegram.onboarding import (
-    PROFILE_PROMPT,
     extract_profile,
     is_skip_response,
     save_profile,

@@ -10,9 +10,16 @@ from src.rag.embeddings import generate_embedding
 
 MAX_CHUNK_SIZE = 2000
 
-METADATA_FIELDS = frozenset({
-    "source_type", "client_name", "amount", "currency", "reference_date", "external_id",
-})
+METADATA_FIELDS = frozenset(
+    {
+        "source_type",
+        "client_name",
+        "amount",
+        "currency",
+        "reference_date",
+        "external_id",
+    }
+)
 
 
 def _split_chunks(text: str, max_size: int = MAX_CHUNK_SIZE) -> list[str]:

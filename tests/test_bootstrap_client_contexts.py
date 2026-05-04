@@ -151,12 +151,14 @@ async def test_bootstrap_skips_tenant_when_proxy_down(db_session):
 async def test_bootstrap_skips_inactive_tenants(db_session):
     active_tenant = _make_tenant("Active Corp")
     inactive_tenant = _make_tenant("Inactive Corp")
-    db_session.add_all([
-        active_tenant,
-        inactive_tenant,
-        _make_subscription(active_tenant.id, "active"),
-        _make_subscription(inactive_tenant.id, "canceled"),
-    ])
+    db_session.add_all(
+        [
+            active_tenant,
+            inactive_tenant,
+            _make_subscription(active_tenant.id, "active"),
+            _make_subscription(inactive_tenant.id, "canceled"),
+        ]
+    )
     await db_session.commit()
 
     async def fake_send(tid, cmd):

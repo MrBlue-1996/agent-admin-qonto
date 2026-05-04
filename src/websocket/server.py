@@ -77,6 +77,7 @@ async def websocket_endpoint(websocket: WebSocket, tenant_id: str) -> None:
             bot = None
             try:
                 from src.main import bot_app
+
                 if bot_app:
                     bot = bot_app.bot
             except Exception:

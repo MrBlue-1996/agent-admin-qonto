@@ -34,9 +34,7 @@ EXTRACTION_SYSTEM = (
 
 async def build_railway_messages(session: AsyncSession, tenant_id: uuid.UUID) -> list[str]:
     """Build the Railway deploy instruction messages for a tenant."""
-    result = await session.execute(
-        select(ProxyConnection).where(ProxyConnection.tenant_id == tenant_id)
-    )
+    result = await session.execute(select(ProxyConnection).where(ProxyConnection.tenant_id == tenant_id))
     proxy = result.scalar_one_or_none()
     if proxy is None:
         return ["Erreur : configuration proxy introuvable. Contacte le support."]
@@ -65,7 +63,6 @@ async def send_onboarding_messages(bot, session: AsyncSession, tenant_id: uuid.U
     messages = await build_railway_messages(session, tenant_id)
     for msg in messages:
         await bot.send_message(chat_id=chat_id, text=msg)
-
 
 
 async def activate_tenant_on_proxy_connect(session: AsyncSession, tenant_id_str: str, bot) -> None:
@@ -127,9 +124,7 @@ async def schedule_setup_reminder(
 
 
 async def get_or_create_profile(session: AsyncSession, tenant_id: uuid.UUID) -> TenantProfile:
-    result = await session.execute(
-        select(TenantProfile).where(TenantProfile.tenant_id == tenant_id)
-    )
+    result = await session.execute(select(TenantProfile).where(TenantProfile.tenant_id == tenant_id))
     profile = result.scalar_one_or_none()
     if profile is None:
         profile = TenantProfile(tenant_id=tenant_id)

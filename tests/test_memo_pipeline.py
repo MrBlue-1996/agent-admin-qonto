@@ -69,11 +69,13 @@ async def test_llm_fallback_when_regex_sparse(mock_session, tenant_id):
         patch("src.telegram.handlers.index_text", new=AsyncMock()) as mock_index,
         patch(
             "src.telegram.handlers.extract_metadata_with_summary",
-            new=AsyncMock(return_value={
-                "client_name": "Fournisseur X",
-                "source_type": "reminder",
-                "summary": "Rappeler le fournisseur pour la commande de bureaux",
-            }),
+            new=AsyncMock(
+                return_value={
+                    "client_name": "Fournisseur X",
+                    "source_type": "reminder",
+                    "summary": "Rappeler le fournisseur pour la commande de bureaux",
+                }
+            ),
         ) as mock_llm,
     ):
         from src.telegram.handlers import process_voice_memo
@@ -199,7 +201,9 @@ async def test_index_text_with_metadata():
         from src.rag.indexer import index_text
 
         await index_text(
-            session, tid, "devis ACME",
+            session,
+            tid,
+            "devis ACME",
             source_type="voice_memo",
             client_name="ACME",
             amount=500.0,
@@ -251,7 +255,7 @@ def test_extract_entities_date():
     from src.rag.entity_detector import extract_entities
 
     result = extract_entities("livraison le 15/06")
-    assert result["reference_date"] == "15/06"
+    assert result["reference_date"].endswith("-06-15")
 
 
 def test_extract_entities_client_name():

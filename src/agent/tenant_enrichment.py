@@ -51,9 +51,7 @@ async def enrich_tenant_profile(
 
         merged = {**(current_profile or {}), **new_facts}
 
-        result = await session.execute(
-            select(TenantProfile).where(TenantProfile.tenant_id == tenant_id)
-        )
+        result = await session.execute(select(TenantProfile).where(TenantProfile.tenant_id == tenant_id))
         profile = result.scalar_one_or_none()
 
         if profile:

@@ -46,9 +46,7 @@ async def test_haiku_identifies_client_and_extracts_facts(db_session):
     with patch("src.agent.client_enrichment.anthropic.AsyncAnthropic", return_value=mock_client):
         await enrich_client_context_from_conversation(TENANT_ID, MESSAGES, db_session)
 
-    result = await db_session.execute(
-        select(ClientContext).where(ClientContext.tenant_id == TENANT_ID)
-    )
+    result = await db_session.execute(select(ClientContext).where(ClientContext.tenant_id == TENANT_ID))
     ctx = result.scalar_one()
     assert ctx.client_name == "Dupont Construction"
     assert ctx.context_json == {"sector": "BTP"}
@@ -58,6 +56,7 @@ async def test_haiku_identifies_client_and_extracts_facts(db_session):
 async def test_facts_merged_into_existing_context(db_session):
     existing = ClientContext(
         tenant_id=TENANT_ID,
+        client_id="Dupont Construction",
         client_name="Dupont Construction",
         context_json={"sector": "BTP"},
     )
@@ -70,9 +69,7 @@ async def test_facts_merged_into_existing_context(db_session):
     with patch("src.agent.client_enrichment.anthropic.AsyncAnthropic", return_value=mock_client):
         await enrich_client_context_from_conversation(TENANT_ID, MESSAGES, db_session)
 
-    result = await db_session.execute(
-        select(ClientContext).where(ClientContext.tenant_id == TENANT_ID)
-    )
+    result = await db_session.execute(select(ClientContext).where(ClientContext.tenant_id == TENANT_ID))
     ctx = result.scalar_one()
     assert ctx.context_json == {"sector": "BTP", "payment": "30 jours"}
 
@@ -96,9 +93,7 @@ async def test_new_client_creates_record(db_session):
     with patch("src.agent.client_enrichment.anthropic.AsyncAnthropic", return_value=mock_client):
         await enrich_client_context_from_conversation(TENANT_ID, MESSAGES, db_session)
 
-    result = await db_session.execute(
-        select(ClientContext).where(ClientContext.client_name == "NovaTech")
-    )
+    result = await db_session.execute(select(ClientContext).where(ClientContext.client_name == "NovaTech"))
     ctx = result.scalar_one()
     assert ctx.tenant_id == TENANT_ID
     assert ctx.context_json == {"contact": "Marie"}
@@ -329,9 +324,11 @@ async def test_error_result_does_nothing():
 
 @pytest.mark.asyncio
 async def test_merge_replaces_existing_quote():
-    existing = _make_row(context_json={
-        "quotes": [{"id": "q-1", "status": "draft", "number": "Q-001"}],
-    })
+    existing = _make_row(
+        context_json={
+            "quotes": [{"id": "q-1", "status": "draft", "number": "Q-001"}],
+        }
+    )
     session = _mock_session(existing_row=existing)
 
     tool_result = {"quote": {"id": "q-1", "client_id": "c-1", "status": "sent", "number": "Q-001"}}

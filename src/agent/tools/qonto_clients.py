@@ -106,7 +106,11 @@ async def qonto_client_find(
         context = existing.context_json or {}
     else:
         context = await _bootstrap_client_context(
-            db, tenant_id, tenant_uuid, client_id, client.get("name"),
+            db,
+            tenant_id,
+            tenant_uuid,
+            client_id,
+            client.get("name"),
         )
 
     result["client_context"] = context
