@@ -1,5 +1,8 @@
+import os
+
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from src.main import app
@@ -14,8 +17,16 @@ async def client() -> AsyncClient:
 
 @pytest.fixture
 async def db_session() -> AsyncSession:
-    engine = create_async_engine("sqlite+aiosqlite:///:memory:", echo=False)
+    # Use the real DATABASE_URL (Postgres+pgvector) when available — the
+    # MemoryEmbedding table has a tsvector computed column that SQLite cannot
+    # create. Fall back to SQLite for tests that don't touch that table.
+    db_url = os.environ.get("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
+    engine = create_async_engine(db_url, echo=False)
+    is_postgres = db_url.startswith("postgresql")
+
     async with engine.begin() as conn:
+        if is_postgres:
+            await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
         await conn.run_sync(Base.metadata.create_all)
 
     session_factory = async_sessionmaker(engine, expire_on_commit=False)

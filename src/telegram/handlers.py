@@ -105,9 +105,7 @@ async def handle_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
             # Re-running /start at "paid" rotates the proxy token.
             # The user only ever sees the plaintext through Telegram messages.
-            proxy_result = await session.execute(
-                select(ProxyConnection).where(ProxyConnection.tenant_id == tenant.id)
-            )
+            proxy_result = await session.execute(select(ProxyConnection).where(ProxyConnection.tenant_id == tenant.id))
             proxy = proxy_result.scalar_one_or_none()
             if proxy is None:
                 await context.bot.send_message(

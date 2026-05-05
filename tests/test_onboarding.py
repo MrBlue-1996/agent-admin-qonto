@@ -224,9 +224,7 @@ async def test_send_onboarding_messages_sends_three_messages():
         "src.telegram.onboarding.build_railway_messages",
         new=AsyncMock(return_value=["msg1", "msg2"]),
     ):
-        await send_onboarding_messages(
-            mock_bot, mock_session, uuid.uuid4(), chat_id=123, plaintext_token="tok_test"
-        )
+        await send_onboarding_messages(mock_bot, mock_session, uuid.uuid4(), chat_id=123, plaintext_token="tok_test")
 
     calls = mock_bot.send_message.call_args_list
     assert len(calls) == 3

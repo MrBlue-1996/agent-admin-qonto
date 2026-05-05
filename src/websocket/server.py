@@ -34,7 +34,9 @@ class WSManager:
         if not ws:
             logger.warning(
                 "send_command(%s %s) for tenant %s: no WS in cache",
-                command.method, command.endpoint, tenant_id,
+                command.method,
+                command.endpoint,
+                tenant_id,
             )
             return WSResponse(id=command.id, status=503, error="Proxy not connected")
         try:
@@ -44,21 +46,27 @@ class WSManager:
         except TimeoutError:
             logger.warning(
                 "send_command(%s %s) for tenant %s: 35s timeout — proxy unresponsive",
-                command.method, command.endpoint, tenant_id,
+                command.method,
+                command.endpoint,
+                tenant_id,
             )
             self.disconnect(tenant_id, ws)
             return WSResponse(id=command.id, status=504, error="Proxy timeout")
         except WebSocketDisconnect:
             logger.warning(
                 "send_command(%s %s) for tenant %s: WS disconnected mid-request",
-                command.method, command.endpoint, tenant_id,
+                command.method,
+                command.endpoint,
+                tenant_id,
             )
             self.disconnect(tenant_id, ws)
             return WSResponse(id=command.id, status=503, error="Proxy disconnected")
         except Exception as e:
             logger.exception(
                 "send_command(%s %s) for tenant %s: unexpected error",
-                command.method, command.endpoint, tenant_id,
+                command.method,
+                command.endpoint,
+                tenant_id,
             )
             self.disconnect(tenant_id, ws)
             return WSResponse(id=command.id, status=503, error=str(e))

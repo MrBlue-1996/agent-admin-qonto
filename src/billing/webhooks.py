@@ -114,9 +114,7 @@ async def _handle_checkout_completed(checkout_session: dict, session: AsyncSessi
         _schedule_onboarding_reminder(tenant.id)
 
 
-async def _send_onboarding_messages_now(
-    session: AsyncSession, tenant_id, chat_id: int, plaintext_token: str
-) -> None:
+async def _send_onboarding_messages_now(session: AsyncSession, tenant_id, chat_id: int, plaintext_token: str) -> None:
     """Send the Railway deploy link to the user immediately after payment.
 
     Errors are swallowed to avoid failing the Stripe webhook (DB state already committed).
@@ -132,9 +130,7 @@ async def _send_onboarding_messages_now(
             return
         await send_onboarding_messages(bot_app.bot, session, tenant_id, chat_id, plaintext_token)
     except Exception:
-        logging.getLogger(__name__).exception(
-            "Failed to send immediate onboarding messages for tenant %s", tenant_id
-        )
+        logging.getLogger(__name__).exception("Failed to send immediate onboarding messages for tenant %s", tenant_id)
 
 
 def _schedule_onboarding_reminder(tenant_id) -> None:

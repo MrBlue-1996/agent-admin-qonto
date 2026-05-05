@@ -41,6 +41,4 @@ def require_production_config() -> None:
         return
     missing = [f.upper() for f in REQUIRED_PRODUCTION_FIELDS if not getattr(settings, f)]
     if missing:
-        raise RuntimeError(
-            "Missing required environment variables for production: " + ", ".join(missing)
-        )
+        raise RuntimeError("Missing required environment variables for production: " + ", ".join(missing))
