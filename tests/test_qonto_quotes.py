@@ -91,6 +91,40 @@ async def test_send_quote_sends_post_to_send_endpoint():
 
 
 @pytest.mark.asyncio
+async def test_send_quote_works_without_email_title():
+    """email_title is optional — the tool must forward send_data as-is, no validation."""
+    send_data = {"send_to": ["client@example.com"], "copy_to_self": True}
+    with patch("src.agent.tools.qonto_quotes.ws_manager") as mock_ws:
+        mock_ws.send_command = AsyncMock(return_value=WSResponse(id="test", status=200, data={"sent": True}))
+        from src.agent.tools.qonto_quotes import qonto_send_quote
+
+        result = await qonto_send_quote("tenant-1", "quote-abc", send_data)
+
+        command = mock_ws.send_command.call_args[0][1]
+        assert "email_title" not in command.body
+        assert command.body == {"send_to": ["client@example.com"], "copy_to_self": True}
+        assert result == {"sent": True}
+
+
+@pytest.mark.asyncio
+async def test_send_quote_forwards_email_title_when_provided():
+    """When the agent generates an email_title, it must be forwarded untouched."""
+    send_data = {
+        "send_to": ["client@example.com"],
+        "copy_to_self": True,
+        "email_title": "Devis Q-2026-042 – Lourimayar E.I.",
+    }
+    with patch("src.agent.tools.qonto_quotes.ws_manager") as mock_ws:
+        mock_ws.send_command = AsyncMock(return_value=WSResponse(id="test", status=200, data={"sent": True}))
+        from src.agent.tools.qonto_quotes import qonto_send_quote
+
+        await qonto_send_quote("tenant-1", "quote-abc", send_data)
+
+        command = mock_ws.send_command.call_args[0][1]
+        assert command.body["email_title"] == "Devis Q-2026-042 – Lourimayar E.I."
+
+
+@pytest.mark.asyncio
 async def test_validate_quote_creates_invoice_from_quote():
     invoice_response = {"invoice": {"id": "inv-xyz", "status": "draft"}}
     with patch("src.agent.tools.qonto_quotes.ws_manager") as mock_ws:

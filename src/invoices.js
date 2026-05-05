@@ -68,8 +68,14 @@ export async function sendInvoice(id, { sendTo, emailTitle, emailBody, copyToSel
   if (!Array.isArray(sendTo) || sendTo.length === 0) {
     throw new Error('sendTo must be a non-empty array of email addresses.');
   }
-  if (!emailTitle) throw new Error('emailTitle is required.');
-  const body = { send_to: sendTo, email_title: emailTitle, copy_to_self: copyToSelf };
+  let title = emailTitle;
+  if (!title) {
+    const invoice = await retrieveInvoice(id);
+    const number = invoice.number ?? id;
+    const clientName = invoice.client?.name?.trim();
+    title = clientName ? `Facture ${number} – ${clientName}` : `Facture ${number}`;
+  }
+  const body = { send_to: sendTo, email_title: title, copy_to_self: copyToSelf };
   if (emailBody) body.email_body = emailBody;
   return apiFetch('POST', `/client_invoices/${id}/send`, { body });
 }
