@@ -87,30 +87,31 @@ async def _handle_checkout_completed(checkout_session: dict, session: AsyncSessi
         )
         session.add(subscription)
 
-    # Generate a fresh plaintext token; we store only its hash and send the
-    # plaintext to the user once via Telegram (in send_onboarding_messages).
-    plaintext_token = generate_token()
-    token_hash = hash_token(plaintext_token)
-
+    # Idempotent proxy creation: only generate a token on first checkout.
+    # Webhook retries (Stripe replays the event for up to 3 days when a
+    # delivery fails) must not rotate a token that is already in use by a
+    # deployed proxy. Token rotation is the user's job via /start.
     proxy_result = await session.execute(select(ProxyConnection).where(ProxyConnection.tenant_id == tenant.id))
     existing_proxy = proxy_result.scalar_one_or_none()
+
     if existing_proxy is None:
+        plaintext_token = generate_token()
         proxy = ProxyConnection(
             tenant_id=tenant.id,
-            shared_token_hash=token_hash,
+            shared_token_hash=hash_token(plaintext_token),
             is_connected=False,
         )
         session.add(proxy)
     else:
-        existing_proxy.shared_token_hash = token_hash
-        existing_proxy.is_connected = False
+        plaintext_token = None  # we only have the hash; webhook is a replay
 
     tenant.onboarding_step = "paid"
 
     await session.commit()
 
-    await _send_onboarding_messages_now(session, tenant.id, user.telegram_user_id, plaintext_token)
-    _schedule_onboarding_reminder(tenant.id)
+    if plaintext_token is not None:
+        await _send_onboarding_messages_now(session, tenant.id, user.telegram_user_id, plaintext_token)
+        _schedule_onboarding_reminder(tenant.id)
 
 
 async def _send_onboarding_messages_now(
