@@ -1,0 +1,42 @@
+# Notes pour Claude Code
+
+## Architecture deploiement
+
+Ce repo contient **deux services** qui se deploient differemment :
+
+| Service | Hebergement | Code | Auto-deploy ? |
+|---------|-------------|------|---------------|
+| Serveur central (FastAPI + Telegram bot + WS server) | VPS Hetzner `bot.yannick.tech` (187.77.219.70) | `src/` + racine `Dockerfile` | **NON, manuel** |
+| Proxy par client (WS client + Qonto API) | Railway (`asia-southeast1`) | `proxy/src/` + `proxy/Dockerfile` | OUI, sur push to main |
+
+## Deploiement du serveur central (VPS)
+
+**Le push sur main ne deploie PAS le VPS.** C'est manuel :
+
+```
+ssh root@187.77.219.70 "cd /opt/agent-qonto && git fetch && git checkout main && git pull && docker compose build app && docker compose up -d app"
+```
+
+**Apres tout `git push origin main`** : verifier l'etat du VPS avant de declarer un fix "deploye" :
+
+```
+ssh root@187.77.219.70 "cd /opt/agent-qonto && git rev-parse HEAD"
+```
+
+Comparer avec `git rev-parse origin/main`. Si divergence, deployer.
+
+## Diagnostic prod (premier reflexe)
+
+Quand un bug est rapporte sur le bot en prod :
+
+1. `ssh root@187.77.219.70 "cd /opt/agent-qonto && git log -1"` — verifier que le code prod = main
+2. `ssh root@187.77.219.70 "cd /opt/agent-qonto && docker compose ps"` — verifier que les services tournent
+3. `ssh root@187.77.219.70 "cd /opt/agent-qonto && docker compose logs app --tail=50"` — voir les erreurs recentes
+4. Verifier l'etat WebSocket : `docker compose logs caddy --since=10m | grep '/ws/'` cote VPS, et logs Railway cote proxy
+
+## Infos prod
+
+- Domaine bot : `bot.yannick.tech`
+- Bot Telegram : `@mon_agent_qonto_bot`
+- Stack VPS : Caddy + FastAPI + Postgres (pgvector) + Redis (via docker compose)
+- DB : table `proxy_connections` pour l'etat des WS proxy
