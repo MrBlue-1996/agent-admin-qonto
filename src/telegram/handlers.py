@@ -1,8 +1,10 @@
+import asyncio
 import logging
 
 from telegram.ext import ContextTypes
 
 from src.agent.loop import run_agent
+from src.agent.tools.memory import save_memo
 from src.agent.tools.transcribe import transcribe_voice
 from src.billing.stripe_checkout import create_checkout_session
 from src.db import async_session_factory
@@ -25,6 +27,20 @@ async def _run_agent_safe(session, tenant_id, text: str) -> str:
     except Exception:
         logger.exception("run_agent failed for tenant %s", tenant_id)
         return "Une erreur inattendue s'est produite. Réessayez dans quelques instants."
+
+
+async def _index_voice_transcription_safe(tenant_id, transcription: str) -> None:
+    """Persist a voice-note transcription into the tenant's RAG memory.
+
+    Runs on its own DB session so a failure here doesn't break the message handling.
+    """
+    if not transcription:
+        return
+    try:
+        async with async_session_factory() as memo_session:
+            await save_memo(memo_session, tenant_id, f"[Note vocale] {transcription}")
+    except Exception:
+        logger.exception("save_memo failed for voice transcription, tenant %s", tenant_id)
 
 
 async def handle_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -174,9 +190,16 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
         file = await context.bot.get_file(voice.file_id)
         audio_bytes = await file.download_as_bytearray()
-        text = await transcribe_voice(bytes(audio_bytes))
+        transcription = await transcribe_voice(bytes(audio_bytes))
 
-        response = await _run_agent_safe(session, tenant.id, text)
+        # Index the transcription into RAG memory in the background so future
+        # search_memo calls can retrieve it even after it falls outside the
+        # conversation window.
+        if transcription:
+            asyncio.create_task(_index_voice_transcription_safe(tenant.id, transcription))
+
+        agent_input = f"[Note vocale] {transcription}" if transcription else transcription
+        response = await _run_agent_safe(session, tenant.id, agent_input)
 
     await context.bot.send_message(
         chat_id=chat_id, text=format_agent_text(response), parse_mode="HTML"

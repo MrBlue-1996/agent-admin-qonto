@@ -13,7 +13,7 @@ from src.agent.client_enrichment import (
     enrich_client_context_from_tool,
 )
 from src.agent.context import build_context
-from src.agent.router import select_model
+from src.agent.router import is_write_action, select_model
 from src.agent.tenant_enrichment import enrich_tenant_profile
 from src.agent.tools.company_search import search_company
 from src.agent.tools.export import export_data
@@ -67,12 +67,7 @@ SYSTEM_PROMPT = (
     "elle doit toujours être masquée derrière un libellé cliquable.\n"
     "8. L'utilisateur peut t'envoyer des messages vocaux — ils sont automatiquement transcrits et indexés en mémoire. "
     "Quand tu vois un message préfixé [Note vocale], c'est une transcription automatique. "
-    "Utilise search_memo pour retrouver le contenu de notes précédentes.\n"
-    "9. Pour envoyer un devis ou une facture (qonto_send_quote / qonto_send_invoice) : "
-    "ne demande JAMAIS l'objet de l'email à l'utilisateur. "
-    "Seul send_to est obligatoire ; email_title est optionnel et Qonto utilise un template par défaut si absent. "
-    "Si tu veux personnaliser l'objet, génère-le toi-même à partir du numéro et du client "
-    "(format \"Devis <number> – <client>\" ou \"Facture <number> – <client>\")."
+    "Utilise search_memo pour retrouver le contenu de notes précédentes."
 )
 
 TOOLS = [
@@ -96,7 +91,13 @@ TOOLS = [
     },
     {
         "name": "qonto_client_update",
-        "description": "Update an existing Qonto client. Requires user confirmation.",
+        "description": (
+            "Update an existing Qonto client (email, phone, address, SIREN, name, IBAN, etc.). "
+            "Use this IMMEDIATELY whenever the user provides a contact field for a client — "
+            "Qonto is the single source of truth for contact data, contacts must be persisted here, "
+            "not just remembered in the conversation. Adding a missing email/phone is routine and does not "
+            "require user confirmation; ask only for major changes (renaming the client, changing the SIREN)."
+        ),
         "input_schema": {
             "type": "object",
             "properties": {
@@ -120,7 +121,13 @@ TOOLS = [
     },
     {
         "name": "qonto_create_quote",
-        "description": "Create a new quote.",
+        "description": (
+            "Create a new quote. "
+            "BEFORE calling: check the 'Objets récents' block in the system context. "
+            "If a quote for the same client with similar amount already exists within the last 10 minutes, "
+            "the user is probably confirming SEND, not re-create — call qonto_send_quote instead. "
+            "Never pass a 'number' field in quote_data — Qonto auto-generates it."
+        ),
         "input_schema": {
             "type": "object",
             "properties": {"quote_data": {"type": "object"}},
@@ -215,7 +222,14 @@ TOOLS = [
     },
     {
         "name": "qonto_create_invoice",
-        "description": "Create a new draft invoice.",
+        "description": (
+            "Create a new draft invoice. "
+            "BEFORE calling: check the 'Objets récents' block in the system context. "
+            "If an invoice for the same client with similar amount already exists within the last 10 minutes, "
+            "the user is probably confirming SEND or FINALIZE, not re-create — call qonto_send_invoice "
+            "or qonto_finalize_invoice instead. "
+            "Never pass a 'number' field in invoice_data — Qonto auto-generates it."
+        ),
         "input_schema": {
             "type": "object",
             "properties": {"invoice_data": {"type": "object"}},
@@ -381,13 +395,13 @@ _TOOL_DISPATCH: dict[str, callable] = {
     "qonto_client_create": lambda tid, _s, inp: qonto_client_create(tid, **inp),
     "qonto_client_update": lambda tid, _s, inp: qonto_client_update(tid, **inp),
     "qonto_list_quotes": lambda tid, _s, inp: qonto_list_quotes(tid, **inp),
-    "qonto_create_quote": lambda tid, _s, inp: qonto_create_quote(tid, **inp),
+    "qonto_create_quote": lambda tid, s, inp: qonto_create_quote(tid, db=s[0], tenant_uuid=s[1], **inp),
     "qonto_update_quote": lambda tid, _s, inp: qonto_update_quote(tid, **inp),
     "qonto_get_quote": lambda tid, _s, inp: qonto_get_quote(tid, **inp),
     "qonto_send_quote": lambda tid, _s, inp: qonto_send_quote(tid, **inp),
     "qonto_validate_quote": lambda tid, _s, inp: qonto_validate_quote(tid, **inp),
     "qonto_list_invoices": lambda tid, _s, inp: qonto_list_invoices(tid, **inp),
-    "qonto_create_invoice": lambda tid, _s, inp: qonto_create_invoice(tid, **inp),
+    "qonto_create_invoice": lambda tid, s, inp: qonto_create_invoice(tid, db=s[0], tenant_uuid=s[1], **inp),
     "qonto_update_invoice": lambda tid, _s, inp: qonto_update_invoice(tid, **inp),
     "qonto_get_invoice": lambda tid, _s, inp: qonto_get_invoice(tid, **inp),
     "qonto_finalize_invoice": lambda tid, _s, inp: qonto_finalize_invoice(tid, **inp),
@@ -429,6 +443,71 @@ _PROXY_MSG = (
     "Ton proxy Qonto n'est pas connecte en ce moment.\n"
     "Verifie que ton instance Railway est active et reessaie dans quelques instants."
 )
+
+_SONNET_MODEL = "claude-sonnet-4-6"
+_THINKING_BUDGET_TOKENS = 4000
+_MAX_TOKENS_WITH_THINKING = 8192
+_MAX_TOKENS_DEFAULT = 1024
+
+
+def _next_action_hint(tool_name: str, result: dict) -> dict | None:
+    """Suggest the natural next-action after a successful write tool result.
+
+    Returned hint is injected into the tool_result payload so the model sees it
+    inline with its next decision — much more attended-to than a system rule.
+    """
+    if not isinstance(result, dict) or "error" in result:
+        return None
+
+    obj = result
+    for key in ("quote", "client_invoice", "client", "product"):
+        if key in obj and isinstance(obj[key], dict):
+            obj = obj[key]
+            break
+
+    rid = obj.get("id")
+    if not rid:
+        return None
+
+    if tool_name == "qonto_create_quote":
+        return {
+            "tool": "qonto_send_quote",
+            "args": {"quote_id": str(rid)},
+            "trigger": "if user confirms sending — do NOT call qonto_create_quote again on confirmation",
+        }
+    if tool_name == "qonto_create_invoice":
+        return {
+            "tool": "qonto_send_invoice or qonto_finalize_invoice",
+            "args": {"invoice_id": str(rid)},
+            "trigger": (
+                "if user confirms sending or finalizing — "
+                "do NOT call qonto_create_invoice again on confirmation"
+            ),
+        }
+    if tool_name == "qonto_finalize_invoice":
+        return {
+            "tool": "qonto_send_invoice",
+            "args": {"invoice_id": str(rid)},
+            "trigger": "if user wants to send the finalized invoice",
+        }
+    if tool_name == "qonto_validate_quote":
+        invoice = result.get("invoice", {}) if isinstance(result, dict) else {}
+        invoice_id = None
+        if isinstance(invoice, dict):
+            invoice_id = invoice.get("id") or invoice.get("client_invoice", {}).get("id")
+        if invoice_id:
+            return {
+                "tool": "qonto_finalize_invoice",
+                "args": {"invoice_id": str(invoice_id)},
+                "trigger": "if user wants to finalize the new invoice (irreversible — confirm first)",
+            }
+    if tool_name == "qonto_client_create":
+        return {
+            "tool": "qonto_create_quote or qonto_create_invoice",
+            "args": {"client_id": str(rid)},
+            "trigger": "if user wanted a quote/invoice for this newly-created client",
+        }
+    return None
 
 
 def _extract_ref(tool_name: str, result: dict | list | str) -> str | None:
@@ -479,21 +558,69 @@ async def _track_proxy_failure(tenant_id: uuid.UUID) -> None:
         logger.warning("Failed to track proxy failure for tenant %s", tenant_id)
 
 
+def _build_system_blocks(extra_system: str) -> list[dict]:
+    """Build the system field as cached + dynamic blocks.
+
+    cache_control on SYSTEM_PROMPT so the static base hits the prompt cache;
+    extra_system (profile + RAG hits + recent refs) is left uncached as it
+    varies per-request.
+    """
+    blocks: list[dict] = [
+        {"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}},
+    ]
+    if extra_system:
+        blocks.append({"type": "text", "text": extra_system})
+    return blocks
+
+
+def _build_tools_with_cache() -> list[dict]:
+    """Mark the last tool with cache_control so the full tools array is a cache breakpoint."""
+    if not TOOLS:
+        return TOOLS
+    return [*TOOLS[:-1], {**TOOLS[-1], "cache_control": {"type": "ephemeral"}}]
+
+
+_TOOLS_CACHED = _build_tools_with_cache()
+
+
+def _build_create_kwargs(
+    *,
+    model: str,
+    system_blocks: list[dict],
+    messages: list[dict],
+    want_thinking: bool,
+) -> dict:
+    kwargs: dict = {
+        "model": model,
+        "system": system_blocks,
+        "tools": _TOOLS_CACHED,
+        "messages": messages,
+    }
+    if want_thinking:
+        kwargs["thinking"] = {"type": "enabled", "budget_tokens": _THINKING_BUDGET_TOKENS}
+        kwargs["max_tokens"] = _MAX_TOKENS_WITH_THINKING
+    else:
+        kwargs["max_tokens"] = _MAX_TOKENS_DEFAULT
+    return kwargs
+
+
 async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: str) -> str:
     extra_system, history = await build_context(session, tenant_id)
     model = select_model(user_message)
+    want_thinking = model == _SONNET_MODEL and is_write_action(user_message)
 
     client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
 
-    full_system = f"{SYSTEM_PROMPT}\n\n{extra_system}" if extra_system else SYSTEM_PROMPT
+    system_blocks = _build_system_blocks(extra_system)
     messages = history + [{"role": "user", "content": user_message}]
 
     response = await client.messages.create(
-        model=model,
-        max_tokens=1024,
-        system=full_system,
-        tools=TOOLS,
-        messages=messages,
+        **_build_create_kwargs(
+            model=model,
+            system_blocks=system_blocks,
+            messages=messages,
+            want_thinking=want_thinking,
+        )
     )
 
     refs: list[str] = []
@@ -535,6 +662,9 @@ async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: s
                 ref = _extract_ref(block.name, result)
                 if ref:
                     refs.append(ref)
+                hint = _next_action_hint(block.name, result)
+                if hint and isinstance(result, dict):
+                    result = {**result, "_next_action": hint}
 
             _maybe_enrich(str(tenant_id), block.name, result, session)
 
@@ -549,11 +679,12 @@ async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: s
         messages.append({"role": "user", "content": tool_results})
 
         response = await client.messages.create(
-            model=model,
-            max_tokens=1024,
-            system=full_system,
-            tools=TOOLS,
-            messages=messages,
+            **_build_create_kwargs(
+                model=model,
+                system_blocks=system_blocks,
+                messages=messages,
+                want_thinking=want_thinking,
+            )
         )
 
     assistant_text = ""

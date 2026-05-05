@@ -161,7 +161,7 @@ async def test_handle_message_converts_markdown_to_html() -> None:
 
 
 @pytest.mark.asyncio
-async def test_handle_voice_passes_raw_transcription_to_agent() -> None:
+async def test_handle_voice_prefixes_transcription_for_agent() -> None:
     update = MagicMock()
     update.message.text = None
     update.message.voice.file_id = "voice-file-id"
@@ -186,6 +186,10 @@ async def test_handle_voice_passes_raw_transcription_to_agent() -> None:
         patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(fake_tenant, fake_user))),
         patch("src.telegram.handlers.transcribe_voice", new=AsyncMock(return_value=transcription)),
         patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value=agent_reply)) as mock_run_agent,
+        patch(
+            "src.telegram.handlers._index_voice_transcription_safe",
+            new=AsyncMock(return_value=None),
+        ),
         patch("src.telegram.handlers.async_session_factory") as mock_factory,
     ):
         mock_session = AsyncMock()
@@ -194,9 +198,10 @@ async def test_handle_voice_passes_raw_transcription_to_agent() -> None:
 
         await handle_voice(update, context)
 
-    # Agent receives the raw transcription, no [Note vocale] prefix.
+    # Agent receives the transcription with the [Note vocale] prefix so it knows
+    # the message is a voice transcription (per system prompt rule 8).
     mock_run_agent.assert_called_once()
-    assert mock_run_agent.call_args.args[2] == transcription
+    assert mock_run_agent.call_args.args[2] == f"[Note vocale] {transcription}"
 
     sent = context.bot.send_message.call_args.kwargs
     assert sent["chat_id"] == 321

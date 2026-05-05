@@ -1,19 +1,88 @@
 """Agent tools for Qonto quote lifecycle management via WebSocket proxy."""
 
+import logging
 import uuid
+from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.models.client_context import ClientContext
 from src.websocket.protocol import WSCommand
 from src.websocket.server import ws_manager
 
+logger = logging.getLogger(__name__)
 
-async def qonto_create_quote(tenant_id: str, quote_data: dict) -> dict:
+_DEDUP_WINDOW = timedelta(minutes=10)
+
+
+async def _check_duplicate_quote(
+    db: AsyncSession,
+    tenant_uuid: uuid.UUID,
+    client_id: str,
+) -> dict | None:
+    """Return a duplicate-suspected error if a quote for the same client was
+    created/updated within the dedup window. Otherwise return None.
+    """
+    stmt = select(ClientContext).where(
+        ClientContext.tenant_id == tenant_uuid,
+        ClientContext.client_id == client_id,
+    )
+    row = (await db.execute(stmt)).scalar_one_or_none()
+    if row is None or row.updated_at is None:
+        return None
+
+    age = datetime.now(UTC) - row.updated_at
+    if age >= _DEDUP_WINDOW:
+        return None
+
+    quotes = (row.context_json or {}).get("quotes") or []
+    if not quotes:
+        return None
+
+    last = quotes[-1]
+    return {
+        "error": "duplicate_suspected",
+        "existing_id": last.get("id"),
+        "existing_number": last.get("number"),
+        "hint": (
+            "Un devis pour ce client a été créé/modifié dans les 10 dernières minutes. "
+            "Si l'utilisateur confirme un envoi, utilise qonto_send_quote sur ce devis existant. "
+            "S'il veut vraiment un nouveau devis, demande-lui une confirmation explicite avant "
+            "de réessayer qonto_create_quote."
+        ),
+    }
+
+
+async def qonto_create_quote(
+    tenant_id: str,
+    quote_data: dict,
+    db: AsyncSession | None = None,
+    tenant_uuid: uuid.UUID | None = None,
+) -> dict:
     """Create a new quote. Write operation — requires user confirmation.
 
     quote_data should contain: client_id, issue_date, expiry_date, currency, items
     Items format: [{title, quantity, unit_price: {value, currency}, vat_rate, description?, discount?}]
     Amounts must be strings ("800.00"). VAT as decimal fraction string ("0.085" = 8.5%).
     Don't send 'number' — Qonto auto-generates it.
+
+    Backend dedup: if a quote for the same client was created in the last 10 minutes,
+    this function returns {"error": "duplicate_suspected", ...} instead of creating a duplicate.
     """
+    if db is not None and tenant_uuid is not None:
+        client_id = quote_data.get("client_id")
+        if client_id:
+            dup = await _check_duplicate_quote(db, tenant_uuid, str(client_id))
+            if dup is not None:
+                logger.info(
+                    "qonto_create_quote: duplicate suspected for tenant=%s client=%s existing=%s",
+                    tenant_id,
+                    client_id,
+                    dup.get("existing_number") or dup.get("existing_id"),
+                )
+                return dup
+
     command = WSCommand(id=str(uuid.uuid4()), method="POST", endpoint="/quotes", body=quote_data)
     response = await ws_manager.send_command(tenant_id, command)
     if response.error:
