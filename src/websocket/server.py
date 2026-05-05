@@ -32,18 +32,34 @@ class WSManager:
     async def send_command(self, tenant_id: str, command: WSCommand) -> WSResponse:
         ws = self.connections.get(tenant_id)
         if not ws:
+            logger.warning(
+                "send_command(%s %s) for tenant %s: no WS in cache",
+                command.method, command.endpoint, tenant_id,
+            )
             return WSResponse(id=command.id, status=503, error="Proxy not connected")
         try:
             await ws.send_text(command.model_dump_json())
             response_text = await asyncio.wait_for(ws.receive_text(), timeout=35.0)
             return WSResponse.model_validate_json(response_text)
         except TimeoutError:
+            logger.warning(
+                "send_command(%s %s) for tenant %s: 35s timeout — proxy unresponsive",
+                command.method, command.endpoint, tenant_id,
+            )
             self.disconnect(tenant_id, ws)
             return WSResponse(id=command.id, status=504, error="Proxy timeout")
         except WebSocketDisconnect:
+            logger.warning(
+                "send_command(%s %s) for tenant %s: WS disconnected mid-request",
+                command.method, command.endpoint, tenant_id,
+            )
             self.disconnect(tenant_id, ws)
             return WSResponse(id=command.id, status=503, error="Proxy disconnected")
         except Exception as e:
+            logger.exception(
+                "send_command(%s %s) for tenant %s: unexpected error",
+                command.method, command.endpoint, tenant_id,
+            )
             self.disconnect(tenant_id, ws)
             return WSResponse(id=command.id, status=503, error=str(e))
 

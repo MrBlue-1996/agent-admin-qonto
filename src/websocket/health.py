@@ -6,7 +6,7 @@ import uuid
 from src.websocket.protocol import WSCommand
 from src.websocket.server import ws_manager
 
-HEALTH_CHECK_INTERVAL = 6 * 60 * 60  # 6 hours in seconds
+HEALTH_CHECK_INTERVAL = 5 * 60  # 5 minutes in seconds
 
 
 async def health_check_loop() -> None:
