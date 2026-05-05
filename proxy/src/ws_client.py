@@ -13,6 +13,7 @@ from pydantic import BaseModel
 
 from src.config import settings
 from src.qonto_client import api_fetch
+from src.routes.health import health_check
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +44,19 @@ class WSResponse(BaseModel):
 
 
 async def execute_command(command: WSCommand) -> WSResponse:
-    """Execute a command by forwarding it to the Qonto API."""
+    """Execute a command by forwarding it to the Qonto API.
+
+    /health is a proxy-meta endpoint: it must NOT hit Qonto at the same
+    path (which 404s) — it reports the proxy's own state and whether the
+    Qonto credentials work.
+    """
+    if command.method.upper() == "GET" and command.endpoint == "/health":
+        try:
+            data = await health_check()
+            return WSResponse(id=command.id, status=200, data=data)
+        except Exception as e:
+            return WSResponse(id=command.id, status=500, error=str(e))
+
     try:
         result = await api_fetch(
             command.method,
@@ -56,12 +69,18 @@ async def execute_command(command: WSCommand) -> WSResponse:
         return WSResponse(id=command.id, status=500, error=str(e))
 
 
+RECONNECT_BACKOFF_MAX = 5  # seconds; keep low so the agent is reachable 24/7
+
+
 async def ws_connect() -> None:
     """Connect to the central backend WebSocket with exponential backoff retry.
 
     Uses ping_interval/ping_timeout so the websockets library sends keepalive
     pings every 20s and detects dead connections within 10s — this stops
     Caddy/Railway idle-timeouts from silently killing the WS.
+
+    Backoff is capped at RECONNECT_BACKOFF_MAX seconds: on a real network
+    hiccup we want to reconnect fast, not wait up to a minute.
     """
     if not settings.central_ws_url:
         logger.error("CENTRAL_WS_URL is not set — proxy cannot connect to central server")
@@ -84,7 +103,7 @@ async def ws_connect() -> None:
                     response = await execute_command(command)
                     await ws.send(response.model_dump_json())
         except Exception as exc:
-            delay = min(backoff, 60)
+            delay = min(backoff, RECONNECT_BACKOFF_MAX)
             logger.warning("ws_connect failed: %s — retrying in %ds", exc, delay)
             await asyncio.sleep(delay)
-            backoff *= 2
+            backoff = min(backoff * 2, RECONNECT_BACKOFF_MAX)

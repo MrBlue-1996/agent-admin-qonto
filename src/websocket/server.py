@@ -18,6 +18,16 @@ logger = logging.getLogger(__name__)
 class WSManager:
     def __init__(self) -> None:
         self.connections: dict[str, WebSocket] = {}
+        # Per-tenant lock so concurrent send_command calls cannot interleave
+        # send_text/receive_text frames and pick up each other's responses.
+        self._locks: dict[str, asyncio.Lock] = {}
+
+    def _lock_for(self, tenant_id: str) -> asyncio.Lock:
+        lock = self._locks.get(tenant_id)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._locks[tenant_id] = lock
+        return lock
 
     async def connect(self, tenant_id: str, websocket: WebSocket) -> None:
         await websocket.accept()
@@ -28,6 +38,16 @@ class WSManager:
         if ws is not None and current is not ws:
             return
         self.connections.pop(tenant_id, None)
+        self._locks.pop(tenant_id, None)
+
+    async def _force_close(self, tenant_id: str, ws: WebSocket) -> None:
+        """Drop the WS from the manager AND close it on the wire so the
+        proxy's read loop breaks and triggers an immediate reconnect."""
+        self.disconnect(tenant_id, ws)
+        try:
+            await ws.close()
+        except Exception:
+            pass
 
     async def send_command(self, tenant_id: str, command: WSCommand) -> WSResponse:
         ws = self.connections.get(tenant_id)
@@ -39,37 +59,42 @@ class WSManager:
                 tenant_id,
             )
             return WSResponse(id=command.id, status=503, error="Proxy not connected")
-        try:
-            await ws.send_text(command.model_dump_json())
-            response_text = await asyncio.wait_for(ws.receive_text(), timeout=35.0)
-            return WSResponse.model_validate_json(response_text)
-        except TimeoutError:
-            logger.warning(
-                "send_command(%s %s) for tenant %s: 35s timeout — proxy unresponsive",
-                command.method,
-                command.endpoint,
-                tenant_id,
-            )
-            self.disconnect(tenant_id, ws)
-            return WSResponse(id=command.id, status=504, error="Proxy timeout")
-        except WebSocketDisconnect:
-            logger.warning(
-                "send_command(%s %s) for tenant %s: WS disconnected mid-request",
-                command.method,
-                command.endpoint,
-                tenant_id,
-            )
-            self.disconnect(tenant_id, ws)
-            return WSResponse(id=command.id, status=503, error="Proxy disconnected")
-        except Exception as e:
-            logger.exception(
-                "send_command(%s %s) for tenant %s: unexpected error",
-                command.method,
-                command.endpoint,
-                tenant_id,
-            )
-            self.disconnect(tenant_id, ws)
-            return WSResponse(id=command.id, status=503, error=str(e))
+        async with self._lock_for(tenant_id):
+            # Re-check after acquiring the lock: another coroutine could have
+            # disconnected this tenant while we were waiting.
+            if self.connections.get(tenant_id) is not ws:
+                return WSResponse(id=command.id, status=503, error="Proxy not connected")
+            try:
+                await ws.send_text(command.model_dump_json())
+                response_text = await asyncio.wait_for(ws.receive_text(), timeout=35.0)
+                return WSResponse.model_validate_json(response_text)
+            except TimeoutError:
+                logger.warning(
+                    "send_command(%s %s) for tenant %s: 35s timeout — proxy unresponsive",
+                    command.method,
+                    command.endpoint,
+                    tenant_id,
+                )
+                await self._force_close(tenant_id, ws)
+                return WSResponse(id=command.id, status=504, error="Proxy timeout")
+            except WebSocketDisconnect:
+                logger.warning(
+                    "send_command(%s %s) for tenant %s: WS disconnected mid-request",
+                    command.method,
+                    command.endpoint,
+                    tenant_id,
+                )
+                await self._force_close(tenant_id, ws)
+                return WSResponse(id=command.id, status=503, error="Proxy disconnected")
+            except Exception as e:
+                logger.exception(
+                    "send_command(%s %s) for tenant %s: unexpected error",
+                    command.method,
+                    command.endpoint,
+                    tenant_id,
+                )
+                await self._force_close(tenant_id, ws)
+                return WSResponse(id=command.id, status=503, error=str(e))
 
 
 ws_manager = WSManager()

@@ -1,5 +1,6 @@
 """Tests for WebSocket protocol, manager, and round-trip communication."""
 
+import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -143,6 +144,96 @@ class TestWSManager:
         assert response.status == 200
         assert response.id == "req-2"
         assert response.data == {"quotes": []}
+
+    @pytest.mark.asyncio
+    async def test_send_command_timeout_closes_ws(self):
+        """On a 35s timeout, the manager must drop the WS *and* close it on
+        the wire so the proxy's read loop breaks and reconnects fast.
+        Otherwise the connection becomes a ghost: server thinks it's gone,
+        proxy thinks it's still healthy, no recovery."""
+        manager = WSManager()
+        cmd = WSCommand(id="t1", method="GET", endpoint="/quotes")
+
+        mock_ws = AsyncMock()
+        # asyncio.wait_for re-raises whatever the wrapped coroutine raises;
+        # raising TimeoutError directly hits the same except branch.
+        mock_ws.receive_text = AsyncMock(side_effect=TimeoutError())
+        manager.connections["tenant-1"] = mock_ws
+
+        response = await manager.send_command("tenant-1", cmd)
+
+        assert response.status == 504
+        assert "tenant-1" not in manager.connections
+        mock_ws.close.assert_awaited()
+
+    @pytest.mark.asyncio
+    async def test_send_command_serialises_concurrent_calls_per_tenant(self):
+        """Two concurrent send_command on the same tenant must NOT have their
+        send_text/receive_text frames interleaved — the responses would get
+        scrambled and the user would receive someone else's data.
+
+        We assert the second call only starts its receive_text after the
+        first one has fully returned."""
+        manager = WSManager()
+
+        order: list[str] = []
+        first_response = WSResponse(id="a", status=200, data={"who": "a"}).model_dump_json()
+        second_response = WSResponse(id="b", status=200, data={"who": "b"}).model_dump_json()
+        responses = iter([first_response, second_response])
+
+        send_started = asyncio.Event()
+        first_can_finish = asyncio.Event()
+
+        async def fake_send_text(payload: str) -> None:
+            order.append(f"send:{payload[:30]}")
+            send_started.set()
+
+        async def fake_receive_text() -> str:
+            payload = next(responses)
+            order.append(f"recv:{payload[:30]}")
+            # Block the FIRST receive until the test releases it, so if there
+            # were no lock the second send would slip in between.
+            if "a" in payload:
+                await first_can_finish.wait()
+            return payload
+
+        mock_ws = AsyncMock()
+        mock_ws.send_text = AsyncMock(side_effect=fake_send_text)
+        mock_ws.receive_text = AsyncMock(side_effect=fake_receive_text)
+        manager.connections["tenant-1"] = mock_ws
+
+        cmd_a = WSCommand(id="a", method="GET", endpoint="/a")
+        cmd_b = WSCommand(id="b", method="GET", endpoint="/b")
+
+        task_a = asyncio.create_task(manager.send_command("tenant-1", cmd_a))
+        await send_started.wait()
+        task_b = asyncio.create_task(manager.send_command("tenant-1", cmd_b))
+        # Give task_b a chance to (wrongly) advance if there's no lock.
+        await asyncio.sleep(0.05)
+        first_can_finish.set()
+
+        resp_a, resp_b = await asyncio.gather(task_a, task_b)
+
+        assert resp_a.id == "a"
+        assert resp_b.id == "b"
+        # Strict per-tenant ordering: send-a, recv-a, send-b, recv-b.
+        assert order[0].startswith("send:") and '"id":"a"' in order[0]
+        assert order[1].startswith("recv:") and '"id":"a"' in order[1]
+        assert order[2].startswith("send:") and '"id":"b"' in order[2]
+        assert order[3].startswith("recv:") and '"id":"b"' in order[3]
+
+    @pytest.mark.asyncio
+    async def test_disconnect_clears_lock(self):
+        """Locks must be cleaned up on disconnect to avoid an unbounded
+        dict growth across tenant churn."""
+        manager = WSManager()
+        mock_ws = AsyncMock()
+        await manager.connect("tenant-x", mock_ws)
+        # Force the lock to be created.
+        manager._lock_for("tenant-x")
+        assert "tenant-x" in manager._locks
+        manager.disconnect("tenant-x")
+        assert "tenant-x" not in manager._locks
 
 
 # ---------------------------------------------------------------------------

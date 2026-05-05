@@ -1,16 +1,30 @@
 """Health check scheduler for proxy connections."""
 
 import asyncio
+import logging
 import uuid
 
 from src.websocket.protocol import WSCommand
 from src.websocket.server import ws_manager
 
+logger = logging.getLogger(__name__)
+
 HEALTH_CHECK_INTERVAL = 5 * 60  # 5 minutes in seconds
 
 
 async def health_check_loop() -> None:
-    """Periodically ping all connected proxies and update failure counters."""
+    """Periodically ping all connected proxies and update failure counters.
+
+    Two distinct failure modes the loop must NOT conflate:
+
+    * The WebSocket itself is unresponsive (timeout, exception, non-200
+      status from send_command) → proxy is HS → increment failures.
+    * The proxy responds 200 but reports `qonto_connected=false` → the
+      Qonto credentials are broken on the client side, but the proxy
+      itself is alive. Do NOT increment failures here, otherwise a
+      transient Qonto outage triggers "your proxy is down" Telegram
+      alerts and degrades the 24/7 UX promise.
+    """
     while True:
         await asyncio.sleep(HEALTH_CHECK_INTERVAL)
         for tenant_id in list(ws_manager.connections.keys()):
@@ -18,6 +32,12 @@ async def health_check_loop() -> None:
                 command = WSCommand(id="health", method="GET", endpoint="/health")
                 response = await asyncio.wait_for(ws_manager.send_command(tenant_id, command), timeout=30)
                 if response.status == 200:
+                    qonto_connected = bool((response.data or {}).get("qonto_connected", True))
+                    if not qonto_connected:
+                        logger.warning(
+                            "health check for tenant %s: proxy alive but Qonto unreachable",
+                            tenant_id,
+                        )
                     await _handle_success(tenant_id)
                 else:
                     await _handle_failure(tenant_id)
