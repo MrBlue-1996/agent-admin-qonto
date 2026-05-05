@@ -1,3 +1,5 @@
+import logging
+
 import anthropic
 from telegram.ext import ContextTypes
 
@@ -17,6 +19,16 @@ from src.telegram.onboarding import (
     should_prompt_profile,
 )
 from telegram import Update
+
+logger = logging.getLogger(__name__)
+
+
+async def _run_agent_safe(session, tenant_id, text: str) -> str:
+    try:
+        return await run_agent(session, tenant_id, text)
+    except Exception:
+        logger.exception("run_agent failed for tenant %s", tenant_id)
+        return "Une erreur inattendue s'est produite. Réessayez dans quelques instants."
 
 
 async def process_voice_memo(session, tenant_id, transcription: str) -> str | None:
@@ -168,7 +180,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             # done by save_profile) and fall through to the agent so they get
             # a useful reply instead of silence.
 
-        response = await run_agent(session, tenant.id, text)
+        response = await _run_agent_safe(session, tenant.id, text)
 
     await context.bot.send_message(chat_id=chat_id, text=response)
 
@@ -206,6 +218,6 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             return
 
         # If not a memo, treat as regular command → agent loop
-        response = await run_agent(session, tenant.id, text)
+        response = await _run_agent_safe(session, tenant.id, text)
 
     await context.bot.send_message(chat_id=chat_id, text=response)
