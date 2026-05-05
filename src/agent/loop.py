@@ -61,7 +61,10 @@ SYSTEM_PROMPT = (
     "5. Avant toute action sur un client/devis/facture, résous d'abord l'ID en utilisant "
     "le tool list correspondant (qonto_client_find, qonto_list_quotes, qonto_list_invoices).\n"
     "6. Quand l'utilisateur confirme une action, exécute-la sur l'élément existant identifié "
-    "— ne crée PAS un nouveau doublon."
+    "— ne crée PAS un nouveau doublon.\n"
+    "7. L'utilisateur peut t'envoyer des messages vocaux — ils sont automatiquement transcrits et indexés en mémoire. "
+    "Quand tu vois un message préfixé [Note vocale], c'est une transcription automatique. "
+    "Utilise search_memo pour retrouver le contenu de notes précédentes."
 )
 
 TOOLS = [
