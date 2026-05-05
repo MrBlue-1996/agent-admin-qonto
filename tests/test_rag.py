@@ -91,7 +91,8 @@ async def test_generate_embedding_calls_openai():
     mock_response = MagicMock()
     mock_response.data = [MagicMock(embedding=fake_embedding)]
 
-    with patch("src.rag.embeddings.openai_client") as mock_client:
+    with patch("src.rag.embeddings._client") as mock_factory:
+        mock_client = mock_factory.return_value
         mock_client.embeddings.create = AsyncMock(return_value=mock_response)
 
         from src.rag.embeddings import generate_embedding
