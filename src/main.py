@@ -1,21 +1,37 @@
 import asyncio
+import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 import stripe
 from fastapi import FastAPI, Header, HTTPException, Request, WebSocket
-
-from src.config import settings
-from src.db import engine, get_db
+from fastapi.responses import RedirectResponse
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 from telegram import Update
+
+from src.config import require_production_config, settings
+from src.db import engine, get_db
+
+logger = logging.getLogger(__name__)
 
 bot_app = None
 _health_check_task = None
+
+limiter = Limiter(key_func=get_remote_address)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     global bot_app, _health_check_task
+
+    logging.basicConfig(
+        level=settings.log_level.upper(),
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+    )
+    require_production_config()
+
     if settings.telegram_bot_token:
         from src.telegram.bot import create_bot_app, setup_webhook
 
@@ -42,6 +58,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 
 app = FastAPI(title="Agent Qonto", lifespan=lifespan)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 
 @app.get("/health")
@@ -49,7 +67,24 @@ async def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+def _bot_url() -> str:
+    if settings.telegram_bot_username:
+        return f"https://t.me/{settings.telegram_bot_username}"
+    return "https://t.me/"
+
+
+@app.get("/billing/success")
+async def billing_success() -> RedirectResponse:
+    return RedirectResponse(url=_bot_url(), status_code=302)
+
+
+@app.get("/billing/cancel")
+async def billing_cancel() -> RedirectResponse:
+    return RedirectResponse(url=_bot_url(), status_code=302)
+
+
 @app.post("/telegram/webhook")
+@limiter.limit("120/minute")
 async def telegram_webhook(request: Request) -> dict[str, str]:
     if bot_app is None:
         return {"status": "bot not configured"}
@@ -60,6 +95,7 @@ async def telegram_webhook(request: Request) -> dict[str, str]:
 
 
 @app.post("/stripe/webhook")
+@limiter.limit("60/minute")
 async def stripe_webhook(
     request: Request,
     stripe_signature: str = Header(None, alias="stripe-signature"),
@@ -75,8 +111,9 @@ async def stripe_webhook(
             await handle_stripe_webhook(payload, stripe_signature, session)
     except stripe.error.SignatureVerificationError:
         raise HTTPException(status_code=400, detail="Invalid Stripe signature")
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception:
+        logger.exception("Stripe webhook processing failed")
+        raise HTTPException(status_code=400, detail="Webhook processing failed") from None
 
     return {"status": "ok"}
 

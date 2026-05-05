@@ -2,10 +2,10 @@ from fastapi import APIRouter
 
 from src.qonto_client import api_fetch
 
-router = APIRouter(prefix="/health", tags=["health"])
+router = APIRouter(tags=["health"])
 
 
-@router.get("/")
+@router.get("/health")
 async def health_check() -> dict:
     """Return proxy status and whether the Qonto credentials are valid."""
     qonto_connected = False

@@ -1,7 +1,6 @@
 """WebSocket server manager for the central backend."""
 
 import logging
-import secrets
 import uuid as _uuid
 
 from fastapi import WebSocket, WebSocketDisconnect
@@ -9,6 +8,7 @@ from sqlalchemy import select
 
 from src.db import get_db
 from src.models.proxy import ProxyConnection
+from src.security.tokens import verify_token
 from src.websocket.protocol import WSCommand, WSResponse
 
 logger = logging.getLogger(__name__)
@@ -48,7 +48,7 @@ async def websocket_endpoint(websocket: WebSocket, tenant_id: str) -> None:
             select(ProxyConnection).where(ProxyConnection.tenant_id == _uuid.UUID(tenant_id))
         )
         proxy_conn = result.scalar_one_or_none()
-        if proxy_conn and token and secrets.compare_digest(proxy_conn.shared_token, token):
+        if proxy_conn and token and verify_token(token, proxy_conn.shared_token_hash):
             token_valid = True
         break
 

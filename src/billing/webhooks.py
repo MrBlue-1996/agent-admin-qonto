@@ -1,5 +1,3 @@
-import secrets
-
 import stripe
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,6 +6,7 @@ from src.config import settings
 from src.models.proxy import ProxyConnection
 from src.models.subscription import Subscription
 from src.models.tenant import Tenant, User
+from src.security.tokens import generate_token, hash_token
 
 PLAN_LIMITS = {
     "solo": 50,
@@ -19,12 +18,28 @@ async def handle_stripe_webhook(payload: bytes, sig_header: str, session: AsyncS
     """Verify Stripe webhook signature and dispatch to event handlers."""
     event = stripe.Webhook.construct_event(payload, sig_header, settings.stripe_webhook_secret)
 
+    # Stripe SDK v15+ StripeObject does not inherit from dict; .get() raises
+    # AttributeError. Convert to a plain dict so downstream handlers can use
+    # standard dict access.
+    obj = _to_plain_dict(event.data.object)
+
     if event.type == "checkout.session.completed":
-        await _handle_checkout_completed(event.data.object, session)
+        await _handle_checkout_completed(obj, session)
     elif event.type == "customer.subscription.deleted":
-        await _handle_subscription_deleted(event.data.object, session)
+        await _handle_subscription_deleted(obj, session)
     elif event.type == "customer.subscription.updated":
-        await _handle_subscription_updated(event.data.object, session)
+        await _handle_subscription_updated(obj, session)
+
+
+def _to_plain_dict(obj):
+    """Recursively convert a StripeObject (or nested object) to a plain dict."""
+    if isinstance(obj, list):
+        return [_to_plain_dict(item) for item in obj]
+    if hasattr(obj, "to_dict"):
+        return _to_plain_dict(obj.to_dict())
+    if isinstance(obj, dict):
+        return {k: _to_plain_dict(v) for k, v in obj.items()}
+    return obj
 
 
 async def _handle_checkout_completed(checkout_session: dict, session: AsyncSession) -> None:
@@ -72,22 +87,54 @@ async def _handle_checkout_completed(checkout_session: dict, session: AsyncSessi
         )
         session.add(subscription)
 
-    # Create ProxyConnection if none exists for this tenant
+    # Idempotent proxy creation: only generate a token on first checkout.
+    # Webhook retries (Stripe replays the event for up to 3 days when a
+    # delivery fails) must not rotate a token that is already in use by a
+    # deployed proxy. Token rotation is the user's job via /start.
     proxy_result = await session.execute(select(ProxyConnection).where(ProxyConnection.tenant_id == tenant.id))
     existing_proxy = proxy_result.scalar_one_or_none()
+
     if existing_proxy is None:
+        plaintext_token = generate_token()
         proxy = ProxyConnection(
             tenant_id=tenant.id,
-            shared_token=secrets.token_urlsafe(32),
+            shared_token_hash=hash_token(plaintext_token),
             is_connected=False,
         )
         session.add(proxy)
+    else:
+        plaintext_token = None  # we only have the hash; webhook is a replay
 
     tenant.onboarding_step = "paid"
 
     await session.commit()
 
-    _schedule_onboarding_reminder(tenant.id)
+    if plaintext_token is not None:
+        await _send_onboarding_messages_now(session, tenant.id, user.telegram_user_id, plaintext_token)
+        _schedule_onboarding_reminder(tenant.id)
+
+
+async def _send_onboarding_messages_now(
+    session: AsyncSession, tenant_id, chat_id: int, plaintext_token: str
+) -> None:
+    """Send the Railway deploy link to the user immediately after payment.
+
+    Errors are swallowed to avoid failing the Stripe webhook (DB state already committed).
+    The 1h reminder remains as a safety net if this immediate send fails.
+    """
+    import logging
+
+    try:
+        from src.main import bot_app
+        from src.telegram.onboarding import send_onboarding_messages
+
+        if bot_app is None or bot_app.bot is None:
+            return
+        await send_onboarding_messages(bot_app.bot, session, tenant_id, chat_id, plaintext_token)
+    except Exception:
+        logging.getLogger(__name__).exception(
+            "Failed to send immediate onboarding messages for tenant %s", tenant_id
+        )
 
 
 def _schedule_onboarding_reminder(tenant_id) -> None:

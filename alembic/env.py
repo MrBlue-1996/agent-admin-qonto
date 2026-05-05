@@ -39,9 +39,15 @@ def do_run_migrations(connection):
 
 
 async def run_migrations_online() -> None:
-    """Run migrations in 'online' mode using async engine."""
+    """Run migrations in 'online' mode using async engine.
+
+    Uses `connectable.begin()` (not `connect()`) so the outer transaction
+    is committed at exit. Without this, Alembic's nested transaction acts
+    as a SAVEPOINT and the schema changes are silently rolled back when
+    the connection closes.
+    """
     connectable = create_async_engine(settings.database_url)
-    async with connectable.connect() as connection:
+    async with connectable.begin() as connection:
         await connection.run_sync(do_run_migrations)
     await connectable.dispose()
 
