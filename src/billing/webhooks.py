@@ -18,12 +18,28 @@ async def handle_stripe_webhook(payload: bytes, sig_header: str, session: AsyncS
     """Verify Stripe webhook signature and dispatch to event handlers."""
     event = stripe.Webhook.construct_event(payload, sig_header, settings.stripe_webhook_secret)
 
+    # Stripe SDK v15+ StripeObject does not inherit from dict; .get() raises
+    # AttributeError. Convert to a plain dict so downstream handlers can use
+    # standard dict access.
+    obj = _to_plain_dict(event.data.object)
+
     if event.type == "checkout.session.completed":
-        await _handle_checkout_completed(event.data.object, session)
+        await _handle_checkout_completed(obj, session)
     elif event.type == "customer.subscription.deleted":
-        await _handle_subscription_deleted(event.data.object, session)
+        await _handle_subscription_deleted(obj, session)
     elif event.type == "customer.subscription.updated":
-        await _handle_subscription_updated(event.data.object, session)
+        await _handle_subscription_updated(obj, session)
+
+
+def _to_plain_dict(obj):
+    """Recursively convert a StripeObject (or nested object) to a plain dict."""
+    if isinstance(obj, list):
+        return [_to_plain_dict(item) for item in obj]
+    if hasattr(obj, "to_dict"):
+        return _to_plain_dict(obj.to_dict())
+    if isinstance(obj, dict):
+        return {k: _to_plain_dict(v) for k, v in obj.items()}
+    return obj
 
 
 async def _handle_checkout_completed(checkout_session: dict, session: AsyncSession) -> None:
