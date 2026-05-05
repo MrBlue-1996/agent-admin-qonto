@@ -1,5 +1,6 @@
 """WebSocket server manager for the central backend."""
 
+import asyncio
 import logging
 import uuid as _uuid
 
@@ -16,22 +17,35 @@ logger = logging.getLogger(__name__)
 
 class WSManager:
     def __init__(self) -> None:
-        self.connections: dict[str, WebSocket] = {}  # tenant_id -> websocket
+        self.connections: dict[str, WebSocket] = {}
 
     async def connect(self, tenant_id: str, websocket: WebSocket) -> None:
         await websocket.accept()
         self.connections[tenant_id] = websocket
 
-    def disconnect(self, tenant_id: str) -> None:
+    def disconnect(self, tenant_id: str, ws: WebSocket | None = None) -> None:
+        current = self.connections.get(tenant_id)
+        if ws is not None and current is not ws:
+            return
         self.connections.pop(tenant_id, None)
 
     async def send_command(self, tenant_id: str, command: WSCommand) -> WSResponse:
         ws = self.connections.get(tenant_id)
         if not ws:
             return WSResponse(id=command.id, status=503, error="Proxy not connected")
-        await ws.send_text(command.model_dump_json())
-        response_text = await ws.receive_text()
-        return WSResponse.model_validate_json(response_text)
+        try:
+            await ws.send_text(command.model_dump_json())
+            response_text = await asyncio.wait_for(ws.receive_text(), timeout=35.0)
+            return WSResponse.model_validate_json(response_text)
+        except TimeoutError:
+            self.disconnect(tenant_id, ws)
+            return WSResponse(id=command.id, status=504, error="Proxy timeout")
+        except WebSocketDisconnect:
+            self.disconnect(tenant_id, ws)
+            return WSResponse(id=command.id, status=503, error="Proxy disconnected")
+        except Exception as e:
+            self.disconnect(tenant_id, ws)
+            return WSResponse(id=command.id, status=503, error=str(e))
 
 
 ws_manager = WSManager()
@@ -90,9 +104,9 @@ async def websocket_endpoint(websocket: WebSocket, tenant_id: str) -> None:
 
     try:
         while True:
-            await websocket.receive_text()  # Keep alive / handle pings
-    except WebSocketDisconnect:
-        ws_manager.disconnect(tenant_id)
+            await asyncio.sleep(30)
+    except Exception:
+        ws_manager.disconnect(tenant_id, websocket)
         # Mark as disconnected
         async for session in get_db():
             result = await session.execute(

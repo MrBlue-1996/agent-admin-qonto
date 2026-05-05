@@ -427,6 +427,7 @@ async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: s
                         block.input,
                     )
                 except Exception as exc:
+                    logger.exception("Tool %s failed", block.name)
                     result = {"error": str(exc)}
 
             if block.name in _WRITE_TOOLS:
