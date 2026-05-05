@@ -37,7 +37,7 @@ class WSManager:
             await ws.send_text(command.model_dump_json())
             response_text = await asyncio.wait_for(ws.receive_text(), timeout=35.0)
             return WSResponse.model_validate_json(response_text)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             self.disconnect(tenant_id, ws)
             return WSResponse(id=command.id, status=504, error="Proxy timeout")
         except WebSocketDisconnect:
