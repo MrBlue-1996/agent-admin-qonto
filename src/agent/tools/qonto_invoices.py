@@ -1,19 +1,88 @@
 """Agent tools for the full invoice lifecycle via WebSocket proxy."""
 
+import logging
 import uuid
+from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.models.client_context import ClientContext
 from src.websocket.protocol import WSCommand
 from src.websocket.server import ws_manager
 
+logger = logging.getLogger(__name__)
 
-async def qonto_create_invoice(tenant_id: str, invoice_data: dict) -> dict:
+_DEDUP_WINDOW = timedelta(minutes=10)
+
+
+async def _check_duplicate_invoice(
+    db: AsyncSession,
+    tenant_uuid: uuid.UUID,
+    client_id: str,
+) -> dict | None:
+    """Return a duplicate-suspected error if an invoice for the same client was
+    created/updated within the dedup window. Otherwise return None.
+    """
+    stmt = select(ClientContext).where(
+        ClientContext.tenant_id == tenant_uuid,
+        ClientContext.client_id == client_id,
+    )
+    row = (await db.execute(stmt)).scalar_one_or_none()
+    if row is None or row.updated_at is None:
+        return None
+
+    age = datetime.now(UTC) - row.updated_at
+    if age >= _DEDUP_WINDOW:
+        return None
+
+    invoices = (row.context_json or {}).get("invoices") or []
+    if not invoices:
+        return None
+
+    last = invoices[-1]
+    return {
+        "error": "duplicate_suspected",
+        "existing_id": last.get("id"),
+        "existing_number": last.get("number"),
+        "hint": (
+            "Une facture pour ce client a été créée/modifiée dans les 10 dernières minutes. "
+            "Si l'utilisateur veut la finaliser ou l'envoyer, utilise qonto_finalize_invoice "
+            "ou qonto_send_invoice sur cette facture existante. S'il veut vraiment une nouvelle "
+            "facture, demande-lui une confirmation explicite avant de réessayer qonto_create_invoice."
+        ),
+    }
+
+
+async def qonto_create_invoice(
+    tenant_id: str,
+    invoice_data: dict,
+    db: AsyncSession | None = None,
+    tenant_uuid: uuid.UUID | None = None,
+) -> dict:
     """Create a new draft invoice. Write operation — requires confirmation.
 
     invoice_data: client_id, issue_date, due_date, currency, payment_methods [{iban}], items
     Items: [{title, quantity, unit_price: {value, currency}, vat_rate}]
     Amounts as strings. VAT as decimal string ("0.20" = 20%).
     Status defaults to "draft".
+
+    Backend dedup: if an invoice for the same client was created in the last 10 minutes,
+    this function returns {"error": "duplicate_suspected", ...} instead of creating a duplicate.
     """
+    if db is not None and tenant_uuid is not None:
+        client_id = invoice_data.get("client_id")
+        if client_id:
+            dup = await _check_duplicate_invoice(db, tenant_uuid, str(client_id))
+            if dup is not None:
+                logger.info(
+                    "qonto_create_invoice: duplicate suspected for tenant=%s client=%s existing=%s",
+                    tenant_id,
+                    client_id,
+                    dup.get("existing_number") or dup.get("existing_id"),
+                )
+                return dup
+
     invoice_data.setdefault("status", "draft")
     command = WSCommand(id=str(uuid.uuid4()), method="POST", endpoint="/invoices", body=invoice_data)
     response = await ws_manager.send_command(tenant_id, command)

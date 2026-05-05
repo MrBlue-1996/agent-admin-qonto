@@ -20,10 +20,10 @@ from src.models.tenant_profile import TenantProfile
 
 
 @pytest.mark.asyncio
-async def test_build_context_returns_last_10(db_session):
+async def test_build_context_returns_last_40(db_session):
     tenant_id = uuid.uuid4()
 
-    for i in range(15):
+    for i in range(50):
         db_session.add(
             ConversationMessage(
                 tenant_id=tenant_id,
@@ -36,9 +36,9 @@ async def test_build_context_returns_last_10(db_session):
     extra_system, chat = await build_context(db_session, tenant_id)
 
     assert extra_system == ""
-    assert len(chat) == 10
-    assert chat[0]["content"] == "message 5"
-    assert chat[-1]["content"] == "message 14"
+    assert len(chat) == 40
+    assert chat[0]["content"] == "message 10"
+    assert chat[-1]["content"] == "message 49"
     for entry in chat:
         assert entry["role"] in ("user", "assistant")
         assert "content" in entry
@@ -96,6 +96,54 @@ async def test_build_context_profile_without_json(db_session):
     extra_system, _chat = await build_context(db_session, tenant_id)
 
     assert "Profil business" not in extra_system
+
+
+def test_recent_refs_block_parses_and_dedupes():
+    from datetime import datetime
+
+    from src.agent.context import _recent_refs_block
+
+    msgs = [
+        SimpleNamespace(
+            role="user",
+            content="crée un devis",
+            created_at=datetime(2026, 5, 5, 10, 49),
+        ),
+        SimpleNamespace(
+            role="assistant",
+            content="OK [ref:qonto_create_quote id=abc-123, number=D-2026-014]",
+            created_at=datetime(2026, 5, 5, 10, 50),
+        ),
+        SimpleNamespace(
+            role="user",
+            content="oui",
+            created_at=datetime(2026, 5, 5, 10, 51),
+        ),
+        SimpleNamespace(
+            role="assistant",
+            content="Doublon créé [ref:qonto_create_quote id=def-456, number=D-2024-001]",
+            created_at=datetime(2026, 5, 5, 10, 52),
+        ),
+    ]
+
+    block = _recent_refs_block(msgs)
+    assert "Objets récemment créés" in block
+    assert "abc-123" in block
+    assert "def-456" in block
+    assert "D-2026-014" in block
+    assert "D-2024-001" in block
+    # most recent first
+    assert block.index("def-456") < block.index("abc-123")
+
+
+def test_recent_refs_block_empty_when_no_refs():
+    from src.agent.context import _recent_refs_block
+
+    msgs = [
+        SimpleNamespace(role="assistant", content="Hello", created_at=None),
+        SimpleNamespace(role="user", content="hi", created_at=None),
+    ]
+    assert _recent_refs_block(msgs) == ""
 
 
 def _mock_session():
@@ -217,7 +265,10 @@ async def test_run_agent_no_tools():
 
     assert result == "Bonjour !"
     mock_create.assert_called_once()
-    assert mock_create.call_args.kwargs["system"] == SYSTEM_PROMPT
+    system_arg = mock_create.call_args.kwargs["system"]
+    assert isinstance(system_arg, list)
+    assert system_arg[0]["text"] == SYSTEM_PROMPT
+    assert system_arg[0]["cache_control"] == {"type": "ephemeral"}
 
 
 @pytest.mark.asyncio

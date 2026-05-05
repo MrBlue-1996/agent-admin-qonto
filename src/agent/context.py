@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 import uuid
 
 from sqlalchemy import select
@@ -11,29 +12,84 @@ from src.rag.search import search_memory
 
 logger = logging.getLogger(__name__)
 
+_HISTORY_LIMIT = 40
+_RECENT_REFS_LIMIT = 5
+
+_REF_PATTERN = re.compile(
+    r"\[ref:(?P<tool>qonto_\w+)\s+id=(?P<id>[0-9a-fA-F-]+)(?:,\s+number=(?P<number>[^\]]+))?\]"
+)
+
+
+def _recent_refs_block(messages: list[ConversationMessage]) -> str:
+    """Parse `[ref:...]` tags from recent assistant messages and format the most
+    recent unique entries as a block. The model uses this block to identify
+    objects already created in this conversation, so it acts on existing items
+    rather than creating duplicates on user confirmation.
+    """
+    seen: dict[str, dict] = {}
+    for msg in messages:
+        if msg.role != "assistant" or not msg.content:
+            continue
+        for match in _REF_PATTERN.finditer(msg.content):
+            tool = match.group("tool")
+            rid = match.group("id")
+            number = match.group("number")
+            key = f"{tool}:{rid}"
+            seen[key] = {
+                "tool": tool,
+                "id": rid,
+                "number": number.strip() if number else None,
+                "created_at": msg.created_at,
+            }
+
+    if not seen:
+        return ""
+
+    recent = sorted(
+        seen.values(),
+        key=lambda r: r["created_at"] if r["created_at"] is not None else 0,
+        reverse=True,
+    )[:_RECENT_REFS_LIMIT]
+
+    lines = ["Objets récemment créés/modifiés dans cette conversation:"]
+    for r in recent:
+        ts = r["created_at"].strftime("%Y-%m-%d %H:%M") if r["created_at"] else ""
+        suffix = f", number={r['number']}" if r["number"] else ""
+        ts_part = f" ({ts})" if ts else ""
+        lines.append(f"- {r['tool']}: id={r['id']}{suffix}{ts_part}")
+    lines.append(
+        "Si l'utilisateur confirme une action sur un objet de ce type, agis sur l'objet existant — "
+        "ne le re-crée pas."
+    )
+    return "\n".join(lines)
+
 
 async def build_context(session: AsyncSession, tenant_id: uuid.UUID) -> tuple[str, list[dict]]:
     """Return ``(extra_system, chat_messages)`` for the Anthropic API.
 
-    ``chat_messages`` are the last 10 ConversationMessages in chronological
-    order, all with role ``user`` or ``assistant`` (Anthropic does not accept
-    ``system`` inside ``messages``).
+    ``chat_messages`` are the last 40 ConversationMessages in chronological
+    order, all with role ``user`` or ``assistant``.
 
     ``extra_system`` is concatenated to the agent's base system prompt by the
-    caller. It carries the tenant business profile and top-5 RAG hits when the
-    most recent message is from the user.
+    caller. It carries (in order): a "recent refs" block (objects created in
+    this conversation), the tenant business profile, and top-5 RAG hits when
+    the most recent message is from the user.
     """
     result = await session.execute(
         select(ConversationMessage)
         .where(ConversationMessage.tenant_id == tenant_id)
         .order_by(ConversationMessage.created_at.desc())
-        .limit(10)
+        .limit(_HISTORY_LIMIT)
     )
     messages = result.scalars().all()
     messages = list(reversed(messages))
     chat_messages: list[dict] = [{"role": m.role, "content": m.content} for m in messages]
 
     system_parts: list[str] = []
+
+    refs_block = _recent_refs_block(messages)
+    if refs_block:
+        system_parts.append(refs_block)
 
     profile_row = await session.execute(select(TenantProfile).where(TenantProfile.tenant_id == tenant_id))
     profile = profile_row.scalar_one_or_none()
