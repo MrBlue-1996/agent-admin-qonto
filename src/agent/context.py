@@ -1,4 +1,5 @@
 import json
+import logging
 import uuid
 
 from sqlalchemy import select
@@ -7,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.models.conversation import ConversationMessage
 from src.models.tenant_profile import TenantProfile
 from src.rag.search import search_memory
+
+logger = logging.getLogger(__name__)
 
 
 async def build_context(session: AsyncSession, tenant_id: uuid.UUID) -> tuple[str, list[dict]]:
@@ -50,6 +53,11 @@ async def build_context(session: AsyncSession, tenant_id: uuid.UUID) -> tuple[st
                 rag_text = "\n".join(f"- {r}" for r in rag_results)
                 system_parts.append(f"Contexte mémoire pertinent:\n{rag_text}")
         except Exception:
-            pass
+            # search_memory failed (likely a SQL error against memory_embeddings).
+            # The Postgres transaction is now aborted; rollback so the caller's
+            # later session.commit() doesn't fail with "current transaction is
+            # aborted, commands ignored until end of transaction block".
+            logger.exception("RAG search failed while building agent context; rolling back to recover the session")
+            await session.rollback()
 
     return "\n\n".join(system_parts), chat_messages
