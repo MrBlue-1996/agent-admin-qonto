@@ -1,5 +1,5 @@
 ---
-name: devis-qonto
+name: qonto-devis-et-facture
 description: |
   Gestion conversationnelle des devis, factures, clients et articles Qonto via l'API Business.
   Utilise ce skill dès que la demande concerne un devis, une facture, un client ou un article côté Qonto :
@@ -10,7 +10,7 @@ description: |
   "modifie l'email de KSA", "envoie le devis DEV-042 au client".
 ---
 
-# Skill Devis-Qonto
+# Skill Qonto Devis et Facture
 
 Outil CLI Node.js dans `/Users/YarmaVideos/Developer/divers/Devis-Qonto/` qui expose l'API Business Qonto. Tu interagis avec Yannick en conversation, tu construis les payloads, et tu appelles le CLI. Tu présentes toujours un résumé avant tout POST et tu attends la validation explicite.
 
@@ -78,7 +78,7 @@ node src/cli.js <command> [options]
 
 **Rapports** : `pending-payments [--detailed]`
 
-Les `--json` prennent le chemin vers un fichier JSON temporaire que tu crées dans `/tmp/devis-qonto-*.json`.
+Les `--json` prennent le chemin vers un fichier JSON temporaire que tu crées dans `/tmp/qonto-*.json`.
 
 ## Workflows
 
@@ -98,7 +98,7 @@ Les `--json` prennent le chemin vers un fichier JSON temporaire que tu crées da
    - **Si l'utilisateur a précisé une description spécifique** ("avec comme description X", "décris ça comme Y") : utilise la version custom.
    - **Si l'utilisateur a précisé un tarif différent** du catalogue : demande confirmation avant d'override ("le tarif catalogue est 800€/j, tu veux vraiment 900€ sur ce devis ?").
    - **Si 0 match catalogue** : demande à Yannick le titre, la description, le prix HT, la TVA.
-4. **Construis le payload** (écris-le dans `/tmp/devis-qonto-quote-<ts>.json`) :
+4. **Construis le payload** (écris-le dans `/tmp/qonto-quote-<ts>.json`) :
    ```json
    {
      "client_id": "<uuid>",
@@ -135,7 +135,7 @@ Les `--json` prennent le chemin vers un fichier JSON temporaire que tu crées da
 6. **Sur validation** : `node src/cli.js quote-create --json <path>` → récupère `id`, `number`, `pdf_path`
 7. **Ouvre le PDF dans Adobe Acrobat** : `open -a "Adobe Acrobat" <pdf_path>` (macOS). N'utilise PAS `open <path>` tout court — ça ouvre dans Aperçu par défaut.
 9. **Propose l'envoi email** : "envoyer à `<email_client>` ? (copie à toi : oui)"
-   - Si oui → crée `/tmp/devis-qonto-send-<ts>.json` avec `{ "send_to": ["<email>"], "copy_to_self": true }` puis `quote-send --id <id> --json <path>`. **Tu n'as PAS besoin de `email_title`** : il sera auto-généré au format `Devis <number> – <client.name>`. Si Yannick a explicitement dicté un objet (ex. "envoie avec l'objet 'Proposition Q1 2026'"), ajoute-le dans `email_title`.
+   - Si oui → crée `/tmp/qonto-send-<ts>.json` avec `{ "send_to": ["<email>"], "copy_to_self": true }` puis `quote-send --id <id> --json <path>`. **Tu n'as PAS besoin de `email_title`** : il sera auto-généré au format `Devis <number> – <client.name>`. Si Yannick a explicitement dicté un objet (ex. "envoie avec l'objet 'Proposition Q1 2026'"), ajoute-le dans `email_title`.
    - L'email part depuis Qonto, pas depuis `contact@karata.fr`.
 
 ### 2. Créer une facture directement

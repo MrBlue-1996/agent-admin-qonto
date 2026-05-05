@@ -26,5 +26,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `quote-validate` workflow: converts a quote into a draft invoice and records the mapping in `state.json`.
 - `pending-payments` report combining unpaid invoices and validated quotes not yet paid.
 - Automatic PDF download for created / finalized documents, preserving the filename provided by Qonto via `Content-Disposition`.
-- Claude Code skill (`.claude/skills/devis-qonto/SKILL.md`) for conversational usage.
+- Claude Code skill (`.claude/skills/qonto-devis-et-facture/SKILL.md`) for conversational usage.
 - Anonymized example payloads in `examples/`.

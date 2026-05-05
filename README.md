@@ -126,7 +126,7 @@ docs/             # Specs, plans, validation interviews
 
 ## Outils annexes (legacy CLI Node.js)
 
-Le repo embarque toujours le CLI Node.js d'origine (`src/cli.js`) et son skill Claude Code (`.claude/skills/devis-qonto/SKILL.md`) — utile pour piloter Qonto depuis un terminal sans passer par le bot. Aucune dépendance npm, tout en built-ins (`fetch`, `fs/promises`).
+Le repo embarque toujours le CLI Node.js d'origine (`src/cli.js`) et son skill Claude Code (`.claude/skills/qonto-devis-et-facture/SKILL.md`) — utile pour piloter Qonto depuis un terminal sans passer par le bot. Aucune dépendance npm, tout en built-ins (`fetch`, `fs/promises`).
 
 ```bash
 node src/cli.js ping
