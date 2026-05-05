@@ -349,6 +349,12 @@ _WRITE_TOOLS = frozenset(
 
 _MAX_TOOL_ROUNDS = 15
 
+_PROXY_ERRORS = frozenset({"Proxy not connected", "Proxy disconnected", "Proxy timeout"})
+_PROXY_MSG = (
+    "Ton proxy Qonto n'est pas connecte en ce moment.\n"
+    "Verifie que ton instance Railway est active et reessaie dans quelques instants."
+)
+
 
 def _extract_ref(tool_name: str, result: dict | list | str) -> str | None:
     """Build a persistent ref tag from a write-tool result."""
@@ -383,6 +389,19 @@ def _maybe_enrich(tenant_id: str, tool_name: str, result: dict, session: AsyncSe
 def _log_enrichment_error(task: asyncio.Task) -> None:
     if task.exception():
         logger.warning("client_context enrichment failed: %s", task.exception())
+
+
+async def _track_proxy_failure(tenant_id: uuid.UUID) -> None:
+    """Increment proxy failure counter so the health-check notification fires sooner."""
+    try:
+        from src.db import get_db
+        from src.monitoring.resilience import process_health_check_failure
+
+        async for session in get_db():
+            await process_health_check_failure(session, tenant_id)
+            break
+    except Exception:
+        logger.warning("Failed to track proxy failure for tenant %s", tenant_id)
 
 
 async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: str) -> str:
@@ -429,6 +448,13 @@ async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: s
                 except Exception as exc:
                     logger.exception("Tool %s failed", block.name)
                     result = {"error": str(exc)}
+
+            if isinstance(result, dict) and result.get("error") in _PROXY_ERRORS:
+                asyncio.create_task(_track_proxy_failure(tenant_id))
+                session.add(ConversationMessage(tenant_id=tenant_id, role="user", content=user_message))
+                session.add(ConversationMessage(tenant_id=tenant_id, role="assistant", content=_PROXY_MSG))
+                await session.commit()
+                return _PROXY_MSG
 
             if block.name in _WRITE_TOOLS:
                 ref = _extract_ref(block.name, result)
