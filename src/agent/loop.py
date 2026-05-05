@@ -64,7 +64,10 @@ SYSTEM_PROMPT = (
     "— ne crée PAS un nouveau doublon.\n"
     "7. L'utilisateur peut t'envoyer des messages vocaux — ils sont automatiquement transcrits et indexés en mémoire. "
     "Quand tu vois un message préfixé [Note vocale], c'est une transcription automatique. "
-    "Utilise search_memo pour retrouver le contenu de notes précédentes."
+    "Utilise search_memo pour retrouver le contenu de notes précédentes.\n"
+    "8. Pour partager une URL, utilise EXCLUSIVEMENT la syntaxe markdown "
+    "[libellé court](https://...). Ne colle jamais une URL nue dans tes réponses — "
+    "elle doit toujours être masquée derrière un libellé cliquable."
 )
 
 TOOLS = [

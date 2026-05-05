@@ -123,6 +123,41 @@ async def test_handle_message_calls_agent_and_replies() -> None:
     context.bot.send_message.assert_called_once()
     call_kwargs = context.bot.send_message.call_args.kwargs
     assert call_kwargs["text"] == "Réponse agent"
+    assert call_kwargs["parse_mode"] == "HTML"
+
+
+@pytest.mark.asyncio
+async def test_handle_message_converts_markdown_to_html() -> None:
+    update = MagicMock()
+    update.message.text = "ping"
+    update.effective_chat.id = 1
+    update.effective_user.id = 2
+    update.effective_user.first_name = "Tester"
+    context = MagicMock()
+    context.bot.send_message = AsyncMock()
+
+    fake_tenant = _make_fake_tenant()
+    fake_user = MagicMock()
+    agent_reply = "Utilise `search_memo` pour **important**."
+
+    with (
+        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(fake_tenant, fake_user))),
+        patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value=agent_reply)),
+        patch("src.telegram.handlers.async_session_factory") as mock_factory,
+        patch("src.telegram.handlers.should_prompt_profile", new=AsyncMock(return_value=False)),
+    ):
+        mock_session = AsyncMock()
+        mock_factory.return_value.__aenter__ = AsyncMock(return_value=mock_session)
+        mock_factory.return_value.__aexit__ = AsyncMock(return_value=False)
+
+        await handle_message(update, context)
+
+    sent = context.bot.send_message.call_args.kwargs
+    assert sent["parse_mode"] == "HTML"
+    assert "<code>search_memo</code>" in sent["text"]
+    assert "<b>important</b>" in sent["text"]
+    assert "`" not in sent["text"]
+    assert "**" not in sent["text"]
 
 
 @pytest.mark.asyncio

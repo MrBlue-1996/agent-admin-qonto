@@ -13,13 +13,14 @@ from src.rag.entity_detector import extract_entities, should_index
 from src.rag.indexer import index_text
 from src.rag.metadata_extractor import extract_metadata_with_summary
 from src.telegram.auth import get_or_create_tenant
+from src.telegram.formatting import format_agent_text
 from src.telegram.onboarding import (
     extract_profile,
     is_skip_response,
     save_profile,
     should_prompt_profile,
 )
-from telegram import Update
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 
 logger = logging.getLogger(__name__)
 
@@ -98,7 +99,10 @@ async def handle_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             )
             await context.bot.send_message(
                 chat_id=chat_id,
-                text=f"Pour commencer, active ton abonnement ici :\n{checkout_url}",
+                text="Pour commencer, active ton abonnement.",
+                reply_markup=InlineKeyboardMarkup(
+                    [[InlineKeyboardButton("Activer mon abonnement", url=checkout_url)]]
+                ),
             )
 
         elif step == "paid":
@@ -125,8 +129,8 @@ async def handle_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             await session.commit()
 
             messages = await build_railway_messages(session, tenant.id, plaintext_token)
-            for msg in messages:
-                await context.bot.send_message(chat_id=chat_id, text=msg)
+            for text, markup in messages:
+                await context.bot.send_message(chat_id=chat_id, text=text, reply_markup=markup)
 
         elif step == "active":
             await context.bot.send_message(
@@ -185,7 +189,9 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
         response = await _run_agent_safe(session, tenant.id, text)
 
-    await context.bot.send_message(chat_id=chat_id, text=response)
+    await context.bot.send_message(
+        chat_id=chat_id, text=format_agent_text(response), parse_mode="HTML"
+    )
 
 
 async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -220,10 +226,14 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             session.add(ConversationMessage(tenant_id=tenant.id, role="user", content=f"[Note vocale] {text}"))
             session.add(ConversationMessage(tenant_id=tenant.id, role="assistant", content=memo_summary))
             await session.commit()
-            await context.bot.send_message(chat_id=chat_id, text=memo_summary)
+            await context.bot.send_message(
+                chat_id=chat_id, text=format_agent_text(memo_summary), parse_mode="HTML"
+            )
             return
 
         # If not a memo, treat as regular command → agent loop
         response = await _run_agent_safe(session, tenant.id, f"[Note vocale] {text}")
 
-    await context.bot.send_message(chat_id=chat_id, text=response)
+    await context.bot.send_message(
+        chat_id=chat_id, text=format_agent_text(response), parse_mode="HTML"
+    )

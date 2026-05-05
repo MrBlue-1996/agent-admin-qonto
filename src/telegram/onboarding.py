@@ -14,6 +14,7 @@ from src.config import settings
 from src.models.proxy import ProxyConnection
 from src.models.tenant import Tenant, User
 from src.models.tenant_profile import TenantProfile
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
 logger = logging.getLogger(__name__)
 
@@ -36,17 +37,16 @@ async def build_railway_messages(
     session: AsyncSession,
     tenant_id: uuid.UUID,
     plaintext_token: str,
-) -> list[str]:
-    """Build the Railway deploy instruction messages for a tenant.
+) -> list[tuple[str, InlineKeyboardMarkup | None]]:
+    """Build post-payment onboarding messages with optional inline-keyboard CTAs.
 
-    The plaintext token is required because we only store its hash in DB.
-    Callers must rotate the token (generate + hash + store) before calling this,
-    so the user receives a fresh, working token.
+    Each item is (text, reply_markup). The plaintext token is required because
+    we only store its hash in DB; callers must rotate the token before calling.
     """
     result = await session.execute(select(ProxyConnection).where(ProxyConnection.tenant_id == tenant_id))
     proxy = result.scalar_one_or_none()
     if proxy is None:
-        return ["Erreur : configuration proxy introuvable. Contacte le support."]
+        return [("Erreur : configuration proxy introuvable. Contacte le support.", None)]
 
     ws_url = settings.webhook_base_url.replace("https://", "wss://").replace("http://", "ws://")
     template_url = (
@@ -56,12 +56,19 @@ async def build_railway_messages(
         f"&CENTRAL_WS_URL={quote(f'{ws_url}/ws/{tenant_id}', safe='')}"
     )
 
+    deploy_button = InlineKeyboardMarkup(
+        [[InlineKeyboardButton("Déployer mon proxy Qonto", url=template_url)]]
+    )
+
     return [
-        f"Deploie ton proxy Qonto en un clic :\n{template_url}",
-        "Dans Railway, ajoute tes identifiants Qonto :\n"
-        "- QONTO_ORGANIZATION_SLUG : ton slug d'organisation\n"
-        "- QONTO_SECRET_KEY : ta cle API secrete\n\n"
-        "Une fois deploye, je detecterai automatiquement la connexion.",
+        ("Déploie ton proxy Qonto en un clic :", deploy_button),
+        (
+            "Dans Railway, ajoute tes identifiants Qonto :\n"
+            "- QONTO_ORGANIZATION_SLUG : ton slug d'organisation\n"
+            "- QONTO_SECRET_KEY : ta cle API secrete\n\n"
+            "Une fois deploye, je detecterai automatiquement la connexion.",
+            None,
+        ),
     ]
 
 
@@ -76,8 +83,8 @@ async def send_onboarding_messages(
     await bot.send_message(chat_id=chat_id, text="Paiement recu ! Ton abonnement est actif.")
 
     messages = await build_railway_messages(session, tenant_id, plaintext_token)
-    for msg in messages:
-        await bot.send_message(chat_id=chat_id, text=msg)
+    for text, markup in messages:
+        await bot.send_message(chat_id=chat_id, text=text, reply_markup=markup)
 
 
 async def activate_tenant_on_proxy_connect(session: AsyncSession, tenant_id_str: str, bot) -> None:

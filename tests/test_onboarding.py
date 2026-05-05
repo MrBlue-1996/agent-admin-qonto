@@ -44,6 +44,19 @@ def _mock_session_factory():
     return mock_factory, mock_session
 
 
+def _collect_button_urls(call_args_list) -> list[str]:
+    urls: list[str] = []
+    for call in call_args_list:
+        markup = call.kwargs.get("reply_markup")
+        if markup is None:
+            continue
+        for row in markup.inline_keyboard:
+            for btn in row:
+                if btn.url:
+                    urls.append(btn.url)
+    return urls
+
+
 @pytest.mark.asyncio
 async def test_start_new_user_sends_stripe_link():
     update = _make_update()
@@ -62,10 +75,11 @@ async def test_start_new_user_sends_stripe_link():
     ):
         await handle_start(update, context)
 
-    call_args_list = context.bot.send_message.call_args_list
-    texts = [call.kwargs["text"] for call in call_args_list]
-    combined = " ".join(texts)
-    assert "checkout.stripe.com" in combined
+    urls = _collect_button_urls(context.bot.send_message.call_args_list)
+    assert "https://checkout.stripe.com/test" in urls
+    # The URL must be hidden behind a button — never pasted in the message text.
+    texts = [call.kwargs["text"] for call in context.bot.send_message.call_args_list]
+    assert all("checkout.stripe.com" not in t for t in texts)
 
 
 @pytest.mark.asyncio
@@ -86,10 +100,8 @@ async def test_start_payment_pending_user_sends_stripe_link():
     ):
         await handle_start(update, context)
 
-    call_args_list = context.bot.send_message.call_args_list
-    texts = [call.kwargs["text"] for call in call_args_list]
-    combined = " ".join(texts)
-    assert "checkout.stripe.com" in combined
+    urls = _collect_button_urls(context.bot.send_message.call_args_list)
+    assert "https://checkout.stripe.com/test" in urls
 
 
 @pytest.mark.asyncio
@@ -100,20 +112,23 @@ async def test_start_paid_user_sends_railway_link():
     user = MagicMock()
     mock_factory, _ = _mock_session_factory()
 
+    from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+
+    railway_button = InlineKeyboardMarkup(
+        [[InlineKeyboardButton("Deploy", url="https://railway.app/template/abc")]]
+    )
     with (
         patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
         patch("src.telegram.handlers.async_session_factory", mock_factory),
         patch(
             "src.telegram.onboarding.build_railway_messages",
-            new=AsyncMock(return_value=["Deploy: railway.app/...", "Add QONTO keys"]),
+            new=AsyncMock(return_value=[("Deploie ton proxy:", railway_button), ("Add QONTO keys", None)]),
         ),
     ):
         await handle_start(update, context)
 
-    call_args_list = context.bot.send_message.call_args_list
-    texts = [call.kwargs["text"] for call in call_args_list]
-    combined = " ".join(texts)
-    assert "railway" in combined.lower()
+    urls = _collect_button_urls(context.bot.send_message.call_args_list)
+    assert any("railway.app" in u for u in urls)
 
 
 @pytest.mark.asyncio
@@ -162,9 +177,16 @@ async def test_build_railway_messages_returns_instructions(db_session):
     messages = await build_railway_messages(db_session, tenant.id, plaintext_token="tok_abc123")
 
     assert len(messages) == 2
-    assert "railway" in messages[0].lower()
-    assert "tok_abc123" in messages[0]
-    assert "QONTO" in messages[1].upper()
+    text0, markup0 = messages[0]
+    text1, markup1 = messages[1]
+    # First message carries the Railway deploy CTA; the URL is in the button, not the text.
+    assert markup0 is not None
+    button_url = markup0.inline_keyboard[0][0].url
+    assert "tok_abc123" in button_url
+    assert "railway" in button_url.lower()
+    # Second message holds the env-var instructions, no button.
+    assert markup1 is None
+    assert "QONTO" in text1.upper()
 
 
 # ---------------------------------------------------------------------------
@@ -222,7 +244,7 @@ async def test_send_onboarding_messages_sends_three_messages():
 
     with patch(
         "src.telegram.onboarding.build_railway_messages",
-        new=AsyncMock(return_value=["msg1", "msg2"]),
+        new=AsyncMock(return_value=[("msg1", None), ("msg2", None)]),
     ):
         await send_onboarding_messages(mock_bot, mock_session, uuid.uuid4(), chat_id=123, plaintext_token="tok_test")
 
