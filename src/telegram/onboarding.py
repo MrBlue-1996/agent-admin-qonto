@@ -153,7 +153,13 @@ async def should_prompt_profile(session: AsyncSession, tenant_id: uuid.UUID) -> 
     return not profile.profile_prompted
 
 
-async def extract_profile(description: str) -> dict:
+async def extract_profile(description: str) -> dict | None:
+    """Extract structured profile data from a free-form description.
+
+    Returns None if the model's reply is not valid JSON (e.g. when the user
+    typed something that isn't a profile description like "ping"). Callers
+    must treat None as "no profile captured" rather than crashing.
+    """
     client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
     response = await client.messages.create(
         model="claude-haiku-4-5-20251001",
@@ -161,7 +167,12 @@ async def extract_profile(description: str) -> dict:
         system=EXTRACTION_SYSTEM,
         messages=[{"role": "user", "content": description}],
     )
-    return json.loads(response.content[0].text)
+    try:
+        text = response.content[0].text if response.content else ""
+        return json.loads(text)
+    except (json.JSONDecodeError, IndexError, AttributeError):
+        logger.warning("extract_profile: model returned non-JSON for input %r", description)
+        return None
 
 
 def is_skip_response(text: str) -> bool:

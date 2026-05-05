@@ -157,11 +157,16 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
             profile_data = await extract_profile(text)
             await save_profile(session, tenant.id, profile_data)
-            await context.bot.send_message(
-                chat_id=chat_id,
-                text="Merci ! J'ai bien noté tes infos. Comment puis-je t'aider ?",
-            )
-            return
+            if profile_data:
+                await context.bot.send_message(
+                    chat_id=chat_id,
+                    text="Merci ! J'ai bien noté tes infos. Comment puis-je t'aider ?",
+                )
+                return
+            # Profile extraction failed — the user typed something that isn't a
+            # profile description (e.g. "ping"). Mark them as prompted (already
+            # done by save_profile) and fall through to the agent so they get
+            # a useful reply instead of silence.
 
         response = await run_agent(session, tenant.id, text)
 
