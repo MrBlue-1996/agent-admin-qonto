@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from src.telegram.handlers import handle_message, handle_start
+from src.telegram.handlers import handle_message, handle_start, handle_voice
 
 FAKE_TENANT_ID = uuid.uuid4()
 
@@ -158,6 +158,50 @@ async def test_handle_message_converts_markdown_to_html() -> None:
     assert "<b>important</b>" in sent["text"]
     assert "`" not in sent["text"]
     assert "**" not in sent["text"]
+
+
+@pytest.mark.asyncio
+async def test_handle_voice_passes_raw_transcription_to_agent() -> None:
+    update = MagicMock()
+    update.message.text = None
+    update.message.voice.file_id = "voice-file-id"
+    update.message.audio = None
+    update.effective_chat.id = 321
+    update.effective_user.id = 11
+    update.effective_user.first_name = "Vox"
+
+    fake_file = MagicMock()
+    fake_file.download_as_bytearray = AsyncMock(return_value=bytearray(b"audio"))
+
+    context = MagicMock()
+    context.bot.send_message = AsyncMock()
+    context.bot.get_file = AsyncMock(return_value=fake_file)
+
+    fake_tenant = _make_fake_tenant()
+    fake_user = MagicMock()
+    transcription = "crée-moi un devis pour Basket à 1500 euros HT"
+    agent_reply = "Ok, je crée le devis pour Basket à 1500€ HT"
+
+    with (
+        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(fake_tenant, fake_user))),
+        patch("src.telegram.handlers.transcribe_voice", new=AsyncMock(return_value=transcription)),
+        patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value=agent_reply)) as mock_run_agent,
+        patch("src.telegram.handlers.async_session_factory") as mock_factory,
+    ):
+        mock_session = AsyncMock()
+        mock_factory.return_value.__aenter__ = AsyncMock(return_value=mock_session)
+        mock_factory.return_value.__aexit__ = AsyncMock(return_value=False)
+
+        await handle_voice(update, context)
+
+    # Agent receives the raw transcription, no [Note vocale] prefix.
+    mock_run_agent.assert_called_once()
+    assert mock_run_agent.call_args.args[2] == transcription
+
+    sent = context.bot.send_message.call_args.kwargs
+    assert sent["chat_id"] == 321
+    assert sent["parse_mode"] == "HTML"
+    assert sent["text"] == agent_reply
 
 
 @pytest.mark.asyncio

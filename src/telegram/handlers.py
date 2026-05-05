@@ -1,17 +1,11 @@
 import logging
 
-import anthropic
 from telegram.ext import ContextTypes
 
 from src.agent.loop import run_agent
 from src.agent.tools.transcribe import transcribe_voice
 from src.billing.stripe_checkout import create_checkout_session
-from src.config import settings
 from src.db import async_session_factory
-from src.models.conversation import ConversationMessage
-from src.rag.entity_detector import extract_entities, should_index
-from src.rag.indexer import index_text
-from src.rag.metadata_extractor import extract_metadata_with_summary
 from src.telegram.auth import get_or_create_tenant
 from src.telegram.formatting import format_agent_text
 from src.telegram.onboarding import (
@@ -31,44 +25,6 @@ async def _run_agent_safe(session, tenant_id, text: str) -> str:
     except Exception:
         logger.exception("run_agent failed for tenant %s", tenant_id)
         return "Une erreur inattendue s'est produite. Réessayez dans quelques instants."
-
-
-async def process_voice_memo(session, tenant_id, transcription: str) -> str | None:
-    """Process transcription as a business memo. Returns confirmatory summary or None."""
-    if not should_index(transcription):
-        return None
-
-    metadata = extract_entities(transcription)
-    summary: str | None = None
-
-    # LLM fallback when regex extraction is sparse
-    if len(metadata) <= 1:
-        llm_result = await extract_metadata_with_summary(transcription)
-        summary = llm_result.pop("summary", None)
-        metadata.update(llm_result)
-
-    metadata["source_type"] = metadata.get("source_type", "voice_memo")
-
-    await index_text(session, tenant_id, transcription, **metadata)
-
-    if summary:
-        return summary
-
-    client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
-    response = await client.messages.create(
-        model="claude-haiku-4-5-20251001",
-        max_tokens=200,
-        system=(
-            "Tu confirmes au freelance ce que tu as compris de son message vocal, de facon naturelle et concise. "
-            "Commence par 'Ok' suivi de ce que tu vas faire ou retenir. "
-            "Exemples : 'Ok, je cree les devis', 'Ok, j'ai bien note que ton entreprise fait des gateaux', "
-            "'Ok, je modifie le devis pour passer a 1500 euros HT'. "
-            "Si le message contient plus de 3 instructions distinctes, fais un resume plus detaille avec chaque point. "
-            "Si une info critique est ambigue (ex: TTC ou HT?), ajoute une question."
-        ),
-        messages=[{"role": "user", "content": f"Message vocal transcrit : {transcription}"}],
-    )
-    return response.content[0].text
 
 
 async def handle_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -220,19 +176,7 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         audio_bytes = await file.download_as_bytearray()
         text = await transcribe_voice(bytes(audio_bytes))
 
-        # Try memo pipeline first
-        memo_summary = await process_voice_memo(session, tenant.id, text)
-        if memo_summary:
-            session.add(ConversationMessage(tenant_id=tenant.id, role="user", content=f"[Note vocale] {text}"))
-            session.add(ConversationMessage(tenant_id=tenant.id, role="assistant", content=memo_summary))
-            await session.commit()
-            await context.bot.send_message(
-                chat_id=chat_id, text=format_agent_text(memo_summary), parse_mode="HTML"
-            )
-            return
-
-        # If not a memo, treat as regular command → agent loop
-        response = await _run_agent_safe(session, tenant.id, f"[Note vocale] {text}")
+        response = await _run_agent_safe(session, tenant.id, text)
 
     await context.bot.send_message(
         chat_id=chat_id, text=format_agent_text(response), parse_mode="HTML"
