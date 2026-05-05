@@ -135,7 +135,7 @@ Les `--json` prennent le chemin vers un fichier JSON temporaire que tu crées da
 6. **Sur validation** : `node src/cli.js quote-create --json <path>` → récupère `id`, `number`, `pdf_path`
 7. **Ouvre le PDF dans Adobe Acrobat** : `open -a "Adobe Acrobat" <pdf_path>` (macOS). N'utilise PAS `open <path>` tout court — ça ouvre dans Aperçu par défaut.
 9. **Propose l'envoi email** : "envoyer à `<email_client>` ? (copie à toi : oui)"
-   - Si oui → crée `/tmp/devis-qonto-send-<ts>.json` avec `{ "send_to": ["<email>"], "email_title": "Devis <number>", "copy_to_self": true }` puis `quote-send --id <id> --json <path>`
+   - Si oui → crée `/tmp/devis-qonto-send-<ts>.json` avec `{ "send_to": ["<email>"], "copy_to_self": true }` puis `quote-send --id <id> --json <path>`. **Tu n'as PAS besoin de `email_title`** : il sera auto-généré au format `Devis <number> – <client.name>`. Si Yannick a explicitement dicté un objet (ex. "envoie avec l'objet 'Proposition Q1 2026'"), ajoute-le dans `email_title`.
    - L'email part depuis Qonto, pas depuis `contact@karata.fr`.
 
 ### 2. Créer une facture directement
@@ -191,7 +191,8 @@ Identique au devis, mais :
 - **Endpoints Qonto** : `quote-send` / `invoice-send`. L'email est envoyé **par Qonto** (pas par `contact@karata.fr`).
 - Pas de CC/BCC, uniquement `send_to` (array) et `copy_to_self` (default `true` → Yannick reçoit une copie dans sa boîte mail Qonto).
 - **Confirmation obligatoire** : montre destinataire + numéro + montant, demande "j'envoie ?".
-- Body email : optionnel (Qonto met un template par défaut) — si Yannick dicte un message, mets-le dans `email_body`.
+- **Objet (`email_title`) — ne demande JAMAIS à Yannick** : il est généré automatiquement au format `Devis <number> – <client.name>` (ou `Facture <number> – <client.name>`) à partir des données du document. Si Yannick a dicté explicitement un objet ("envoie avec l'objet 'X'"), utilise sa valeur. Sinon, omets le champ : le défaut auto suffit.
+- Corps email (`email_body`) : optionnel (Qonto met un template par défaut) — si Yannick dicte un message, mets-le dans `email_body`.
 
 ### 7. Lister les factures d'un client
 
@@ -260,6 +261,7 @@ Identique au devis, mais :
 6. **Pas de `quote-delete` / `invoice-delete` / `client-delete`** exposés dans le CLI. Si Yannick demande, oriente vers l'interface web Qonto.
 7. **Dates relatives** ("mars", "semaine prochaine") : résous en ISO (`YYYY-MM-DD`) avant l'appel CLI. Date courante = 2026-04-16.
 8. **Montants** toujours en string (`"1500.00"`), **TVA en fraction décimale** (`"0.085"` pour 8.5%, `"0.2"` pour 20%, `"0"` pour exonéré), remises en string (`"10"`).
+9. **Objet d'email à l'envoi** : ne demande **jamais** d'objet à Yannick. C'est un défaut auto-généré (`Devis <number> – <client.name>` ou `Facture <number> – <client.name>`). Surcharge uniquement si Yannick le dicte explicitement.
 
 ## Gestion des erreurs
 

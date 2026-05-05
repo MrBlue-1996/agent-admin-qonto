@@ -65,8 +65,14 @@ export async function sendQuote(id, { sendTo, emailTitle, emailBody, copyToSelf 
   if (!Array.isArray(sendTo) || sendTo.length === 0) {
     throw new Error('sendTo must be a non-empty array of email addresses.');
   }
-  if (!emailTitle) throw new Error('emailTitle is required.');
-  const body = { send_to: sendTo, email_title: emailTitle, copy_to_self: copyToSelf };
+  let title = emailTitle;
+  if (!title) {
+    const quote = await retrieveQuote(id);
+    const number = quote.number ?? id;
+    const clientName = quote.client?.name?.trim();
+    title = clientName ? `Devis ${number} – ${clientName}` : `Devis ${number}`;
+  }
+  const body = { send_to: sendTo, email_title: title, copy_to_self: copyToSelf };
   if (emailBody) body.email_body = emailBody;
   const data = await apiFetch('POST', `/quotes/${id}/send`, { body });
   return data;

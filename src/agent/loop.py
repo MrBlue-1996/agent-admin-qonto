@@ -64,7 +64,12 @@ SYSTEM_PROMPT = (
     "— ne crée PAS un nouveau doublon.\n"
     "7. L'utilisateur peut t'envoyer des messages vocaux — ils sont automatiquement transcrits et indexés en mémoire. "
     "Quand tu vois un message préfixé [Note vocale], c'est une transcription automatique. "
-    "Utilise search_memo pour retrouver le contenu de notes précédentes."
+    "Utilise search_memo pour retrouver le contenu de notes précédentes.\n"
+    "8. Pour envoyer un devis ou une facture (qonto_send_quote / qonto_send_invoice) : "
+    "ne demande JAMAIS l'objet de l'email à l'utilisateur. "
+    "Seul send_to est obligatoire ; email_title est optionnel et Qonto utilise un template par défaut si absent. "
+    "Si tu veux personnaliser l'objet, génère-le toi-même à partir du numéro et du client "
+    "(format \"Devis <number> – <client>\" ou \"Facture <number> – <client>\")."
 )
 
 TOOLS = [
@@ -142,12 +147,44 @@ TOOLS = [
     },
     {
         "name": "qonto_send_quote",
-        "description": "Send a quote by email.",
+        "description": (
+            "Envoie un devis par email via Qonto. "
+            "Seul send_to est obligatoire dans send_data ; email_title et email_body sont optionnels. "
+            "Ne demande JAMAIS l'objet de l'email à l'utilisateur : si email_title n'est pas fourni, "
+            "Qonto utilise un template par défaut. Si tu veux personnaliser l'objet, génère-le toi-même "
+            "au format 'Devis <number> – <client.name>' à partir des données du devis."
+        ),
         "input_schema": {
             "type": "object",
             "properties": {
                 "quote_id": {"type": "string"},
-                "send_data": {"type": "object"},
+                "send_data": {
+                    "type": "object",
+                    "properties": {
+                        "send_to": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "Emails destinataires (au moins 1).",
+                        },
+                        "copy_to_self": {
+                            "type": "boolean",
+                            "description": "Recevoir une copie dans la boîte Qonto. Défaut true.",
+                        },
+                        "email_title": {
+                            "type": "string",
+                            "description": (
+                                "Optionnel. Objet de l'email. Ne pas demander à l'utilisateur — "
+                                "auto-générer 'Devis <number> – <client.name>' si tu veux le personnaliser, "
+                                "sinon omettre."
+                            ),
+                        },
+                        "email_body": {
+                            "type": "string",
+                            "description": "Optionnel. Corps personnalisé. Sinon Qonto utilise son template.",
+                        },
+                    },
+                    "required": ["send_to"],
+                },
             },
             "required": ["quote_id", "send_data"],
         },
@@ -214,12 +251,44 @@ TOOLS = [
     },
     {
         "name": "qonto_send_invoice",
-        "description": "Send an invoice by email.",
+        "description": (
+            "Envoie une facture par email via Qonto. "
+            "Seul send_to est obligatoire dans send_data ; email_title et email_body sont optionnels. "
+            "Ne demande JAMAIS l'objet de l'email à l'utilisateur : si email_title n'est pas fourni, "
+            "Qonto utilise un template par défaut. Si tu veux personnaliser l'objet, génère-le toi-même "
+            "au format 'Facture <number> – <client.name>' à partir des données de la facture."
+        ),
         "input_schema": {
             "type": "object",
             "properties": {
                 "invoice_id": {"type": "string"},
-                "send_data": {"type": "object"},
+                "send_data": {
+                    "type": "object",
+                    "properties": {
+                        "send_to": {
+                            "type": "array",
+                            "items": {"type": "string"},
+                            "description": "Emails destinataires (au moins 1).",
+                        },
+                        "copy_to_self": {
+                            "type": "boolean",
+                            "description": "Recevoir une copie dans la boîte Qonto. Défaut true.",
+                        },
+                        "email_title": {
+                            "type": "string",
+                            "description": (
+                                "Optionnel. Objet de l'email. Ne pas demander à l'utilisateur — "
+                                "auto-générer 'Facture <number> – <client.name>' si tu veux le personnaliser, "
+                                "sinon omettre."
+                            ),
+                        },
+                        "email_body": {
+                            "type": "string",
+                            "description": "Optionnel. Corps personnalisé. Sinon Qonto utilise son template.",
+                        },
+                    },
+                    "required": ["send_to"],
+                },
             },
             "required": ["invoice_id", "send_data"],
         },

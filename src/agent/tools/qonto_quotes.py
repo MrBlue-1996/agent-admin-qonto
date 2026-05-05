@@ -33,7 +33,15 @@ async def qonto_update_quote(tenant_id: str, quote_id: str, update_data: dict) -
 
 async def qonto_send_quote(tenant_id: str, quote_id: str, send_data: dict) -> dict:
     """Send a quote by email via Qonto infrastructure.
-    send_data: {send_to: [email], copy_to_self: bool}
+
+    send_data:
+      - send_to: [email]            (required, non-empty array)
+      - copy_to_self: bool          (optional, default True)
+      - email_title: str            (optional — Qonto template used if absent)
+      - email_body: str             (optional — Qonto template used if absent)
+
+    The agent must NEVER ask the user for email_title; if it wants to
+    personalize, it generates 'Devis <number> – <client>' from quote data.
     Write operation — requires user confirmation."""
     command = WSCommand(id=str(uuid.uuid4()), method="POST", endpoint=f"/quotes/{quote_id}/send", body=send_data)
     response = await ws_manager.send_command(tenant_id, command)

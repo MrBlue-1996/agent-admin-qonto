@@ -58,7 +58,14 @@ async def qonto_finalize_invoice(tenant_id: str, invoice_id: str) -> dict:
 async def qonto_send_invoice(tenant_id: str, invoice_id: str, send_data: dict) -> dict:
     """Send an invoice by email via Qonto.
 
-    send_data: {send_to: [email], copy_to_self: bool}
+    send_data:
+      - send_to: [email]            (required, non-empty array)
+      - copy_to_self: bool          (optional, default True)
+      - email_title: str            (optional — Qonto template used if absent)
+      - email_body: str             (optional — Qonto template used if absent)
+
+    The agent must NEVER ask the user for email_title; if it wants to
+    personalize, it generates 'Facture <number> – <client>' from invoice data.
     Write operation — requires confirmation.
     """
     command = WSCommand(

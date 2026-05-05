@@ -200,6 +200,46 @@ async def test_send_invoice_error_propagation():
     assert result == {"error": "Proxy not connected"}
 
 
+@pytest.mark.asyncio
+async def test_send_invoice_works_without_email_title():
+    """email_title is optional — the tool must forward send_data as-is, no validation."""
+    mock_response = WSResponse(id="any", status=200, data={"sent": True})
+
+    with patch("src.agent.tools.qonto_invoices.ws_manager") as mock_ws:
+        mock_ws.send_command = AsyncMock(return_value=mock_response)
+
+        from src.agent.tools.qonto_invoices import qonto_send_invoice
+
+        send_data = {"send_to": ["client@example.com"], "copy_to_self": True}
+        result = await qonto_send_invoice("tenant-1", "inv-1", send_data)
+
+    command = mock_ws.send_command.call_args[0][1]
+    assert "email_title" not in command.body
+    assert command.body == {"send_to": ["client@example.com"], "copy_to_self": True}
+    assert result == {"sent": True}
+
+
+@pytest.mark.asyncio
+async def test_send_invoice_forwards_email_title_when_provided():
+    """When the agent generates an email_title, it must be forwarded untouched."""
+    mock_response = WSResponse(id="any", status=200, data={"sent": True})
+
+    with patch("src.agent.tools.qonto_invoices.ws_manager") as mock_ws:
+        mock_ws.send_command = AsyncMock(return_value=mock_response)
+
+        from src.agent.tools.qonto_invoices import qonto_send_invoice
+
+        send_data = {
+            "send_to": ["client@example.com"],
+            "copy_to_self": True,
+            "email_title": "Facture FAC-2026-012 – Lourimayar E.I.",
+        }
+        await qonto_send_invoice("tenant-1", "inv-1", send_data)
+
+    command = mock_ws.send_command.call_args[0][1]
+    assert command.body["email_title"] == "Facture FAC-2026-012 – Lourimayar E.I."
+
+
 # ---------------------------------------------------------------------------
 # qonto_get_invoice
 # ---------------------------------------------------------------------------
