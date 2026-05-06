@@ -75,6 +75,10 @@ RECONNECT_BACKOFF_MAX = 5  # seconds; keep low so the agent is reachable 24/7
 async def ws_connect() -> None:
     """Connect to the central backend WebSocket with exponential backoff retry.
 
+    The shared token is passed via the ``Authorization: Bearer <token>``
+    header — never in the URL — so it doesn't end up in Caddy/Railway access
+    logs.
+
     Uses ping_interval/ping_timeout so the websockets library sends keepalive
     pings every 20s and detects dead connections within 10s — this stops
     Caddy/Railway idle-timeouts from silently killing the WS.
@@ -86,12 +90,14 @@ async def ws_connect() -> None:
         logger.error("CENTRAL_WS_URL is not set — proxy cannot connect to central server")
         return
 
-    url = f"{settings.central_ws_url}?token={settings.shared_token}"
+    url = settings.central_ws_url
+    headers = {"Authorization": f"Bearer {settings.shared_token}"}
     backoff = 1
     while True:
         try:
             async with websockets.connect(
                 url,
+                additional_headers=headers,
                 ping_interval=20,
                 ping_timeout=10,
                 close_timeout=5,

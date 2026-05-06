@@ -1,12 +1,14 @@
 """Tests for WebSocket protocol, manager, and round-trip communication."""
 
 import asyncio
-from unittest.mock import AsyncMock, MagicMock
+import logging
+import uuid
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from src.websocket.protocol import WSCommand, WSResponse
-from src.websocket.server import WSManager
+from src.websocket.server import WSManager, websocket_endpoint
 
 # ---------------------------------------------------------------------------
 # Protocol serialization tests
@@ -281,3 +283,194 @@ class TestProtocolRoundTrip:
         final = WSResponse.model_validate_json(wire_resp)
         assert final.status == 404
         assert final.error == "Not found"
+
+
+# ---------------------------------------------------------------------------
+# WebSocket endpoint auth tests
+# ---------------------------------------------------------------------------
+
+
+def _make_ws(*, auth_header: str | None = None, query_token: str | None = None, client_host: str = "1.2.3.4"):
+    """Build a mock WebSocket configured for the auth-flow tests."""
+    ws = AsyncMock()
+
+    headers = {"authorization": auth_header} if auth_header is not None else {}
+    ws.headers = MagicMock()
+    ws.headers.get = lambda k, default=None: headers.get(k.lower(), default)
+
+    qp = {"token": query_token} if query_token is not None else {}
+    ws.query_params = MagicMock()
+    ws.query_params.get = lambda k, default=None: qp.get(k, default)
+
+    ws.client = MagicMock()
+    ws.client.host = client_host
+    return ws
+
+
+def _patch_get_db(proxy_conn):
+    """Patch src.websocket.server.get_db to yield a mock session whose
+    select() returns ``proxy_conn`` (or None)."""
+    mock_session = AsyncMock()
+    mock_result = MagicMock()
+    mock_result.scalar_one_or_none = MagicMock(return_value=proxy_conn)
+    mock_session.execute = AsyncMock(return_value=mock_result)
+
+    async def fake_get_db():
+        yield mock_session
+
+    return patch("src.websocket.server.get_db", side_effect=lambda: fake_get_db())
+
+
+class _AuthAcceptedError(Exception):
+    """Raised inside ws_manager.connect to short-circuit the test once the
+    auth flow has succeeded — we don't want to enter the keepalive loop."""
+
+
+class TestWebSocketEndpointAuth:
+    """Verify the auth flow on /ws/{tenant_id} — header-first, deprecated
+    query-string fallback, audit log on failure, malformed UUID handling."""
+
+    @pytest.mark.asyncio
+    async def test_rejects_when_no_token(self, caplog):
+        ws = _make_ws()
+        tenant_id = str(uuid.uuid4())
+        with _patch_get_db(proxy_conn=None), caplog.at_level(logging.WARNING, logger="src.websocket.server"):
+            await websocket_endpoint(ws, tenant_id)
+
+        ws.close.assert_awaited_once_with(code=4001)
+        assert any("WS auth failed" in r.message for r in caplog.records)
+
+    @pytest.mark.asyncio
+    async def test_rejects_when_wrong_token(self, caplog):
+        ws = _make_ws(auth_header="Bearer wrong-token")
+        tenant_id = str(uuid.uuid4())
+        proxy_conn = MagicMock()
+        proxy_conn.shared_token_hash = "stored-hash"
+
+        with (
+            _patch_get_db(proxy_conn=proxy_conn),
+            patch("src.websocket.server.verify_token", return_value=False),
+            caplog.at_level(logging.WARNING, logger="src.websocket.server"),
+        ):
+            await websocket_endpoint(ws, tenant_id)
+
+        ws.close.assert_awaited_once_with(code=4001)
+        assert any("WS auth failed" in r.message for r in caplog.records)
+
+    @pytest.mark.asyncio
+    async def test_rejects_malformed_tenant_id_without_hitting_db(self, caplog):
+        ws = _make_ws(auth_header="Bearer some-token")
+
+        # Track whether get_db was called — it must NOT be, since we should
+        # bail out on malformed UUID before any DB roundtrip.
+        with (
+            patch("src.websocket.server.get_db") as mock_get_db,
+            caplog.at_level(logging.WARNING, logger="src.websocket.server"),
+        ):
+            await websocket_endpoint(ws, "not-a-uuid")
+
+        ws.close.assert_awaited_once_with(code=4001)
+        mock_get_db.assert_not_called()
+        assert any("malformed tenant_id" in r.message for r in caplog.records)
+
+    @pytest.mark.asyncio
+    async def test_accepts_token_via_authorization_header(self):
+        ws = _make_ws(auth_header="Bearer good-token-abc")
+        tenant_id = str(uuid.uuid4())
+        proxy_conn = MagicMock()
+        proxy_conn.shared_token_hash = "stored-hash"
+
+        with (
+            _patch_get_db(proxy_conn=proxy_conn),
+            patch("src.websocket.server.verify_token", return_value=True) as mock_verify,
+            patch.object(
+                __import__("src.websocket.server", fromlist=["ws_manager"]).ws_manager,
+                "connect",
+                AsyncMock(side_effect=_AuthAcceptedError),
+            ) as mock_connect,
+            pytest.raises(_AuthAcceptedError),
+        ):
+            await websocket_endpoint(ws, tenant_id)
+
+        # verify_token was called with the bearer token, not None
+        mock_verify.assert_called_once()
+        called_token, called_hash = mock_verify.call_args.args
+        assert called_token == "good-token-abc"
+        assert called_hash == "stored-hash"
+        # ws_manager.connect was reached → auth succeeded
+        mock_connect.assert_awaited_once()
+        # close was NOT called for auth failure
+        assert not any(call.kwargs.get("code") == 4001 for call in ws.close.await_args_list)
+
+    @pytest.mark.asyncio
+    async def test_accepts_token_via_deprecated_query_string_with_warning(self, caplog):
+        ws = _make_ws(query_token="legacy-token")
+        tenant_id = str(uuid.uuid4())
+        proxy_conn = MagicMock()
+        proxy_conn.shared_token_hash = "stored-hash"
+
+        with (
+            _patch_get_db(proxy_conn=proxy_conn),
+            patch("src.websocket.server.verify_token", return_value=True) as mock_verify,
+            patch.object(
+                __import__("src.websocket.server", fromlist=["ws_manager"]).ws_manager,
+                "connect",
+                AsyncMock(side_effect=_AuthAcceptedError),
+            ),
+            caplog.at_level(logging.WARNING, logger="src.websocket.server"),
+            pytest.raises(_AuthAcceptedError),
+        ):
+            await websocket_endpoint(ws, tenant_id)
+
+        # Auth still works …
+        mock_verify.assert_called_once()
+        assert mock_verify.call_args.args[0] == "legacy-token"
+        # … but a deprecation warning was logged for ops to monitor.
+        assert any("deprecated query-string token" in r.message for r in caplog.records)
+
+    @pytest.mark.asyncio
+    async def test_header_takes_precedence_over_query_string(self):
+        # Both presented: the bearer header wins; the query token is ignored.
+        ws = _make_ws(auth_header="Bearer header-token", query_token="legacy-token")
+        tenant_id = str(uuid.uuid4())
+        proxy_conn = MagicMock()
+        proxy_conn.shared_token_hash = "stored-hash"
+
+        with (
+            _patch_get_db(proxy_conn=proxy_conn),
+            patch("src.websocket.server.verify_token", return_value=True) as mock_verify,
+            patch.object(
+                __import__("src.websocket.server", fromlist=["ws_manager"]).ws_manager,
+                "connect",
+                AsyncMock(side_effect=_AuthAcceptedError),
+            ),
+            pytest.raises(_AuthAcceptedError),
+        ):
+            await websocket_endpoint(ws, tenant_id)
+
+        mock_verify.assert_called_once()
+        assert mock_verify.call_args.args[0] == "header-token"
+
+    @pytest.mark.asyncio
+    async def test_empty_bearer_token_falls_back_to_query_string(self):
+        # "Bearer " with nothing after must NOT count as a header token, and
+        # must NOT mask a present query-string token (this is the case when
+        # an old proxy reuses the connection URL).
+        ws = _make_ws(auth_header="Bearer   ", query_token="legacy-token")
+        tenant_id = str(uuid.uuid4())
+        proxy_conn = MagicMock()
+        proxy_conn.shared_token_hash = "stored-hash"
+
+        with (
+            _patch_get_db(proxy_conn=proxy_conn),
+            patch("src.websocket.server.verify_token", return_value=True) as mock_verify,
+            patch.object(
+                __import__("src.websocket.server", fromlist=["ws_manager"]).ws_manager,
+                "connect",
+                AsyncMock(side_effect=_AuthAcceptedError),
+            ),
+            pytest.raises(_AuthAcceptedError),
+        ):
+            await websocket_endpoint(ws, tenant_id)
+
+        assert mock_verify.call_args.args[0] == "legacy-token"
