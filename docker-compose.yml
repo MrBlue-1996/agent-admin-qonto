@@ -9,6 +9,7 @@ services:
       DOMAIN: ${DOMAIN:-bot.yannick.tech}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./landing:/srv/landing:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

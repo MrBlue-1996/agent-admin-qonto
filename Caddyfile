@@ -1,13 +1,29 @@
 {$DOMAIN} {
 	encode gzip
 
-	# Telegram webhooks send small JSON; proxy through.
-	# Stripe webhooks need the raw body for signature verification — Caddy
-	# forwards the body as-is by default.
-	reverse_proxy app:8000
+	# API routes → FastAPI
+	handle /telegram/* {
+		reverse_proxy app:8000
+	}
+	handle /stripe/* {
+		reverse_proxy app:8000
+	}
+	handle /ws/* {
+		reverse_proxy app:8000
+	}
+	handle /health {
+		reverse_proxy app:8000
+	}
+	handle /billing/* {
+		reverse_proxy app:8000
+	}
 
-	# WebSocket upgrade for /ws/{tenant_id} is handled automatically by
-	# reverse_proxy when the Upgrade header is present.
+	# Landing page — static files
+	handle {
+		root * /srv/landing
+		file_server
+		try_files {path} /index.html
+	}
 
 	log {
 		output stdout
