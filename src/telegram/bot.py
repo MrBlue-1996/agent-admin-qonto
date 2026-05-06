@@ -14,4 +14,7 @@ def create_bot_app() -> Application:
 
 async def setup_webhook(app: Application) -> None:
     webhook_url = f"{settings.webhook_base_url}/telegram/webhook"
-    await app.bot.set_webhook(url=webhook_url)
+    kwargs: dict = {"url": webhook_url}
+    if settings.telegram_webhook_secret:
+        kwargs["secret_token"] = settings.telegram_webhook_secret
+    await app.bot.set_webhook(**kwargs)
