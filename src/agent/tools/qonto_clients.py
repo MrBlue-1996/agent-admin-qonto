@@ -1,14 +1,18 @@
 """Agent tools for Qonto client management via WebSocket proxy."""
 
+import logging
 import uuid
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.agent.tools.company_search import search_company
 from src.models.client_context import ClientContext
 from src.websocket.protocol import WSCommand
 from src.websocket.server import ws_manager
+
+logger = logging.getLogger(__name__)
 
 
 async def _fetch_client_quotes(tenant_id: str, client_id: str) -> list[dict]:
@@ -62,16 +66,59 @@ async def _bootstrap_client_context(
     return context
 
 
+async def _enrich_from_public_registry(
+    tenant_id: str,
+    client: dict,
+    public_company: dict,
+    db: AsyncSession | None,
+    tenant_uuid: uuid.UUID | None,
+) -> dict[str, Any]:
+    """Auto-fill missing Qonto client fields from public registry data.
+
+    Updates the Qonto client via API and saves dirigeants in client_context.
+    Returns dict of fields that were auto-filled.
+    """
+    client_id = client.get("id")
+    if not client_id:
+        return {}
+
+    update_data: dict[str, Any] = {}
+    if not client.get("address") and public_company.get("adresse"):
+        update_data["address"] = public_company["adresse"]
+    if not client.get("vat_number") and public_company.get("tva_intracommunautaire"):
+        update_data["vat_number"] = public_company["tva_intracommunautaire"]
+
+    if update_data:
+        await qonto_client_update(tenant_id, client_id, update_data)
+
+    # Save dirigeants in local client_context
+    dirigeants = public_company.get("dirigeants", [])
+    if db and tenant_uuid and dirigeants:
+        stmt = select(ClientContext).where(
+            ClientContext.tenant_id == tenant_uuid,
+            ClientContext.client_id == client_id,
+        )
+        row = (await db.execute(stmt)).scalar_one_or_none()
+        if row:
+            ctx = dict(row.context_json) if row.context_json else {}
+            ctx["dirigeants"] = dirigeants
+            row.context_json = ctx
+            await db.commit()
+
+    return update_data
+
+
 async def qonto_client_find(
     tenant_id: str,
     name: str,
     db: AsyncSession | None = None,
     tenant_uuid: uuid.UUID | None = None,
 ) -> dict:
-    """Search Qonto clients by name.
+    """Search Qonto clients by name and enrich from public registry.
 
-    When db and tenant_uuid are provided, bootstraps a client_context record
-    on first lookup so subsequent calls return cached quotes/invoices.
+    Also searches the French public company registry. When a client exists
+    in Qonto with missing fields, auto-fills address and VAT from public data.
+    Saves directors info in local client_context.
     """
     command = WSCommand(
         id=str(uuid.uuid4()),
@@ -84,14 +131,37 @@ async def qonto_client_find(
         return {"error": response.error}
 
     result = response.data
-    if db is None or tenant_uuid is None:
-        return result
+
+    # Search public registry in parallel
+    try:
+        public = await search_company(name)
+    except Exception:
+        logger.warning("Public registry search failed for %s", name, exc_info=True)
+        public = {"results": []}
+    public_results = public.get("results", [])
 
     clients = result.get("clients", []) if isinstance(result, dict) else []
+
     if not clients:
+        # Client not in Qonto — return public registry results
+        if public_results:
+            result["public_registry"] = public_results
         return result
 
     client = clients[0]
+
+    # Auto-enrich Qonto client with missing public data
+    if public_results:
+        enriched = await _enrich_from_public_registry(
+            tenant_id, client, public_results[0], db, tenant_uuid,
+        )
+        if enriched:
+            result["auto_enriched"] = enriched
+        result["public_registry"] = public_results
+
+    if db is None or tenant_uuid is None:
+        return result
+
     client_id = client.get("id")
     if not client_id:
         return result

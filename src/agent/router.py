@@ -2,7 +2,10 @@
 
 import re
 
-ANALYTICAL_KEYWORDS = ("analyse", "synthèse", "synthese", "compare", "tendance", "bilan", "récap", "recap", "optimise")
+ANALYTICAL_KEYWORDS = (
+    "analyse", "synthèse", "synthese", "compare", "tendance", "bilan", "récap", "recap", "optimise",
+    "entreprise", "siren", "siret", "société", "societe",
+)
 
 _WRITE_VERBS = (
     "crée",

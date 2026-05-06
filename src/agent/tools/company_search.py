@@ -35,12 +35,18 @@ async def search_company(query: str) -> dict:
         siret = siege.get("siret", "")
         adresse = siege.get("adresse", "")
 
+        dirigeants = [
+            {"nom": d.get("nom", ""), "prenoms": d.get("prenoms", ""), "qualite": d.get("qualite", "")}
+            for d in r.get("dirigeants", [])
+        ]
+
         company = {
             "nom": r.get("nom_complet", ""),
             "siren": siren,
             "siret": siret,
             "adresse": adresse,
             "tva_intracommunautaire": _compute_tva(siren) if siren else "",
+            "dirigeants": dirigeants,
         }
         companies.append(company)
 
