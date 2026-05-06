@@ -44,3 +44,9 @@ Quand un bug est rapporte sur le bot en prod :
 - Bot Telegram : `@mon_agent_qonto_bot`
 - Stack VPS : Caddy + FastAPI + Postgres (pgvector) + Redis (via docker compose)
 - DB : table `proxy_connections` pour l'etat des WS proxy
+
+## Backlog d'idees
+
+Quand l'utilisateur me lance une idee en passant ("note ca quelque part", "ajoute au backlog"), je l'ajoute dans `BACKLOG.md` au format `- [B-XXX] (YYYY-MM-DD) idee`. L'ID = max existant + 1, sur 3 chiffres (je dois lire le fichier pour le calculer avant d'ecrire).
+
+**Pour deplacer une idee vers un PRD :** j'utilise toujours `python scripts/move_from_backlog.py B-XXX docs/superpowers/specs/foo.md`. Jamais d'edition a la main de `BACKLOG.md` pour supprimer une idee — le script garantit que l'extraction et la suppression vont ensemble. Apres le deplacement, j'edite le PRD pour fondre le TODO dans la bonne section.
