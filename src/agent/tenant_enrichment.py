@@ -6,6 +6,7 @@ import anthropic
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.agent._haiku_json import parse_haiku_json
 from src.config import settings
 from src.models.tenant_profile import TenantProfile
 
@@ -40,14 +41,14 @@ async def enrich_tenant_profile(
             messages=last_exchange,
         )
 
-        raw = response.content[0].text.strip()
-        if raw.startswith("```"):
-            raw = raw.split("\n", 1)[1].rsplit("```", 1)[0].strip()
-
-        try:
-            new_facts = json.loads(raw)
-        except json.JSONDecodeError:
-            logger.warning("tenant enrichment got non-JSON Haiku response for %s: %s", tenant_id, raw[:200])
+        raw = response.content[0].text if response.content else ""
+        new_facts = parse_haiku_json(raw)
+        if new_facts is None:
+            logger.warning(
+                "tenant enrichment got non-JSON Haiku response for %s: %s",
+                tenant_id,
+                raw[:200],
+            )
             return
 
         if not new_facts:

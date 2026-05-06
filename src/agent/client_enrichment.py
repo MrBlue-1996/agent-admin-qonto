@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import json
 import logging
 from typing import Any
 
@@ -8,6 +7,7 @@ import anthropic
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.agent._haiku_json import parse_haiku_json
 from src.config import settings
 from src.models.client_context import ClientContext
 
@@ -57,20 +57,14 @@ async def enrich_client_context_from_conversation(
             system=EXTRACTION_PROMPT,
             messages=last_exchange,
         )
-        raw = response.content[0].text.strip()
+        raw = response.content[0].text if response.content else ""
     except Exception:
         logger.exception("Haiku enrichment call failed")
         return
 
-    # Haiku frequently wraps its JSON in a ```json ... ``` markdown fence.
-    # Mirror the strip used by tenant_enrichment so json.loads can parse it.
-    if raw.startswith("```"):
-        raw = raw.split("\n", 1)[1].rsplit("```", 1)[0].strip()
-
-    try:
-        extracted = json.loads(raw)
-    except json.JSONDecodeError:
-        logger.warning("Haiku returned non-JSON: %s", raw)
+    extracted = parse_haiku_json(raw)
+    if extracted is None:
+        logger.warning("Haiku returned non-JSON: %s", raw[:200])
         return
 
     if not extracted or "client_name" not in extracted:
