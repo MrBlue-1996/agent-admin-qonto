@@ -1,12 +1,16 @@
 # Notes pour Claude Code
 
+## Communication
+
+Toujours parler en termes simples, sans jargon technique, sauf si l'utilisateur le demande explicitement. Privilegier des mots du quotidien pour expliquer ce qui se passe.
+
 ## Architecture deploiement
 
 Ce repo contient **deux services** qui se deploient differemment :
 
 | Service | Hebergement | Code | Auto-deploy ? |
 |---------|-------------|------|---------------|
-| Serveur central (FastAPI + Telegram bot + WS server) | VPS Hetzner `bot.yannick.tech` (187.77.219.70) | `src/` + racine `Dockerfile` | **NON, manuel** |
+| Serveur central (FastAPI + Telegram bot + WS server) | VPS Hotsinger `bot.yannick.tech` (187.77.219.70) | `src/` + racine `Dockerfile` | **NON, manuel** |
 | Proxy par client (WS client + Qonto API) | Railway (`asia-southeast1`) | `proxy/src/` + `proxy/Dockerfile` | OUI, sur push to main |
 
 ## Deploiement du serveur central (VPS)

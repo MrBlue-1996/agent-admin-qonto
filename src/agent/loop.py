@@ -15,7 +15,6 @@ from src.agent.client_enrichment import (
 from src.agent.context import build_context
 from src.agent.router import is_write_action, select_model
 from src.agent.tenant_enrichment import enrich_tenant_profile
-from src.agent.tools.company_search import search_company
 from src.agent.tools.export import export_data
 from src.agent.tools.memory import save_memo, search_memo
 from src.agent.tools.qonto_clients import (
@@ -69,7 +68,10 @@ SYSTEM_PROMPT = (
     "TVA : xxx €\n"
     "TTC : xxx €\n"
     "Les lignes Email et Projet sont optionnelles : ne les affiche que si l'info est disponible.\n"
-    "4. Si l'utilisateur mentionne un client par nom, utilise qonto_client_find pour résoudre l'ID.\n"
+    "4. Si l'utilisateur mentionne un client ou une entreprise par nom, utilise qonto_client_find. "
+    "Cet outil cherche dans Qonto ET dans le registre public français (SIREN, SIRET, TVA, dirigeants). "
+    "Les champs manquants sont automatiquement remplis dans la fiche Qonto. "
+    "Ne devine jamais un SIREN ou SIRET.\n"
     "5. Avant toute action sur un client/devis/facture, résous d'abord l'ID en utilisant "
     "le tool list correspondant (qonto_client_find, qonto_list_quotes, qonto_list_invoices).\n"
     "6. Quand l'utilisateur confirme une action, exécute-la sur l'élément existant identifié "
@@ -86,11 +88,12 @@ TOOLS = [
     {
         "name": "qonto_client_find",
         "description": (
-            "Search Qonto clients by name. Returns the client record stored in Qonto. "
-            "Don't call this tool just to recall a contact field (email, phone, address) "
-            "the user already provided in the conversation — use what's in the conversation "
-            "history first, then offer to persist it via qonto_client_update. "
-            "Only call this when you need to look up a client that's stored in Qonto."
+            "Cherche un client dans Qonto ET dans le registre public français "
+            "(recherche-entreprises.api.gouv.fr). Retourne les infos Qonto + SIREN, SIRET, "
+            "adresse, TVA et dirigeants depuis le registre public. "
+            "Les champs manquants (adresse, TVA) sont automatiquement remplis dans Qonto. "
+            "OBLIGATOIRE : utilise cet outil dès qu'on te demande des infos sur un client ou une entreprise. "
+            "Ne devine jamais un SIREN ou SIRET."
         ),
         "input_schema": {
             "type": "object",
@@ -394,22 +397,10 @@ TOOLS = [
         ),
         "input_schema": {"type": "object", "properties": {}},
     },
-    {
-        "name": "search_company",
-        "description": (
-            "Recherche une entreprise française via l'API publique recherche-entreprises.api.gouv.fr. "
-            "Retourne nom, SIREN, SIRET, adresse et numéro de TVA intracommunautaire."
-        ),
-        "input_schema": {
-            "type": "object",
-            "properties": {"query": {"type": "string"}},
-            "required": ["query"],
-        },
-    },
 ]
 
 _TOOL_DISPATCH: dict[str, callable] = {
-    "qonto_client_find": lambda tid, _s, inp: qonto_client_find(tid, **inp),
+    "qonto_client_find": lambda tid, s, inp: qonto_client_find(tid, db=s[0], tenant_uuid=s[1], **inp),
     "qonto_client_create": lambda tid, _s, inp: qonto_client_create(tid, **inp),
     "qonto_client_update": lambda tid, _s, inp: qonto_client_update(tid, **inp),
     "qonto_list_quotes": lambda tid, _s, inp: qonto_list_quotes(tid, **inp),
@@ -432,7 +423,6 @@ _TOOL_DISPATCH: dict[str, callable] = {
     "save_memo": lambda _tid, s, inp: save_memo(s[0], s[1], **inp),
     "search_memo": lambda _tid, s, inp: search_memo(s[0], s[1], **inp),
     "export_data": lambda _tid, s, inp: export_data(s[1], s[0], **inp),
-    "search_company": lambda _tid, _s, inp: search_company(**inp),
 }
 
 _WRITE_TOOLS = frozenset(
@@ -543,7 +533,6 @@ _INVOICE_TOOLS_FOR_URL = frozenset({
     "qonto_cancel_invoice",
     "qonto_mark_invoice_paid",
 })
-
 
 def _extract_ref(tool_name: str, result: dict | list | str) -> str | None:
     """Build a persistent ref tag from a write-tool result.

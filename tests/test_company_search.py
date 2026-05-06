@@ -18,6 +18,9 @@ def _fake_api_response() -> dict:
                     "siret": "81954394700013",
                     "adresse": "18 Rue de Navarin 75009 Paris",
                 },
+                "dirigeants": [
+                    {"nom": "MUSIC", "prenoms": "ALEXANDRE", "qualite": "Président"},
+                ],
             },
             {
                 "nom_complet": "ACME SAS",
@@ -79,6 +82,17 @@ class TestSearchCompany:
         assert first["siret"] == "81954394700013"
         assert first["adresse"] == "18 Rue de Navarin 75009 Paris"
         assert first["tva_intracommunautaire"] == "FR13819543947"
+        assert first["dirigeants"] == [{"nom": "MUSIC", "prenoms": "ALEXANDRE", "qualite": "Président"}]
+
+    @pytest.mark.asyncio
+    async def test_dirigeants_empty_when_missing(self):
+        mock_client = _make_mock_client(get_return=_make_mock_response(_fake_api_response()))
+
+        with patch("src.agent.tools.company_search.httpx.AsyncClient", return_value=mock_client):
+            result = await search_company("ACME")
+
+        second = result["results"][1]
+        assert second["dirigeants"] == []
 
     @pytest.mark.asyncio
     async def test_empty_results(self):
