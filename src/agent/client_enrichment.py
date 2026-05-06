@@ -62,6 +62,11 @@ async def enrich_client_context_from_conversation(
         logger.exception("Haiku enrichment call failed")
         return
 
+    # Haiku frequently wraps its JSON in a ```json ... ``` markdown fence.
+    # Mirror the strip used by tenant_enrichment so json.loads can parse it.
+    if raw.startswith("```"):
+        raw = raw.split("\n", 1)[1].rsplit("```", 1)[0].strip()
+
     try:
         extracted = json.loads(raw)
     except json.JSONDecodeError:

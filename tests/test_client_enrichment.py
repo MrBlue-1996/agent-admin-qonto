@@ -127,6 +127,35 @@ async def test_haiku_returns_invalid_json_no_crash(db_session):
     assert result.scalars().all() == []
 
 
+@pytest.mark.asyncio
+async def test_haiku_response_in_markdown_json_fence_is_parsed():
+    # Regression: in prod Haiku frequently wraps its JSON in ```json ... ```
+    # fences. Without stripping them, json.loads raises and the client facts
+    # are silently dropped (logged as WARNING). Strip the fences so the
+    # extraction still happens.
+    text_block = MagicMock()
+    text_block.text = (
+        '```json\n'
+        '{"client_name": "Sopharmad", "facts": {"sector": "medical equipment"}}\n'
+        '```'
+    )
+    resp = MagicMock()
+    resp.content = [text_block]
+    mock_client = AsyncMock()
+    mock_client.messages.create = AsyncMock(return_value=resp)
+
+    session = _mock_session(existing_row=None)
+
+    with patch("src.agent.client_enrichment.anthropic.AsyncAnthropic", return_value=mock_client):
+        await enrich_client_context_from_conversation(TENANT_ID, MESSAGES, session)
+
+    session.add.assert_called_once()
+    created = session.add.call_args[0][0]
+    assert created.client_name == "Sopharmad"
+    assert created.context_json == {"sector": "medical equipment"}
+    session.commit.assert_awaited_once()
+
+
 # ─── Deterministic enrichment tests (issue #57) ──────────────────────────────
 
 
