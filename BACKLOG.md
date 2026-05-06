@@ -20,3 +20,4 @@
 ## Idées en attente
 
 <!-- Format : `- [B-XXX] (YYYY-MM-DD) idée` -->
+- [B-001] (2026-05-06) onboarding 1-clic : le client donne juste credentials Qonto + clé API + slug compta + CB, et nous (agent/script dédié) on déclenche automatiquement le déploiement de son proxy Railway et on prend en charge la facture Railway côté Yarma. But : zéro friction côté client. Sous-question à creuser : où stocker les clés API de façon sûre (VPS chiffré ? vault dédié ?).
