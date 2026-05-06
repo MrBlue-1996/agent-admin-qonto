@@ -1,3 +1,4 @@
+import logging
 import uuid
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -121,6 +122,32 @@ async def test_malformed_json_no_crash():
         await enrich_tenant_profile(TENANT_ID, EXCHANGE, None, session)
 
     session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_malformed_json_logs_warning_not_error(caplog):
+    mock_client = AsyncMock()
+    mock_client.messages.create.return_value = _make_haiku_response(
+        "Sure, here are the facts: the user is in Lyon."
+    )
+
+    session = AsyncMock()
+
+    with caplog.at_level(logging.DEBUG, logger="src.agent.tenant_enrichment"):
+        with patch("src.agent.tenant_enrichment.anthropic.AsyncAnthropic", return_value=mock_client):
+            await enrich_tenant_profile(TENANT_ID, EXCHANGE, None, session)
+
+    enrichment_records = [r for r in caplog.records if r.name == "src.agent.tenant_enrichment"]
+    assert enrichment_records, "expected at least one log record from tenant_enrichment"
+    assert all(r.levelno < logging.ERROR for r in enrichment_records), (
+        f"non-JSON Haiku response should not log at ERROR level; got {[r.levelname for r in enrichment_records]}"
+    )
+    assert any(r.levelno == logging.WARNING for r in enrichment_records), (
+        "non-JSON Haiku response should log a WARNING"
+    )
+    assert all(r.exc_info is None for r in enrichment_records), (
+        "non-JSON Haiku response should not log a traceback"
+    )
 
 
 @pytest.mark.asyncio

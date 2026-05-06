@@ -44,7 +44,11 @@ async def enrich_tenant_profile(
         if raw.startswith("```"):
             raw = raw.split("\n", 1)[1].rsplit("```", 1)[0].strip()
 
-        new_facts = json.loads(raw)
+        try:
+            new_facts = json.loads(raw)
+        except json.JSONDecodeError:
+            logger.warning("tenant enrichment got non-JSON Haiku response for %s: %s", tenant_id, raw[:200])
+            return
 
         if not new_facts:
             return
