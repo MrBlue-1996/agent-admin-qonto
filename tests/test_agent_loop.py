@@ -146,6 +146,29 @@ def test_recent_refs_block_empty_when_no_refs():
     assert _recent_refs_block(msgs) == ""
 
 
+def test_recent_refs_block_parses_ref_with_url_field():
+    # The new ref format includes an optional url= field. Regex must still
+    # match and extract id/number correctly without the URL leaking into the
+    # number capture.
+    from datetime import datetime
+
+    from src.agent.context import _recent_refs_block
+
+    msgs = [
+        SimpleNamespace(
+            role="assistant",
+            content="OK [ref:qonto_create_quote id=q-9, number=D-2026-099, url=https://q.qonto.com/q-9]",
+            created_at=datetime(2026, 5, 5, 10, 50),
+        ),
+    ]
+
+    block = _recent_refs_block(msgs)
+    assert "q-9" in block
+    assert "D-2026-099" in block
+    # The URL itself is not displayed in the system-prompt block (only id+number).
+    assert "https://" not in block
+
+
 def _mock_session():
     """Lightweight mock session for run_agent tests that avoids needing a real DB."""
     s = MagicMock()
@@ -232,6 +255,71 @@ def test_extract_ref_flat_dict():
     result = {"id": "flat-1", "number": "NUM-1"}
     ref = _extract_ref("qonto_product_create", result)
     assert ref == "[ref:qonto_product_create id=flat-1, number=NUM-1]"
+
+
+def test_extract_ref_quote_includes_quote_url():
+    result = {
+        "quote": {
+            "id": "q-1",
+            "number": "D-2026-015",
+            "quote_url": "https://q.qonto.com/q-1",
+            "pdf_url": "https://pdf.qonto.com/q-1",
+        }
+    }
+    ref = _extract_ref("qonto_create_quote", result)
+    # quote_url is preferred over pdf_url for quotes.
+    assert ref == "[ref:qonto_create_quote id=q-1, number=D-2026-015, url=https://q.qonto.com/q-1]"
+
+
+def test_extract_ref_quote_falls_back_to_pdf_url():
+    result = {"quote": {"id": "q-1", "number": "D-1", "pdf_url": "https://pdf.qonto.com/q-1"}}
+    ref = _extract_ref("qonto_create_quote", result)
+    assert ref == "[ref:qonto_create_quote id=q-1, number=D-1, url=https://pdf.qonto.com/q-1]"
+
+
+def test_extract_ref_invoice_uses_invoice_url():
+    result = {
+        "client_invoice": {
+            "id": "inv-1",
+            "number": "FA-001",
+            "invoice_url": "https://q.qonto.com/inv-1",
+            "pdf_url": "https://pdf.qonto.com/inv-1",
+        }
+    }
+    ref = _extract_ref("qonto_create_invoice", result)
+    assert ref == "[ref:qonto_create_invoice id=inv-1, number=FA-001, url=https://q.qonto.com/inv-1]"
+
+
+def test_extract_ref_invoice_falls_back_to_pdf_url():
+    result = {"client_invoice": {"id": "inv-1", "number": "FA-001", "pdf_url": "https://pdf.qonto.com/inv-1"}}
+    ref = _extract_ref("qonto_finalize_invoice", result)
+    assert ref == "[ref:qonto_finalize_invoice id=inv-1, number=FA-001, url=https://pdf.qonto.com/inv-1]"
+
+
+def test_extract_ref_client_ignores_url_fields():
+    # Client/product tools never produce a url field even if the API echoes back
+    # something url-shaped.
+    result = {"client": {"id": "c-99", "reference": "CLT-007", "pdf_url": "https://anything"}}
+    ref = _extract_ref("qonto_client_create", result)
+    assert ref == "[ref:qonto_client_create id=c-99, number=CLT-007]"
+
+
+def test_extract_ref_send_quote_includes_url():
+    result = {"quote": {"id": "q-1", "number": "D-1", "quote_url": "https://q.qonto.com/q-1"}}
+    ref = _extract_ref("qonto_send_quote", result)
+    assert ref == "[ref:qonto_send_quote id=q-1, number=D-1, url=https://q.qonto.com/q-1]"
+
+
+def test_extract_ref_validate_quote_picks_quote_url_first():
+    # qonto_validate_quote returns both a quote and a client_invoice; the
+    # outer loop in _extract_ref picks the first match (quote), so we get the
+    # quote URL — consistent with the "Voir le devis" CTA label.
+    result = {
+        "quote": {"id": "q-1", "number": "D-1", "quote_url": "https://q.qonto.com/q-1"},
+        "client_invoice": {"id": "inv-1", "number": "FA-001", "invoice_url": "https://q.qonto.com/inv-1"},
+    }
+    ref = _extract_ref("qonto_validate_quote", result)
+    assert ref == "[ref:qonto_validate_quote id=q-1, number=D-1, url=https://q.qonto.com/q-1]"
 
 
 # ── run_agent integration (mocked Anthropic) ─────────────────────────

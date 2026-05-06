@@ -210,6 +210,82 @@ async def test_handle_voice_prefixes_transcription_for_agent() -> None:
 
 
 @pytest.mark.asyncio
+async def test_handle_message_attaches_cta_buttons_when_refs_present() -> None:
+    # When the agent reply ends with a [ref:qonto_create_quote ... url=...]
+    # marker, the handler must (a) strip the marker from the visible text and
+    # (b) attach an InlineKeyboardButton "Voir le devis N°…" via reply_markup.
+    update = MagicMock()
+    update.message.text = "crée un devis"
+    update.effective_chat.id = 555
+    update.effective_user.id = 7
+    update.effective_user.first_name = "Tester"
+    context = MagicMock()
+    context.bot.send_message = AsyncMock()
+
+    fake_tenant = _make_fake_tenant()
+    fake_user = MagicMock()
+    agent_reply = (
+        "Devis créé !\n"
+        "[ref:qonto_create_quote id=q-1, number=D-2026-015, url=https://q.qonto.com/q-1]"
+    )
+
+    with (
+        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(fake_tenant, fake_user))),
+        patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value=agent_reply)),
+        patch("src.telegram.handlers.async_session_factory") as mock_factory,
+        patch("src.telegram.handlers.should_prompt_profile", new=AsyncMock(return_value=False)),
+    ):
+        mock_session = AsyncMock()
+        mock_factory.return_value.__aenter__ = AsyncMock(return_value=mock_session)
+        mock_factory.return_value.__aexit__ = AsyncMock(return_value=False)
+
+        await handle_message(update, context)
+
+    sent = context.bot.send_message.call_args.kwargs
+    assert sent["text"] == "Devis créé !"
+    assert "[ref:" not in sent["text"]
+    assert sent["parse_mode"] == "HTML"
+    markup = sent["reply_markup"]
+    assert markup is not None
+    rows = markup.inline_keyboard
+    assert len(rows) == 1 and len(rows[0]) == 1
+    button = rows[0][0]
+    assert button.text == "Voir le devis N°D-2026-015"
+    assert button.url == "https://q.qonto.com/q-1"
+
+
+@pytest.mark.asyncio
+async def test_handle_message_no_buttons_when_no_refs() -> None:
+    # When the agent reply has no refs, reply_markup must be None so Telegram
+    # doesn't render an empty button bar.
+    update = MagicMock()
+    update.message.text = "salut"
+    update.effective_chat.id = 1
+    update.effective_user.id = 2
+    update.effective_user.first_name = "Tester"
+    context = MagicMock()
+    context.bot.send_message = AsyncMock()
+
+    fake_tenant = _make_fake_tenant()
+    fake_user = MagicMock()
+
+    with (
+        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(fake_tenant, fake_user))),
+        patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value="Bonjour !")),
+        patch("src.telegram.handlers.async_session_factory") as mock_factory,
+        patch("src.telegram.handlers.should_prompt_profile", new=AsyncMock(return_value=False)),
+    ):
+        mock_session = AsyncMock()
+        mock_factory.return_value.__aenter__ = AsyncMock(return_value=mock_session)
+        mock_factory.return_value.__aexit__ = AsyncMock(return_value=False)
+
+        await handle_message(update, context)
+
+    sent = context.bot.send_message.call_args.kwargs
+    assert sent["reply_markup"] is None
+
+
+@pytest.mark.asyncio
 async def test_handle_message_sends_to_correct_chat() -> None:
     update = MagicMock()
     update.message.text = "Hello"

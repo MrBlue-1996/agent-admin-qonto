@@ -9,7 +9,7 @@ from src.agent.tools.transcribe import transcribe_voice
 from src.billing.stripe_checkout import create_checkout_session
 from src.db import async_session_factory
 from src.telegram.auth import get_or_create_tenant
-from src.telegram.formatting import format_agent_text
+from src.telegram.formatting import extract_buttons_and_strip, format_agent_text
 from src.telegram.onboarding import (
     extract_profile,
     is_skip_response,
@@ -161,8 +161,13 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
 
         response = await _run_agent_safe(session, tenant.id, text)
 
+    clean_text, cta_buttons = extract_buttons_and_strip(response)
+    markup = InlineKeyboardMarkup([[b] for b in cta_buttons]) if cta_buttons else None
     await context.bot.send_message(
-        chat_id=chat_id, text=format_agent_text(response), parse_mode="HTML"
+        chat_id=chat_id,
+        text=format_agent_text(clean_text),
+        parse_mode="HTML",
+        reply_markup=markup,
     )
 
 
@@ -201,6 +206,11 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         agent_input = f"[Note vocale] {transcription}" if transcription else transcription
         response = await _run_agent_safe(session, tenant.id, agent_input)
 
+    clean_text, cta_buttons = extract_buttons_and_strip(response)
+    markup = InlineKeyboardMarkup([[b] for b in cta_buttons]) if cta_buttons else None
     await context.bot.send_message(
-        chat_id=chat_id, text=format_agent_text(response), parse_mode="HTML"
+        chat_id=chat_id,
+        text=format_agent_text(clean_text),
+        parse_mode="HTML",
+        reply_markup=markup,
     )
