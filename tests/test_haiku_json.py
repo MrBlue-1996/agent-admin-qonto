@@ -2,7 +2,7 @@
 
 import pytest
 
-from src.agent._haiku_json import parse_haiku_json
+from src.agent._haiku_json import format_conversation_for_extraction, parse_haiku_json
 
 
 class TestEmptyOrNonJson:
@@ -102,3 +102,37 @@ class TestStringEscaping:
     def test_escaped_quote_inside_string(self):
         text = '{"q": "he said \\"hi\\""}'
         assert parse_haiku_json(text) == {"q": 'he said "hi"'}
+
+
+class TestFormatConversation:
+    def test_simple_user_assistant(self):
+        conv = [
+            {"role": "user", "content": "Bonjour"},
+            {"role": "assistant", "content": "Salut !"},
+        ]
+        assert format_conversation_for_extraction(conv) == "[USER] Bonjour\n[ASSISTANT] Salut !"
+
+    def test_empty_conversation(self):
+        assert format_conversation_for_extraction([]) == ""
+
+    def test_missing_role_falls_back(self):
+        conv = [{"content": "no role"}]
+        assert format_conversation_for_extraction(conv) == "[?] no role"
+
+    def test_multipart_content_extracts_text_parts(self):
+        # Anthropic SDK content lists with text + tool_use blocks; only text matters.
+        conv = [
+            {
+                "role": "assistant",
+                "content": [
+                    {"type": "text", "text": "Voici la facture"},
+                    {"type": "tool_use", "name": "qonto_send_invoice"},
+                    {"type": "text", "text": "envoyée."},
+                ],
+            },
+        ]
+        assert format_conversation_for_extraction(conv) == "[ASSISTANT] Voici la facture envoyée."
+
+    def test_string_content_passes_through(self):
+        conv = [{"role": "user", "content": "Sopharmad fait du matos médical"}]
+        assert format_conversation_for_extraction(conv) == "[USER] Sopharmad fait du matos médical"

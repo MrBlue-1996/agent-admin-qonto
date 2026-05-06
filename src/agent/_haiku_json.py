@@ -1,14 +1,14 @@
-"""Best-effort JSON-object extraction from a Haiku free-form completion.
+"""Helpers to call Haiku in extraction mode and parse its response.
 
-Haiku may return any of these shapes:
-    - clean JSON: ``{"a": 1}``
-    - JSON inside a markdown fence: ``` ```json\\n{...}\\n``` ```
-    - JSON prefixed by prose: ``Here's the data: {...}``
-    - no JSON at all (a clarifying question, refusal, or empty completion)
+`parse_haiku_json` recovers a JSON object from Haiku's output, tolerating
+the four shapes seen in prod: clean JSON, fenced JSON, prose-prefixed
+JSON, and no JSON at all (returns ``None``).
 
-`parse_haiku_json` returns the first parsed JSON *object* (dict) it can
-recover, or ``None`` when no object can be extracted. The caller decides
-whether a missing object is normal (skip silently) or worth a warning.
+`format_conversation_for_extraction` flattens a chat-style message list
+into a labelled transcript. Used to pass a conversation excerpt as
+*data to analyse* inside a single user turn — Haiku otherwise sees the
+list as live chat history and continues the dialogue (asking the user
+questions, apologising, etc.) instead of extracting facts.
 """
 
 from __future__ import annotations
@@ -50,6 +50,22 @@ def _try_parse(text: str) -> dict[str, Any] | None:
     except json.JSONDecodeError:
         return None
     return result if isinstance(result, dict) else None
+
+
+def format_conversation_for_extraction(conversation: list[dict]) -> str:
+    """Render chat messages as a labelled transcript for an extraction prompt."""
+    lines = []
+    for msg in conversation:
+        role = str(msg.get("role", "?")).upper()
+        content = msg.get("content", "")
+        if isinstance(content, list):
+            content = " ".join(
+                str(part.get("text", ""))
+                for part in content
+                if isinstance(part, dict) and part.get("type") == "text"
+            )
+        lines.append(f"[{role}] {content}")
+    return "\n".join(lines)
 
 
 def _scan_for_balanced_object(text: str) -> dict[str, Any] | None:

@@ -36,8 +36,17 @@ async def test_haiku_called_with_correct_prompt():
 
     call_kwargs = mock_client.messages.create.call_args.kwargs
     assert call_kwargs["model"] == "claude-haiku-4-5-20251001"
-    assert call_kwargs["messages"] == EXCHANGE
     assert "business_type" in call_kwargs["system"]
+
+    # Conversation is passed as data inside a single user turn (not as chat
+    # history) so Haiku stays in extraction mode and doesn't continue the
+    # dialogue.
+    messages = call_kwargs["messages"]
+    assert len(messages) == 1
+    assert messages[0]["role"] == "user"
+    transcript = messages[0]["content"]
+    assert "Je suis architecte a Lyon" in transcript
+    assert "Merci pour ces informations" in transcript
 
 
 @pytest.mark.asyncio

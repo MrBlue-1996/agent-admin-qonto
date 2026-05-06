@@ -7,18 +7,22 @@ import anthropic
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.agent._haiku_json import parse_haiku_json
+from src.agent._haiku_json import format_conversation_for_extraction, parse_haiku_json
 from src.config import settings
 from src.models.client_context import ClientContext
 
 logger = logging.getLogger(__name__)
 
 EXTRACTION_PROMPT = (
-    "Identify which client is being discussed in this exchange. "
-    "Extract the client name and any business facts "
-    "(payment habits, preferences, project details, relationship notes). "
-    'Return JSON: {"client_name": str, "facts": {key: value}}. '
-    "Return empty {} if no client is mentioned."
+    "Tu es un EXTRACTEUR de facts client. Tu reçois un échange entre un user et "
+    "son assistant. Identifie le client mentionné (s'il y en a un) et les facts "
+    "business à son sujet (habitudes de paiement, préférences, détails projet, "
+    "notes relationnelles). "
+    "Tu n'es PAS l'assistant. Tu ne réponds PAS au user. Tu ne poses AUCUNE question. "
+    "Tu ne fais aucun commentaire. Tu n'écris pas de prose.\n\n"
+    "Réponds UNIQUEMENT avec un objet JSON brut au format "
+    '{"client_name": str, "facts": {clé: valeur}}, sans markdown, sans fence ```, '
+    "sans texte avant ni après. Si aucun client n'est mentionné, réponds {}."
 )
 
 _QUOTE_TOOLS = {
@@ -51,11 +55,17 @@ async def enrich_client_context_from_conversation(
 
     try:
         client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
+        transcript = format_conversation_for_extraction(last_exchange)
         response = await client.messages.create(
             model="claude-haiku-4-5-20251001",
             max_tokens=256,
             system=EXTRACTION_PROMPT,
-            messages=last_exchange,
+            messages=[
+                {
+                    "role": "user",
+                    "content": f"Échange à analyser:\n\n{transcript}\n\nExtrais le JSON.",
+                }
+            ],
         )
         raw = response.content[0].text if response.content else ""
     except Exception:
