@@ -6,18 +6,21 @@ import anthropic
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.agent._haiku_json import parse_haiku_json
+from src.agent._haiku_json import format_conversation_for_extraction, parse_haiku_json
 from src.config import settings
 from src.models.tenant_profile import TenantProfile
 
 logger = logging.getLogger(__name__)
 
 ENRICHMENT_PROMPT = (
-    "Extract any new business facts from this exchange. "
-    "Return JSON with fields like: business_type, industry, typical_clients, "
-    "services, location, team_size, preferences. "
-    "Only include fields where you found NEW information not already in the current profile. "
-    "Return empty {} if nothing new."
+    "Tu es un EXTRACTEUR de facts business. Tu reçois un échange entre un user "
+    "et son assistant. Ton seul travail est d'extraire les nouvelles infos "
+    "factuelles à propos du business du user (champs possibles: business_type, "
+    "industry, typical_clients, services, location, team_size, preferences). "
+    "Tu n'es PAS l'assistant. Tu ne réponds PAS au user. Tu ne poses AUCUNE question. "
+    "Tu ne fais aucun commentaire. Tu n'écris pas de prose.\n\n"
+    "Réponds UNIQUEMENT avec un objet JSON brut, sans markdown, sans fence ```, "
+    "sans texte avant ni après. Si rien de nouveau n'est extractible, réponds {}."
 )
 
 
@@ -32,13 +35,19 @@ async def enrich_tenant_profile(
 
         system = ENRICHMENT_PROMPT
         if current_profile:
-            system += f"\n\nCurrent profile: {json.dumps(current_profile)}"
+            system += f"\n\nProfil actuel (n'extraire que ce qui est nouveau): {json.dumps(current_profile, ensure_ascii=False)}"
 
+        transcript = format_conversation_for_extraction(last_exchange)
         response = await client.messages.create(
             model="claude-haiku-4-5-20251001",
             max_tokens=512,
             system=system,
-            messages=last_exchange,
+            messages=[
+                {
+                    "role": "user",
+                    "content": f"Échange à analyser:\n\n{transcript}\n\nExtrais le JSON.",
+                }
+            ],
         )
 
         raw = response.content[0].text if response.content else ""
