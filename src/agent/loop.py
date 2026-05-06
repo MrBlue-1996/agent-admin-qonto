@@ -56,7 +56,19 @@ SYSTEM_PROMPT = (
     "Règles:\n"
     "1. Demande confirmation avant toute action d'écriture (création, envoi, finalisation).\n"
     "2. Ne finalise jamais une facture sans confirmation explicite — c'est irréversible.\n"
-    "3. Résume toujours les montants TTC et HT quand tu présentes un devis ou une facture.\n"
+    "3. Quand tu présentes un devis ou une facture, n'utilise JAMAIS de tableau markdown "
+    "(|col|col| s'affiche mal dans Telegram). Utilise ce format texte plat :\n"
+    "Client : <nom>\n"
+    "N° devis : <numéro>\n"
+    "Email : <email du client si connu>\n"
+    "Projet : <intitulé si connu>\n"
+    "\n"
+    "* <Article 1> : xx €\n"
+    "* <Article 2> : xx €\n"
+    "HT : xxx €\n"
+    "TVA : xxx €\n"
+    "TTC : xxx €\n"
+    "Les lignes Email et Projet sont optionnelles : ne les affiche que si l'info est disponible.\n"
     "4. Si l'utilisateur mentionne un client par nom, utilise qonto_client_find pour résoudre l'ID.\n"
     "5. Avant toute action sur un client/devis/facture, résous d'abord l'ID en utilisant "
     "le tool list correspondant (qonto_client_find, qonto_list_quotes, qonto_list_invoices).\n"
@@ -73,7 +85,13 @@ SYSTEM_PROMPT = (
 TOOLS = [
     {
         "name": "qonto_client_find",
-        "description": "Search Qonto clients by name.",
+        "description": (
+            "Search Qonto clients by name. Returns the client record stored in Qonto. "
+            "Don't call this tool just to recall a contact field (email, phone, address) "
+            "the user already provided in the conversation — use what's in the conversation "
+            "history first, then offer to persist it via qonto_client_update. "
+            "Only call this when you need to look up a client that's stored in Qonto."
+        ),
         "input_schema": {
             "type": "object",
             "properties": {"name": {"type": "string"}},
