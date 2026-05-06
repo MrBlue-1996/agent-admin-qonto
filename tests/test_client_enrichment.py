@@ -156,6 +156,52 @@ async def test_haiku_response_in_markdown_json_fence_is_parsed():
     session.commit.assert_awaited_once()
 
 
+@pytest.mark.asyncio
+async def test_haiku_prose_prefixed_json_is_parsed():
+    # Regression: Haiku sometimes returns prose before the JSON, e.g.
+    # "Based on the conversation, here is the data: {...}". The robust
+    # parser must scan past the prose and recover the embedded object.
+    text_block = MagicMock()
+    text_block.text = (
+        "Based on the conversation, here is the extracted data: "
+        '{"client_name": "Sopharmad", "facts": {"agency": "Market Action"}}'
+    )
+    resp = MagicMock()
+    resp.content = [text_block]
+    mock_client = AsyncMock()
+    mock_client.messages.create = AsyncMock(return_value=resp)
+
+    session = _mock_session(existing_row=None)
+
+    with patch("src.agent.client_enrichment.anthropic.AsyncAnthropic", return_value=mock_client):
+        await enrich_client_context_from_conversation(TENANT_ID, MESSAGES, session)
+
+    session.add.assert_called_once()
+    created = session.add.call_args[0][0]
+    assert created.client_name == "Sopharmad"
+    assert created.context_json == {"agency": "Market Action"}
+    session.commit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_haiku_empty_content_no_crash():
+    # Regression: Haiku may return response.content == []. The old code
+    # raised IndexError on response.content[0]. The fix must treat empty
+    # content as "no JSON" and return cleanly.
+    resp = MagicMock()
+    resp.content = []
+    mock_client = AsyncMock()
+    mock_client.messages.create = AsyncMock(return_value=resp)
+
+    session = _mock_session(existing_row=None)
+
+    with patch("src.agent.client_enrichment.anthropic.AsyncAnthropic", return_value=mock_client):
+        await enrich_client_context_from_conversation(TENANT_ID, MESSAGES, session)
+
+    session.add.assert_not_called()
+    session.commit.assert_not_awaited()
+
+
 # ─── Deterministic enrichment tests (issue #57) ──────────────────────────────
 
 

@@ -181,3 +181,49 @@ async def test_markdown_fenced_json_parsed():
 
     added = session.add.call_args[0][0]
     assert added.profile_json == {"location": "Paris"}
+
+
+@pytest.mark.asyncio
+async def test_empty_haiku_content_no_crash(caplog):
+    # Regression: in prod Haiku occasionally returns response.content == [],
+    # which made `response.content[0].text` raise IndexError. The function
+    # must treat that as "no JSON" and skip — not log a traceback.
+    mock_client = AsyncMock()
+    empty_response = MagicMock()
+    empty_response.content = []
+    mock_client.messages.create.return_value = empty_response
+
+    session = AsyncMock()
+
+    with caplog.at_level(logging.DEBUG, logger="src.agent.tenant_enrichment"):
+        with patch("src.agent.tenant_enrichment.anthropic.AsyncAnthropic", return_value=mock_client):
+            await enrich_tenant_profile(TENANT_ID, EXCHANGE, None, session)
+
+    session.commit.assert_not_awaited()
+    enrichment_records = [r for r in caplog.records if r.name == "src.agent.tenant_enrichment"]
+    assert all(r.exc_info is None for r in enrichment_records), (
+        f"empty Haiku response should not log a traceback; got {[r.levelname for r in enrichment_records]}"
+    )
+
+
+@pytest.mark.asyncio
+async def test_prose_prefixed_json_parsed():
+    # Regression: Haiku sometimes prefixes the JSON with prose like
+    # "Based on the conversation, here are the facts: {...}". The robust
+    # extractor must still recover the JSON object.
+    mock_client = AsyncMock()
+    mock_client.messages.create.return_value = _make_haiku_response(
+        'Here are the new facts I extracted: {"location": "Marseille", "team_size": "3"}'
+    )
+
+    result_mock = MagicMock()
+    result_mock.scalar_one_or_none.return_value = None
+
+    session = AsyncMock()
+    session.execute.return_value = result_mock
+
+    with patch("src.agent.tenant_enrichment.anthropic.AsyncAnthropic", return_value=mock_client):
+        await enrich_tenant_profile(TENANT_ID, EXCHANGE, None, session)
+
+    added = session.add.call_args[0][0]
+    assert added.profile_json == {"location": "Marseille", "team_size": "3"}
