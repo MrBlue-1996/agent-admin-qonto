@@ -56,13 +56,16 @@ async def search_memory(
         filters += " AND reference_date <= :reference_date_to"
         params["reference_date_to"] = reference_date_to.isoformat()
 
+    # NOTE: PG cast syntax `:name::TYPE` collides with SQLAlchemy's bind-param
+    # regex (which intentionally skips `:name` followed by `::`). Always wrap
+    # casts on bindparams with `CAST(:name AS TYPE)` to keep the bindparam alive.
     sql = text(f"""
         WITH semantic AS (
             SELECT id, content,
-                   1 - (embedding <=> :embedding::vector) AS score,
-                   ROW_NUMBER() OVER (ORDER BY embedding <=> :embedding::vector) AS rank
+                   1 - (embedding <=> CAST(:embedding AS vector)) AS score,
+                   ROW_NUMBER() OVER (ORDER BY embedding <=> CAST(:embedding AS vector)) AS rank
             FROM memory_embeddings
-            WHERE tenant_id = :tenant_id::uuid{filters}
+            WHERE tenant_id = CAST(:tenant_id AS uuid){filters}
         ),
         keyword AS (
             SELECT id, content,
@@ -71,7 +74,7 @@ async def search_memory(
                        ORDER BY ts_rank(ts_content, plainto_tsquery('french', :query)) DESC
                    ) AS rank
             FROM memory_embeddings
-            WHERE tenant_id = :tenant_id::uuid
+            WHERE tenant_id = CAST(:tenant_id AS uuid)
               AND ts_content @@ plainto_tsquery('french', :query){filters}
         )
         SELECT
