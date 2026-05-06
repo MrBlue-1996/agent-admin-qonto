@@ -16,7 +16,10 @@ _HISTORY_LIMIT = 40
 _RECENT_REFS_LIMIT = 5
 
 _REF_PATTERN = re.compile(
-    r"\[ref:(?P<tool>qonto_\w+)\s+id=(?P<id>[0-9a-fA-F-]+)(?:,\s+number=(?P<number>[^\]]+))?\]"
+    r"\[ref:(?P<tool>qonto_\w+)\s+id=(?P<id>[\w-]+)"
+    r"(?:,\s+number=(?P<number>[^,\]]+))?"
+    r"(?:,\s+url=(?P<url>[^\]]+))?"
+    r"\]"
 )
 
 

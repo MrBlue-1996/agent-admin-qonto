@@ -55,7 +55,19 @@ SYSTEM_PROMPT = (
     "Règles:\n"
     "1. Demande confirmation avant toute action d'écriture (création, envoi, finalisation).\n"
     "2. Ne finalise jamais une facture sans confirmation explicite — c'est irréversible.\n"
-    "3. Résume toujours les montants TTC et HT quand tu présentes un devis ou une facture.\n"
+    "3. Quand tu présentes un devis ou une facture, n'utilise JAMAIS de tableau markdown "
+    "(|col|col| s'affiche mal dans Telegram). Utilise ce format texte plat :\n"
+    "Client : <nom>\n"
+    "N° devis : <numéro>\n"
+    "Email : <email du client si connu>\n"
+    "Projet : <intitulé si connu>\n"
+    "\n"
+    "* <Article 1> : xx €\n"
+    "* <Article 2> : xx €\n"
+    "HT : xxx €\n"
+    "TVA : xxx €\n"
+    "TTC : xxx €\n"
+    "Les lignes Email et Projet sont optionnelles : ne les affiche que si l'info est disponible.\n"
     "4. Si l'utilisateur mentionne un client ou une entreprise par nom, utilise qonto_client_find. "
     "Cet outil cherche dans Qonto ET dans le registre public français (SIREN, SIRET, TVA, dirigeants). "
     "Les champs manquants sont automatiquement remplis dans la fiche Qonto. "
@@ -506,8 +518,28 @@ def _next_action_hint(tool_name: str, result: dict) -> dict | None:
     return None
 
 
+_QUOTE_TOOLS_FOR_URL = frozenset({
+    "qonto_create_quote",
+    "qonto_update_quote",
+    "qonto_send_quote",
+    "qonto_validate_quote",
+})
+
+_INVOICE_TOOLS_FOR_URL = frozenset({
+    "qonto_create_invoice",
+    "qonto_update_invoice",
+    "qonto_finalize_invoice",
+    "qonto_send_invoice",
+    "qonto_cancel_invoice",
+    "qonto_mark_invoice_paid",
+})
+
 def _extract_ref(tool_name: str, result: dict | list | str) -> str | None:
-    """Build a persistent ref tag from a write-tool result."""
+    """Build a persistent ref tag from a write-tool result.
+
+    Includes a viewable URL when the Qonto API returned one (quotes/invoices),
+    so the Telegram layer can render it as a CTA button.
+    """
     if not isinstance(result, dict):
         return None
 
@@ -522,9 +554,19 @@ def _extract_ref(tool_name: str, result: dict | list | str) -> str | None:
         return None
 
     number = obj.get("number") or obj.get("reference")
+
+    url: str | None = None
+    if tool_name in _QUOTE_TOOLS_FOR_URL:
+        url = obj.get("quote_url") or obj.get("pdf_url")
+    elif tool_name in _INVOICE_TOOLS_FOR_URL:
+        url = obj.get("invoice_url") or obj.get("pdf_url")
+
+    parts = [f"id={rid}"]
     if number:
-        return f"[ref:{tool_name} id={rid}, number={number}]"
-    return f"[ref:{tool_name} id={rid}]"
+        parts.append(f"number={number}")
+    if url:
+        parts.append(f"url={url}")
+    return f"[ref:{tool_name} " + ", ".join(parts) + "]"
 
 
 logger = logging.getLogger(__name__)

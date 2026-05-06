@@ -101,21 +101,48 @@ ws_manager = WSManager()
 
 
 async def websocket_endpoint(websocket: WebSocket, tenant_id: str) -> None:
-    """FastAPI WebSocket endpoint handler — to be registered in main.py."""
-    token = websocket.query_params.get("token")
+    """FastAPI WebSocket endpoint handler — to be registered in main.py.
+
+    Accepts the proxy shared token via ``Authorization: Bearer <token>``.
+    A query-string ``?token=`` fallback is kept temporarily for in-flight
+    proxies still on the old protocol — every fallback hit emits a warning
+    so we know when it's safe to remove. A follow-up commit will drop the
+    fallback once logs show no usage.
+    """
+    client_host = websocket.client.host if websocket.client else "?"
+
+    token: str | None = None
+    auth_header = websocket.headers.get("authorization")
+    if auth_header and auth_header.lower().startswith("bearer "):
+        token = auth_header[7:].strip() or None
+
+    if token is None:
+        token = websocket.query_params.get("token")
+        if token:
+            logger.warning(
+                "WS auth via deprecated query-string token for tenant_id=%s from %s — proxy needs upgrade",
+                tenant_id,
+                client_host,
+            )
+
+    try:
+        tenant_uuid = _uuid.UUID(tenant_id)
+    except ValueError:
+        logger.warning("WS auth: malformed tenant_id=%r from %s", tenant_id, client_host)
+        await websocket.close(code=4001)
+        return
 
     # Validate token against DB
     token_valid = False
     async for session in get_db():
-        result = await session.execute(
-            select(ProxyConnection).where(ProxyConnection.tenant_id == _uuid.UUID(tenant_id))
-        )
+        result = await session.execute(select(ProxyConnection).where(ProxyConnection.tenant_id == tenant_uuid))
         proxy_conn = result.scalar_one_or_none()
         if proxy_conn and token and verify_token(token, proxy_conn.shared_token_hash):
             token_valid = True
         break
 
     if not token_valid:
+        logger.warning("WS auth failed for tenant_id=%s from %s", tenant_id, client_host)
         await websocket.close(code=4001)
         return
 

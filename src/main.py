@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import secrets
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -85,7 +86,24 @@ async def billing_cancel() -> RedirectResponse:
 
 @app.post("/telegram/webhook")
 @limiter.limit("120/minute")
-async def telegram_webhook(request: Request) -> dict[str, str]:
+async def telegram_webhook(
+    request: Request,
+    secret_token: str | None = Header(None, alias="X-Telegram-Bot-Api-Secret-Token"),
+) -> dict[str, str]:
+    expected = settings.telegram_webhook_secret
+    client_host = request.client.host if request.client else "?"
+    if expected:
+        if not secret_token or not secrets.compare_digest(secret_token, expected):
+            logger.warning("telegram webhook: invalid secret_token from %s", client_host)
+            raise HTTPException(status_code=401, detail="Invalid secret token")
+    elif settings.environment == "production":
+        # Garde-fou : en prod, pas de secret = on refuse tout. require_production_config
+        # le vérifie déjà au démarrage, ce check est une seconde ligne de défense.
+        logger.error("telegram webhook: secret not configured in production — rejecting %s", client_host)
+        raise HTTPException(status_code=401, detail="Webhook secret not configured")
+    else:
+        logger.warning("telegram webhook: no secret configured (dev mode only)")
+
     if bot_app is None:
         return {"status": "bot not configured"}
     data = await request.json()

@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     telegram_bot_token: str = ""
     telegram_bot_username: str = ""
+    telegram_webhook_secret: str = ""
     anthropic_api_key: str = ""
     openai_api_key: str = ""
     stripe_secret_key: str = ""
@@ -29,6 +30,7 @@ settings = Settings()
 
 REQUIRED_PRODUCTION_FIELDS = (
     "telegram_bot_token",
+    "telegram_webhook_secret",
     "anthropic_api_key",
     "openai_api_key",
     "stripe_secret_key",

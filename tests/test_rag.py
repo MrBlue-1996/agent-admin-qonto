@@ -325,6 +325,36 @@ async def test_search_memory_metadata_filters():
     assert "reference_date" in sql_text
 
 
+@pytest.mark.asyncio
+async def test_search_memory_sql_binds_all_params():
+    # Regression: SQLAlchemy's :name regex skips `:name` when followed by `::`,
+    # so writing `:embedding::vector` silently drops the bindparam and asyncpg
+    # raises `syntax error at or near ":"` against a real DB.
+    from sqlalchemy.dialects import postgresql
+
+    fake_embedding = [0.1] * 1536
+    tenant_id = uuid.uuid4()
+
+    mock_result = MagicMock()
+    mock_result.all.return_value = []
+
+    mock_session = AsyncMock()
+    mock_session.execute = AsyncMock(return_value=mock_result)
+
+    with patch("src.rag.search.generate_embedding", AsyncMock(return_value=fake_embedding)):
+        from src.rag.search import search_memory
+
+        await search_memory(mock_session, tenant_id, "query", limit=5)
+
+    sql_obj = mock_session.execute.call_args[0][0]
+    compiled = sql_obj.compile(dialect=postgresql.dialect())
+    for name in ("tenant_id", "query", "embedding", "limit"):
+        assert name in compiled.params, (
+            f"bindparam {name!r} not detected by SQLAlchemy "
+            f"(likely killed by an adjacent ::TYPE cast). compiled.params={compiled.params!r}"
+        )
+
+
 # ---------------------------------------------------------------------------
 # agent tools/memory
 # ---------------------------------------------------------------------------

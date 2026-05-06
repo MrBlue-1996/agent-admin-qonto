@@ -127,6 +127,81 @@ async def test_haiku_returns_invalid_json_no_crash(db_session):
     assert result.scalars().all() == []
 
 
+@pytest.mark.asyncio
+async def test_haiku_response_in_markdown_json_fence_is_parsed():
+    # Regression: in prod Haiku frequently wraps its JSON in ```json ... ```
+    # fences. Without stripping them, json.loads raises and the client facts
+    # are silently dropped (logged as WARNING). Strip the fences so the
+    # extraction still happens.
+    text_block = MagicMock()
+    text_block.text = (
+        '```json\n'
+        '{"client_name": "Sopharmad", "facts": {"sector": "medical equipment"}}\n'
+        '```'
+    )
+    resp = MagicMock()
+    resp.content = [text_block]
+    mock_client = AsyncMock()
+    mock_client.messages.create = AsyncMock(return_value=resp)
+
+    session = _mock_session(existing_row=None)
+
+    with patch("src.agent.client_enrichment.anthropic.AsyncAnthropic", return_value=mock_client):
+        await enrich_client_context_from_conversation(TENANT_ID, MESSAGES, session)
+
+    session.add.assert_called_once()
+    created = session.add.call_args[0][0]
+    assert created.client_name == "Sopharmad"
+    assert created.context_json == {"sector": "medical equipment"}
+    session.commit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_haiku_prose_prefixed_json_is_parsed():
+    # Regression: Haiku sometimes returns prose before the JSON, e.g.
+    # "Based on the conversation, here is the data: {...}". The robust
+    # parser must scan past the prose and recover the embedded object.
+    text_block = MagicMock()
+    text_block.text = (
+        "Based on the conversation, here is the extracted data: "
+        '{"client_name": "Sopharmad", "facts": {"agency": "Market Action"}}'
+    )
+    resp = MagicMock()
+    resp.content = [text_block]
+    mock_client = AsyncMock()
+    mock_client.messages.create = AsyncMock(return_value=resp)
+
+    session = _mock_session(existing_row=None)
+
+    with patch("src.agent.client_enrichment.anthropic.AsyncAnthropic", return_value=mock_client):
+        await enrich_client_context_from_conversation(TENANT_ID, MESSAGES, session)
+
+    session.add.assert_called_once()
+    created = session.add.call_args[0][0]
+    assert created.client_name == "Sopharmad"
+    assert created.context_json == {"agency": "Market Action"}
+    session.commit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_haiku_empty_content_no_crash():
+    # Regression: Haiku may return response.content == []. The old code
+    # raised IndexError on response.content[0]. The fix must treat empty
+    # content as "no JSON" and return cleanly.
+    resp = MagicMock()
+    resp.content = []
+    mock_client = AsyncMock()
+    mock_client.messages.create = AsyncMock(return_value=resp)
+
+    session = _mock_session(existing_row=None)
+
+    with patch("src.agent.client_enrichment.anthropic.AsyncAnthropic", return_value=mock_client):
+        await enrich_client_context_from_conversation(TENANT_ID, MESSAGES, session)
+
+    session.add.assert_not_called()
+    session.commit.assert_not_awaited()
+
+
 # ─── Deterministic enrichment tests (issue #57) ──────────────────────────────
 
 

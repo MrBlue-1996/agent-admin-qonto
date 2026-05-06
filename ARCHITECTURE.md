@@ -84,7 +84,7 @@ RAILWAY CLIENT (1 par client, ~5$/mois)
 | Palier | Prix affiche | Ton revenu | Inclus |
 |---|---|---|---|
 | Solo | 9.90 EUR/mois | ~5 EUR | 50 ecritures Qonto/mois + RAG standard |
-| Pro | 9.90 EUR/mois | ~7 EUR | Ecritures illimitees + RAG etendu |
+| Pro | 12.90 EUR/mois | ~7 EUR | Ecritures illimitees + RAG etendu |
 
 - **9.90 EUR/mois tout inclus** (ton service + Railway client)
 - **LLM + Whisper** : paye par toi, absorbe dans la marge
