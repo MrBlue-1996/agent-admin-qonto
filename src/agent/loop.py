@@ -13,7 +13,7 @@ from src.agent.client_enrichment import (
     enrich_client_context_from_tool,
 )
 from src.agent.context import build_context
-from src.agent.router import is_write_action, select_model
+from src.agent.router import select_model
 from src.agent.tenant_enrichment import enrich_tenant_profile
 from src.agent.tools.export import export_data
 from src.agent.tools.memory import save_memo, search_memo
@@ -81,7 +81,11 @@ SYSTEM_PROMPT = (
     "elle doit toujours être masquée derrière un libellé cliquable.\n"
     "8. L'utilisateur peut t'envoyer des messages vocaux — ils sont automatiquement transcrits et indexés en mémoire. "
     "Quand tu vois un message préfixé [Note vocale], c'est une transcription automatique. "
-    "Utilise search_memo pour retrouver le contenu de notes précédentes."
+    "Utilise search_memo pour retrouver le contenu de notes précédentes.\n"
+    "9. Tu n'annonces JAMAIS une action accomplie ('Envoyé !', 'Créé !', 'Validé !', "
+    "'Finalisé !', 'Marqué payé !', 'Modifié !') sans avoir appelé l'outil correspondant "
+    "dans la MÊME réponse. Si l'utilisateur a confirmé une action, ton premier réflexe "
+    "est d'appeler l'outil — la réponse texte vient APRÈS, basée sur le résultat réel."
 )
 
 TOOLS = [
@@ -645,7 +649,7 @@ def _build_create_kwargs(
 async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: str) -> str:
     extra_system, history = await build_context(session, tenant_id)
     model = select_model(user_message)
-    want_thinking = model == _SONNET_MODEL and is_write_action(user_message)
+    want_thinking = model == _SONNET_MODEL
 
     client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
 
