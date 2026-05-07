@@ -34,6 +34,18 @@ def test_long_confirmation_with_conditions_uses_sonnet():
     ) == SONNET
 
 
+def test_company_search_uses_sonnet():
+    """Regression: company/SIREN queries must NOT route to Haiku — Haiku may
+    hallucinate SIRENs instead of calling qonto_client_find. Generic question
+    words (qui, donne-moi, cherche, c'est quoi) are deliberately NOT in
+    _READ_ONLY_PATTERN so these queries fall through to Sonnet+thinking."""
+    assert select_model("donne-moi le SIREN de ACME") == SONNET
+    assert select_model("c'est quoi le SIREN de ACME") == SONNET
+    assert select_model("qui est gérant de la société ACME") == SONNET
+    assert select_model("cherche société ACME") == SONNET
+    assert select_model("trouve le SIRET de ACME") == SONNET
+
+
 def test_read_only_uses_haiku():
     assert select_model("Liste mes devis") == HAIKU
     assert select_model("Combien KSA m'a payé ce mois ?") == HAIKU

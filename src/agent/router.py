@@ -2,16 +2,19 @@
 
 Sonnet is significantly more reliable than Haiku at tool-calling, so we default
 to it for anything that might be an action. Haiku is reserved for messages that
-clearly start with a read-only verb (liste, combien, quel, etc.), where its
-speed and lower cost are valuable and tool hallucination is not a concern.
+clearly start with a verb pointing at the user's own Qonto data (liste, combien,
+quel, montre, ...), where its speed and lower cost are valuable.
+
+Generic question words (qui, où, donne-moi, cherche, c'est quoi, ...) are
+deliberately NOT in the pattern: they can introduce company-search queries
+("qui est gérant de société X", "donne-moi le SIREN de X") where Haiku is
+prone to hallucinate SIRENs instead of calling qonto_client_find.
 """
 
 import re
 
 _READ_ONLY_PATTERN = re.compile(
-    r"^\s*(liste|combien|quel|quelle|quels|quelles|montre|donne[- ]moi|"
-    r"c'est quoi|qu'est-ce|où|qui|affiche|cherche|trouve|résume|"
-    r"solde|balance)\b",
+    r"^\s*(liste|combien|quel|quelle|quels|quelles|montre|affiche|solde|balance)\b",
     re.IGNORECASE,
 )
 
