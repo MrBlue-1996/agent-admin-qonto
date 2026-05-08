@@ -164,59 +164,141 @@
 
   <!-- Liste des factures -->
   <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-    <div class="px-5 py-4 border-b border-slate-200">
-      <h2 class="text-lg font-semibold">Factures récentes</h2>
-      <p class="text-xs text-slate-500 mt-1">
-        Les 50 plus récentes (envoyées ou payées). Filtres et scroll infini : tranche 4.
-      </p>
-    </div>
-    {% if invoice_rows %}
-      <table class="w-full text-sm">
-        <thead class="bg-slate-50 text-slate-500 text-left">
-          <tr>
-            <th class="px-5 py-2 font-medium">Date</th>
-            <th class="px-5 py-2 font-medium">N° facture</th>
-            <th class="px-5 py-2 font-medium">Devis</th>
-            <th class="px-5 py-2 font-medium">Client</th>
-            <th class="px-5 py-2 font-medium text-right">Montant TTC</th>
-            <th class="px-5 py-2 font-medium">Statut</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for inv, client_name in invoice_rows %}
-            <tr class="border-t border-slate-100">
-              <td class="px-5 py-2.5 text-slate-700">
-                {{ inv.issue_date.strftime("%d/%m/%Y") if inv.issue_date else "—" }}
-              </td>
-              <td class="px-5 py-2.5 font-mono text-xs">{{ inv.qonto_number or "—" }}</td>
-              <td class="px-5 py-2.5 font-mono text-xs text-slate-500">{{ inv.qonto_quote_id and inv.qonto_quote_id[:8] or "—" }}</td>
-              <td class="px-5 py-2.5">{{ client_name or "—" }}</td>
-              <td class="px-5 py-2.5 text-right tabular-nums">
-                {{ "{:,.2f}".format(inv.amount_ttc_cents / 100).replace(",", " ") }} €
-              </td>
-              <td class="px-5 py-2.5">
-                {% if inv.status == "paid" %}
-                  <span class="inline-flex items-center rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 text-xs">Payée</span>
-                {% elif inv.status == "unpaid" %}
-                  <span class="inline-flex items-center rounded-full bg-amber-50 text-amber-700 px-2 py-0.5 text-xs">Envoyée</span>
-                {% else %}
-                  <span class="inline-flex items-center rounded-full bg-slate-100 text-slate-600 px-2 py-0.5 text-xs">{{ inv.status }}</span>
-                {% endif %}
-              </td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% else %}
-      <div class="px-5 py-12 text-center text-slate-500">
-        {% if is_initial_sync %}
-          L'import est en cours, patience…
-        {% else %}
-          Aucune facture pour le moment.
-        {% endif %}
+    <div class="px-5 py-4 border-b border-slate-200 space-y-3">
+      <div class="flex items-end justify-between flex-wrap gap-3">
+        <div>
+          <h2 class="text-lg font-semibold">Factures</h2>
+          <p class="text-xs text-slate-500 mt-1">
+            Tri par date décroissante. Clic sur le n° facture ou le n° devis ouvre la pièce sur Qonto.
+          </p>
+        </div>
       </div>
-    {% endif %}
+      <div class="flex flex-wrap items-center gap-2">
+        <div id="invoice-chips" class="flex items-center gap-1 bg-slate-100 rounded-full p-1">
+          <button type="button" data-status="all"
+                  class="invoice-chip rounded-full px-3 py-1 text-xs font-medium bg-white text-slate-900 shadow-sm">
+            Tous
+          </button>
+          <button type="button" data-status="unpaid"
+                  class="invoice-chip rounded-full px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900">
+            Impayé
+          </button>
+          <button type="button" data-status="paid"
+                  class="invoice-chip rounded-full px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900">
+            Payé
+          </button>
+          <button type="button" data-status="overdue"
+                  class="invoice-chip rounded-full px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900">
+            Retard
+          </button>
+        </div>
+        <select id="invoice-filter-client"
+                class="text-sm border border-slate-300 rounded-md px-2 py-1.5 bg-white">
+          <option value="">Tous les clients</option>
+          {% for qonto_id, name in clients_for_filter %}
+            <option value="{{ qonto_id }}">{{ name }}</option>
+          {% endfor %}
+        </select>
+        <input id="invoice-filter-search" type="search"
+               placeholder="Rechercher (n° facture, n° devis, client…)"
+               class="text-sm border border-slate-300 rounded-md px-3 py-1.5 bg-white flex-1 min-w-[220px]">
+      </div>
+    </div>
+    <table class="w-full text-sm">
+      <thead class="bg-slate-50 text-slate-500 text-left">
+        <tr>
+          <th class="px-5 py-2 font-medium">Date</th>
+          <th class="px-5 py-2 font-medium">N° facture</th>
+          <th class="px-5 py-2 font-medium">N° devis</th>
+          <th class="px-5 py-2 font-medium">Client</th>
+          <th class="px-5 py-2 font-medium text-right">Montant TTC</th>
+          <th class="px-5 py-2 font-medium">Statut</th>
+        </tr>
+      </thead>
+      <tbody id="invoice-tbody">
+        {% if invoice_rows %}
+          {% with rows=invoice_rows, next_url=invoice_next_url, is_first_batch=True %}
+            {% include "_factures_rows.html" %}
+          {% endwith %}
+        {% else %}
+          <tr>
+            <td colspan="6" class="px-5 py-12 text-center text-slate-500 text-sm">
+              {% if is_initial_sync %}
+                L'import est en cours, patience…
+              {% else %}
+                Aucune facture pour le moment.
+              {% endif %}
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
   </div>
+
+  <script>
+    (function () {
+      const tbody = document.getElementById("invoice-tbody");
+      const chips = document.querySelectorAll(".invoice-chip");
+      const clientSelect = document.getElementById("invoice-filter-client");
+      const searchInput = document.getElementById("invoice-filter-search");
+      if (!tbody) return;
+
+      const filters = { status: "all", client_id: "", search: "" };
+      let searchTimer = null;
+
+      function buildUrl() {
+        const params = new URLSearchParams();
+        params.set("status", filters.status);
+        if (filters.client_id) params.set("client_id", filters.client_id);
+        if (filters.search) params.set("search", filters.search);
+        params.set("offset", "0");
+        return "api/factures?" + params.toString();
+      }
+
+      function refresh() {
+        // htmx.ajax remplace le contenu du tbody par le fragment HTML renvoyé.
+        // innerHTML inclut le sentinel : le scroll-infini reprend tout seul.
+        window.htmx && window.htmx.ajax("GET", buildUrl(), {
+          target: "#invoice-tbody",
+          swap: "innerHTML",
+        });
+      }
+
+      function setActiveChip(status) {
+        chips.forEach((b) => {
+          const active = b.dataset.status === status;
+          b.classList.toggle("bg-white", active);
+          b.classList.toggle("text-slate-900", active);
+          b.classList.toggle("shadow-sm", active);
+          b.classList.toggle("text-slate-600", !active);
+        });
+      }
+
+      chips.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          filters.status = btn.dataset.status;
+          setActiveChip(filters.status);
+          refresh();
+        });
+      });
+
+      if (clientSelect) {
+        clientSelect.addEventListener("change", () => {
+          filters.client_id = clientSelect.value;
+          refresh();
+        });
+      }
+      if (searchInput) {
+        searchInput.addEventListener("input", () => {
+          clearTimeout(searchTimer);
+          searchTimer = setTimeout(() => {
+            filters.search = searchInput.value.trim();
+            refresh();
+          }, 300);
+        });
+      }
+    })();
+  </script>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>

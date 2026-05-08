@@ -8,11 +8,12 @@ import logging
 import uuid
 from datetime import UTC, date, datetime
 from pathlib import Path
+from urllib.parse import quote as url_quote
 
 from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import desc, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.dashboard.auth import (
@@ -23,8 +24,12 @@ from src.dashboard.auth import (
     delete_session,
     verify_session,
 )
+from src.dashboard.invoices import (
+    ALLOWED_STATUS_FILTERS,
+    list_clients_for_filter,
+    list_invoices,
+)
 from src.dashboard.kpis import (
-    VALID_STATUSES,
     annual_objective_cents,
     calc_ca_ytd_cents,
     calc_conversion_rate,
@@ -37,7 +42,6 @@ from src.dashboard.kpis import (
 from src.dashboard.sync import sync_full
 from src.db import async_session_factory, get_db
 from src.models.dashboard import (
-    ClientSnapshot,
     DashboardSettings,
     DashboardSyncState,
     InvoiceSnapshot,
@@ -52,6 +56,35 @@ templates = Jinja2Templates(directory=str(_TEMPLATES_DIR))
 router = APIRouter(prefix="/dashboard")
 
 _INVOICE_TABLE_LIMIT = 50
+
+
+def _build_factures_next_url(
+    *,
+    status: str,
+    client_id: str | None,
+    search: str | None,
+    next_offset: int,
+    limit: int,
+) -> str:
+    """URL du sentinel HTMX pour le prochain batch — préserve les filtres actuels."""
+    params: list[tuple[str, str]] = [("status", status)]
+    if client_id:
+        params.append(("client_id", client_id))
+    if search:
+        params.append(("search", search))
+    params.append(("offset", str(next_offset)))
+    params.append(("limit", str(limit)))
+    query = "&".join(f"{k}={url_quote(v, safe='')}" for k, v in params)
+    return f"api/factures?{query}"
+
+
+def _normalize_status_filter(raw: str | None) -> str:
+    """Sanitize le param `status` : tout ce qui n'est pas dans la whitelist
+    retombe sur 'all'. Évite les injections et les valeurs farfelues.
+    """
+    if raw and raw in ALLOWED_STATUS_FILTERS:
+        return raw
+    return "all"
 
 
 async def _run_sync_full(tenant_id_str: str, tenant_uuid: uuid.UUID) -> None:
@@ -134,21 +167,28 @@ async def dashboard_root(
     else:
         objective_progress_pct = None
 
-    rows_stmt = (
-        select(InvoiceSnapshot, ClientSnapshot.name)
-        .outerjoin(
-            ClientSnapshot,
-            (ClientSnapshot.tenant_id == InvoiceSnapshot.tenant_id)
-            & (ClientSnapshot.qonto_id == InvoiceSnapshot.client_qonto_id),
-        )
-        .where(
-            InvoiceSnapshot.tenant_id == tenant_id,
-            InvoiceSnapshot.status.in_(VALID_STATUSES),
-        )
-        .order_by(desc(InvoiceSnapshot.issue_date))
-        .limit(_INVOICE_TABLE_LIMIT)
+    invoice_rows = await list_invoices(
+        db,
+        tenant_id,
+        status="all",
+        offset=0,
+        limit=_INVOICE_TABLE_LIMIT,
+        today=today,
     )
-    invoice_rows = (await db.execute(rows_stmt)).all()
+    has_more = len(invoice_rows) >= _INVOICE_TABLE_LIMIT
+    next_url = (
+        _build_factures_next_url(
+            status="all",
+            client_id=None,
+            search=None,
+            next_offset=_INVOICE_TABLE_LIMIT,
+            limit=_INVOICE_TABLE_LIMIT,
+        )
+        if has_more
+        else None
+    )
+
+    clients_for_filter = await list_clients_for_filter(db, tenant_id)
 
     has_n_minus_1 = any(v > 0 for v in monthly_n_minus_1)
 
@@ -172,6 +212,8 @@ async def dashboard_root(
             "chart_n_minus_1_eur": [round(v / 100, 2) for v in monthly_n_minus_1] if has_n_minus_1 else None,
             "chart_objective_eur": [round(v / 100, 2) for v in monthly_obj] if monthly_obj else None,
             "invoice_rows": invoice_rows,
+            "invoice_next_url": next_url,
+            "clients_for_filter": clients_for_filter,
             "client_stats": client_stats,
             "is_initial_sync": not has_synced_once and not has_any_invoice,
             "last_synced_at": sync_state.last_full_sync_at if sync_state else None,
@@ -193,6 +235,74 @@ async def dashboard_refresh(
     tenant_id, _user_id = auth
     background_tasks.add_task(_run_sync_full, str(tenant_id), tenant_id)
     return RedirectResponse(url=".", status_code=303)
+
+
+@router.get("/api/factures", response_class=HTMLResponse)
+async def api_factures(
+    request: Request,
+    status: str | None = None,
+    client_id: str | None = None,
+    search: str | None = None,
+    offset: int = 0,
+    limit: int = _INVOICE_TABLE_LIMIT,
+    session_cookie: str | None = Cookie(default=None, alias=COOKIE_NAME),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Endpoint HTMX : renvoie un fragment HTML (lignes <tr>) pour le tableau factures.
+
+    Sert deux cas :
+      - Click sur un chip / changement de filtre : swap du tbody complet.
+      - Scroll qui révèle le sentinel : append du batch suivant.
+
+    Le fragment inclut le sentinel pour le batch suivant si on a touché la
+    limite (heuristique simple : si on retourne `limit` lignes, il y en a
+    sans doute encore).
+    """
+    auth = await verify_session(db, session_cookie)
+    if auth is None:
+        # En HTMX on ne fait pas de redirect — on signale juste l'auth perdue.
+        return Response(status_code=401)
+    tenant_id, _user_id = auth
+
+    status_filter = _normalize_status_filter(status)
+    safe_limit = max(1, min(limit, _INVOICE_TABLE_LIMIT * 4))
+    safe_offset = max(0, offset)
+    search_norm = (search or "").strip() or None
+    client_norm = (client_id or "").strip() or None
+
+    today = date.today()
+    rows = await list_invoices(
+        db,
+        tenant_id,
+        status=status_filter,
+        client_qonto_id=client_norm,
+        search=search_norm,
+        offset=safe_offset,
+        limit=safe_limit,
+        today=today,
+    )
+    has_more = len(rows) >= safe_limit
+    next_url = (
+        _build_factures_next_url(
+            status=status_filter,
+            client_id=client_norm,
+            search=search_norm,
+            next_offset=safe_offset + safe_limit,
+            limit=safe_limit,
+        )
+        if has_more
+        else None
+    )
+
+    return templates.TemplateResponse(
+        request,
+        "_factures_rows.html",
+        {
+            "rows": rows,
+            "next_url": next_url,
+            "is_first_batch": safe_offset == 0,
+        },
+    )
 
 
 def _eur_str_to_cents(raw: str | None) -> int | None:
