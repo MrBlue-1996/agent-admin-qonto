@@ -42,7 +42,7 @@
     </div>
   {% endif %}
 
-  <!-- KPI cards (panier moyen + taux conversion arrivent en tranche 3) -->
+  <!-- KPI cards -->
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
     <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
       <p class="text-xs uppercase tracking-wide text-slate-500">CA HT YTD</p>
@@ -64,14 +64,30 @@
         <p class="text-sm mt-2">Définis ton objectif annuel pour activer cette vue →</p>
       </a>
     {% endif %}
-    <div class="bg-white border border-dashed border-slate-200 rounded-2xl p-5 text-slate-400">
-      <p class="text-xs uppercase tracking-wide">Taux de conversion</p>
-      <p class="text-sm mt-2">À venir (tranche 3)</p>
-    </div>
-    <div class="bg-white border border-dashed border-slate-200 rounded-2xl p-5 text-slate-400">
-      <p class="text-xs uppercase tracking-wide">Panier moyen</p>
-      <p class="text-sm mt-2">À venir (tranche 3)</p>
-    </div>
+    {% if conversion_rate_label %}
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+        <p class="text-xs uppercase tracking-wide text-slate-500">Taux de conversion</p>
+        <p class="text-2xl font-semibold mt-2">{{ conversion_rate_label }}</p>
+        <p class="text-xs text-slate-400 mt-1">Devis envoyés → factures, année {{ year_n }}</p>
+      </div>
+    {% else %}
+      <div class="bg-white border border-dashed border-slate-200 rounded-2xl p-5 text-slate-400">
+        <p class="text-xs uppercase tracking-wide">Taux de conversion</p>
+        <p class="text-sm mt-2">Aucun devis envoyé cette année</p>
+      </div>
+    {% endif %}
+    {% if panier_moyen_label %}
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+        <p class="text-xs uppercase tracking-wide text-slate-500">Panier moyen HT</p>
+        <p class="text-2xl font-semibold mt-2">{{ panier_moyen_label }}</p>
+        <p class="text-xs text-slate-400 mt-1">Moyenne par facture, année {{ year_n }}</p>
+      </div>
+    {% else %}
+      <div class="bg-white border border-dashed border-slate-200 rounded-2xl p-5 text-slate-400">
+        <p class="text-xs uppercase tracking-wide">Panier moyen HT</p>
+        <p class="text-sm mt-2">Aucune facture cette année</p>
+      </div>
+    {% endif %}
   </div>
 
   <!-- Graphique évolution CA -->
@@ -84,6 +100,67 @@
       <canvas id="caChart"></canvas>
     </div>
   </div>
+
+  <!-- Top clients : agrégat par client -->
+  {% if client_stats %}
+    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200">
+        <h2 class="text-lg font-semibold">Top clients</h2>
+        <p class="text-xs text-slate-500 mt-1">Tri par CA HT décroissant. Δ vs {{ year_n_minus_1 }} et "En attente" en TTC.</p>
+      </div>
+      <table class="w-full text-sm">
+        <thead class="bg-slate-50 text-slate-500 text-left">
+          <tr>
+            <th class="px-5 py-2 font-medium">Client</th>
+            <th class="px-5 py-2 font-medium text-right">CA HT YTD</th>
+            <th class="px-5 py-2 font-medium text-right">Δ vs {{ year_n_minus_1 }}</th>
+            <th class="px-5 py-2 font-medium text-right">Panier moyen</th>
+            <th class="px-5 py-2 font-medium text-right">Nb factures</th>
+            <th class="px-5 py-2 font-medium text-right">En attente TTC</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in client_stats %}
+            <tr class="border-t border-slate-100">
+              <td class="px-5 py-2.5">{{ s.name or "—" }}</td>
+              <td class="px-5 py-2.5 text-right tabular-nums">
+                {{ "{:,}".format(s.ca_ytd_ht_cents // 100).replace(",", " ") }} €
+              </td>
+              <td class="px-5 py-2.5 text-right tabular-nums">
+                {% if s.ca_n_minus_1_ht_cents > 0 %}
+                  {% set delta = ((s.ca_ytd_ht_cents - s.ca_n_minus_1_ht_cents) * 100 // s.ca_n_minus_1_ht_cents) %}
+                  {% if delta > 0 %}
+                    <span class="text-emerald-600">↑ {{ delta }}%</span>
+                  {% elif delta < 0 %}
+                    <span class="text-rose-600">↓ {{ -delta }}%</span>
+                  {% else %}
+                    <span class="text-slate-500">= 0%</span>
+                  {% endif %}
+                {% else %}
+                  <span class="text-slate-400">—</span>
+                {% endif %}
+              </td>
+              <td class="px-5 py-2.5 text-right tabular-nums">
+                {% if s.nb_factures_ytd > 0 %}
+                  {{ "{:,}".format(s.panier_moyen_ht_cents // 100).replace(",", " ") }} €
+                {% else %}
+                  <span class="text-slate-400">—</span>
+                {% endif %}
+              </td>
+              <td class="px-5 py-2.5 text-right tabular-nums">{{ s.nb_factures_ytd }}</td>
+              <td class="px-5 py-2.5 text-right tabular-nums">
+                {% if s.en_attente_ttc_cents > 0 %}
+                  {{ "{:,}".format(s.en_attente_ttc_cents // 100).replace(",", " ") }} €
+                {% else %}
+                  <span class="text-slate-400">—</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
 
   <!-- Liste des factures -->
   <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
