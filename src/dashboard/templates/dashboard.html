@@ -1,21 +1,121 @@
 {% extends "_base.html" %}
 {% block title %}Mon dashboard · Gary{% endblock %}
 {% block header_right %}
-<form method="get" action="logout">
-  <button type="submit" class="text-sm text-slate-500 hover:text-slate-900">Déconnexion</button>
-</form>
+<div class="flex items-center gap-3">
+  <form method="post" action="refresh">
+    <button type="submit"
+            class="text-sm text-slate-600 hover:text-slate-900 border border-slate-300 rounded-md px-3 py-1.5">
+      Rafraîchir
+    </button>
+  </form>
+  <form method="get" action="logout">
+    <button type="submit" class="text-sm text-slate-500 hover:text-slate-900">Déconnexion</button>
+  </form>
+</div>
 {% endblock %}
 {% block content %}
 <div class="space-y-6">
-  <div>
-    <h1 class="text-3xl font-semibold">Bonjour {{ tenant_name }}</h1>
-    <p class="text-slate-600 mt-1">Tu es connecté à ton dashboard Gary.</p>
+  <div class="flex items-end justify-between flex-wrap gap-3">
+    <div>
+      <h1 class="text-3xl font-semibold">Bonjour {{ tenant_name }}</h1>
+      <p class="text-slate-600 mt-1">Voici une vue d'ensemble de ton activité.</p>
+    </div>
+    {% if last_synced_at %}
+      <p class="text-xs text-slate-400">
+        Données à jour le {{ last_synced_at.strftime("%d/%m/%Y %H:%M") }}
+      </p>
+    {% endif %}
   </div>
-  <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
-    <p class="text-slate-700">
-      Cette page est en cours de construction.
-      Bientôt ici : ton CA YTD, l'évolution mensuelle, ta liste de factures et le récap par client.
-    </p>
+
+  {% if is_initial_sync %}
+    <div class="bg-blue-50 border border-blue-200 text-blue-900 rounded-xl px-4 py-3 text-sm">
+      Import de ton historique Qonto en cours…
+      Recharge la page dans quelques secondes pour voir tes factures apparaître.
+    </div>
+  {% endif %}
+
+  {% if last_sync_error %}
+    <div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-4 py-3 text-sm">
+      Dernier rafraîchissement en erreur : {{ last_sync_error }}.
+      Vérifie que ton proxy Qonto est bien connecté.
+    </div>
+  {% endif %}
+
+  <!-- KPI cards (CA YTD seul pour l'instant ; les autres KPIs arrivent en tranche 3) -->
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+      <p class="text-xs uppercase tracking-wide text-slate-500">CA HT YTD</p>
+      <p class="text-2xl font-semibold mt-2">{{ ca_ytd_label }}</p>
+      <p class="text-xs text-slate-400 mt-1">Année civile en cours, factures envoyées + payées</p>
+    </div>
+    <div class="bg-white border border-dashed border-slate-200 rounded-2xl p-5 text-slate-400">
+      <p class="text-xs uppercase tracking-wide">CA vs objectif</p>
+      <p class="text-sm mt-2">À venir (tranche 2)</p>
+    </div>
+    <div class="bg-white border border-dashed border-slate-200 rounded-2xl p-5 text-slate-400">
+      <p class="text-xs uppercase tracking-wide">Taux de conversion</p>
+      <p class="text-sm mt-2">À venir (tranche 3)</p>
+    </div>
+    <div class="bg-white border border-dashed border-slate-200 rounded-2xl p-5 text-slate-400">
+      <p class="text-xs uppercase tracking-wide">Panier moyen</p>
+      <p class="text-sm mt-2">À venir (tranche 3)</p>
+    </div>
+  </div>
+
+  <!-- Liste des factures -->
+  <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-200">
+      <h2 class="text-lg font-semibold">Factures récentes</h2>
+      <p class="text-xs text-slate-500 mt-1">
+        Les 50 plus récentes (envoyées ou payées). Filtres et scroll infini : tranche 4.
+      </p>
+    </div>
+    {% if invoice_rows %}
+      <table class="w-full text-sm">
+        <thead class="bg-slate-50 text-slate-500 text-left">
+          <tr>
+            <th class="px-5 py-2 font-medium">Date</th>
+            <th class="px-5 py-2 font-medium">N° facture</th>
+            <th class="px-5 py-2 font-medium">Devis</th>
+            <th class="px-5 py-2 font-medium">Client</th>
+            <th class="px-5 py-2 font-medium text-right">Montant TTC</th>
+            <th class="px-5 py-2 font-medium">Statut</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for inv, client_name in invoice_rows %}
+            <tr class="border-t border-slate-100">
+              <td class="px-5 py-2.5 text-slate-700">
+                {{ inv.issue_date.strftime("%d/%m/%Y") if inv.issue_date else "—" }}
+              </td>
+              <td class="px-5 py-2.5 font-mono text-xs">{{ inv.qonto_number or "—" }}</td>
+              <td class="px-5 py-2.5 font-mono text-xs text-slate-500">{{ inv.qonto_quote_id and inv.qonto_quote_id[:8] or "—" }}</td>
+              <td class="px-5 py-2.5">{{ client_name or "—" }}</td>
+              <td class="px-5 py-2.5 text-right tabular-nums">
+                {{ "{:,.2f}".format(inv.amount_ttc_cents / 100).replace(",", " ") }} €
+              </td>
+              <td class="px-5 py-2.5">
+                {% if inv.status == "paid" %}
+                  <span class="inline-flex items-center rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 text-xs">Payée</span>
+                {% elif inv.status == "unpaid" %}
+                  <span class="inline-flex items-center rounded-full bg-amber-50 text-amber-700 px-2 py-0.5 text-xs">Envoyée</span>
+                {% else %}
+                  <span class="inline-flex items-center rounded-full bg-slate-100 text-slate-600 px-2 py-0.5 text-xs">{{ inv.status }}</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <div class="px-5 py-12 text-center text-slate-500">
+        {% if is_initial_sync %}
+          L'import est en cours, patience…
+        {% else %}
+          Aucune facture pour le moment.
+        {% endif %}
+      </div>
+    {% endif %}
   </div>
 </div>
 {% endblock %}
