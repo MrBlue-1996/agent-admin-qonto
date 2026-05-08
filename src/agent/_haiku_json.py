@@ -60,9 +60,7 @@ def format_conversation_for_extraction(conversation: list[dict]) -> str:
         content = msg.get("content", "")
         if isinstance(content, list):
             content = " ".join(
-                str(part.get("text", ""))
-                for part in content
-                if isinstance(part, dict) and part.get("type") == "text"
+                str(part.get("text", "")) for part in content if isinstance(part, dict) and part.get("type") == "text"
             )
         lines.append(f"[{role}] {content}")
     return "\n".join(lines)

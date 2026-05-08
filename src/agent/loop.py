@@ -492,8 +492,7 @@ def _next_action_hint(tool_name: str, result: dict) -> dict | None:
             "tool": "qonto_send_invoice or qonto_finalize_invoice",
             "args": {"invoice_id": str(rid)},
             "trigger": (
-                "if user confirms sending or finalizing — "
-                "do NOT call qonto_create_invoice again on confirmation"
+                "if user confirms sending or finalizing — do NOT call qonto_create_invoice again on confirmation"
             ),
         }
     if tool_name == "qonto_finalize_invoice":
@@ -522,21 +521,26 @@ def _next_action_hint(tool_name: str, result: dict) -> dict | None:
     return None
 
 
-_QUOTE_TOOLS_FOR_URL = frozenset({
-    "qonto_create_quote",
-    "qonto_update_quote",
-    "qonto_send_quote",
-    "qonto_validate_quote",
-})
+_QUOTE_TOOLS_FOR_URL = frozenset(
+    {
+        "qonto_create_quote",
+        "qonto_update_quote",
+        "qonto_send_quote",
+        "qonto_validate_quote",
+    }
+)
 
-_INVOICE_TOOLS_FOR_URL = frozenset({
-    "qonto_create_invoice",
-    "qonto_update_invoice",
-    "qonto_finalize_invoice",
-    "qonto_send_invoice",
-    "qonto_cancel_invoice",
-    "qonto_mark_invoice_paid",
-})
+_INVOICE_TOOLS_FOR_URL = frozenset(
+    {
+        "qonto_create_invoice",
+        "qonto_update_invoice",
+        "qonto_finalize_invoice",
+        "qonto_send_invoice",
+        "qonto_cancel_invoice",
+        "qonto_mark_invoice_paid",
+    }
+)
+
 
 def _extract_ref(tool_name: str, result: dict | list | str) -> str | None:
     """Build a persistent ref tag from a write-tool result.

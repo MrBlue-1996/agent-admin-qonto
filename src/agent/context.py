@@ -61,8 +61,7 @@ def _recent_refs_block(messages: list[ConversationMessage]) -> str:
         ts_part = f" ({ts})" if ts else ""
         lines.append(f"- {r['tool']}: id={r['id']}{suffix}{ts_part}")
     lines.append(
-        "Si l'utilisateur confirme une action sur un objet de ce type, agis sur l'objet existant — "
-        "ne le re-crée pas."
+        "Si l'utilisateur confirme une action sur un objet de ce type, agis sur l'objet existant — ne le re-crée pas."
     )
     return "\n".join(lines)
 

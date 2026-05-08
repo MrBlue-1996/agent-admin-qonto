@@ -114,9 +114,7 @@ async def test_start_paid_user_sends_railway_link():
 
     from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
-    railway_button = InlineKeyboardMarkup(
-        [[InlineKeyboardButton("Deploy", url="https://railway.app/template/abc")]]
-    )
+    railway_button = InlineKeyboardMarkup([[InlineKeyboardButton("Deploy", url="https://railway.app/template/abc")]])
     with (
         patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
         patch("src.telegram.handlers.async_session_factory", mock_factory),

@@ -25,27 +25,30 @@ escaping.
 import html
 import re
 
-from telegram import InlineKeyboardButton
-
 from src.agent.context import _REF_PATTERN
+from telegram import InlineKeyboardButton
 
 _PLACEHOLDER = "\x00FMT{}\x00"
 
-_QUOTE_TOOLS = frozenset({
-    "qonto_create_quote",
-    "qonto_update_quote",
-    "qonto_send_quote",
-    "qonto_validate_quote",
-})
+_QUOTE_TOOLS = frozenset(
+    {
+        "qonto_create_quote",
+        "qonto_update_quote",
+        "qonto_send_quote",
+        "qonto_validate_quote",
+    }
+)
 
-_INVOICE_TOOLS = frozenset({
-    "qonto_create_invoice",
-    "qonto_update_invoice",
-    "qonto_finalize_invoice",
-    "qonto_send_invoice",
-    "qonto_cancel_invoice",
-    "qonto_mark_invoice_paid",
-})
+_INVOICE_TOOLS = frozenset(
+    {
+        "qonto_create_invoice",
+        "qonto_update_invoice",
+        "qonto_finalize_invoice",
+        "qonto_send_invoice",
+        "qonto_cancel_invoice",
+        "qonto_mark_invoice_paid",
+    }
+)
 
 _RE_BLANK_LINES = re.compile(r"\n{3,}")
 
@@ -90,9 +93,7 @@ def format_agent_text(text: str) -> str:
         label, url = m.group(1), m.group(2).strip()
         if not (url.startswith("http://") or url.startswith("https://")):
             return m.group(0)
-        return stash(
-            f'<a href="{html.escape(url, quote=True)}">{html.escape(label)}</a>'
-        )
+        return stash(f'<a href="{html.escape(url, quote=True)}">{html.escape(label)}</a>')
 
     text = _RE_CODE_BLOCK.sub(code_block, text)
     text = _RE_INLINE_CODE.sub(inline_code, text)
@@ -140,11 +141,7 @@ def extract_buttons_and_strip(text: str) -> tuple[str, list[InlineKeyboardButton
         number = m.group("number")
         if number:
             number = number.strip()
-        if (
-            url
-            and url not in seen_urls
-            and (url.startswith("http://") or url.startswith("https://"))
-        ):
+        if url and url not in seen_urls and (url.startswith("http://") or url.startswith("https://")):
             label = _button_label(tool, number)
             if label:
                 seen_urls.add(url)

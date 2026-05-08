@@ -64,6 +64,7 @@ jobs:
       STRIPE_SECRET_KEY: ""
       STRIPE_WEBHOOK_SECRET: ""
       WEBHOOK_BASE_URL: "http://localhost:8000"
+      RAILWAY_TEMPLATE_URL: "https://railway.app/template/test"
 
     steps:
       - uses: actions/checkout@v4

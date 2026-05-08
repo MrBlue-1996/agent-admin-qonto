@@ -224,10 +224,7 @@ async def test_handle_message_attaches_cta_buttons_when_refs_present() -> None:
 
     fake_tenant = _make_fake_tenant()
     fake_user = MagicMock()
-    agent_reply = (
-        "Devis créé !\n"
-        "[ref:qonto_create_quote id=q-1, number=D-2026-015, url=https://q.qonto.com/q-1]"
-    )
+    agent_reply = "Devis créé !\n[ref:qonto_create_quote id=q-1, number=D-2026-015, url=https://q.qonto.com/q-1]"
 
     with (
         patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(fake_tenant, fake_user))),

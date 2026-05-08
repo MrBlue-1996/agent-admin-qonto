@@ -1,7 +1,5 @@
 """Tests for parse_haiku_json — robust JSON extraction from Haiku responses."""
 
-import pytest
-
 from src.agent._haiku_json import format_conversation_for_extraction, parse_haiku_json
 
 

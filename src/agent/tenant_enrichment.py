@@ -35,7 +35,8 @@ async def enrich_tenant_profile(
 
         system = ENRICHMENT_PROMPT
         if current_profile:
-            system += f"\n\nProfil actuel (n'extraire que ce qui est nouveau): {json.dumps(current_profile, ensure_ascii=False)}"
+            profile_json = json.dumps(current_profile, ensure_ascii=False)
+            system += f"\n\nProfil actuel (n'extraire que ce qui est nouveau): {profile_json}"
 
         transcript = format_conversation_for_extraction(last_exchange)
         response = await client.messages.create(
