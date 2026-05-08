@@ -1,577 +1,660 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="description" content="Gary — ton assistant IA sur Telegram pour gerer tes devis, factures et ta memoire business. Pour freelances." />
-<title>Gary — Gere tes devis et factures par la voix</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Gary — Gère tes devis et factures par la voix</title>
+<meta name="description" content="Gary — ton assistant IA sur Telegram pour gérer tes devis, factures et ta mémoire business. Pour freelances." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&family=Caveat:wght@500;700&display=swap" rel="stylesheet" />
+
 <style>
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html { scroll-behavior: smooth; }
-body {
-  font-family: 'Inter', -apple-system, sans-serif;
-  font-size: 16px;
-  line-height: 1.6;
-  color: #111;
-  background: #fff;
+:root{
+  --bg:        #fbfaf6;
+  --bg-2:      #f3f1ea;
+  --paper:     #ffffff;
+  --ink:       #0d1b2a;
+  --ink-2:     #2c3a4b;
+  --ink-3:     #6a7280;
+  --warm:      #e23a72;
+  --warm-2:    #ffd23f;
+  --cool:      #2b6cff;
+  --cool-2:    #7a5cff;
+  --good:      #1fb46a;
+  --bad:       #e23a3a;
+
+  --r-1: 8px; --r-2: 14px; --r-3: 20px; --r-4: 28px;
+
+  --serif: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --sans:  "Geist", ui-sans-serif, system-ui, sans-serif;
+  --mono:  "Geist Mono", ui-monospace, monospace;
+  --hand:  "Caveat", cursive;
+
+  --shadow-1: 4px 4px 0 var(--ink);
+  --shadow-2: 6px 6px 0 var(--ink);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body{
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--ink);
+  font-feature-settings: "ss01","cv11";
   -webkit-font-smoothing: antialiased;
-}
-
-/* NAV */
-.nav {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 1rem 3rem;
-  background: rgba(255,255,255,0.85);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(0,0,0,0.04);
-}
-.nav-logo {
-  font-size: 1.1rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: #111;
-}
-.nav-links { display: flex; gap: 2rem; }
-.nav-links a {
-  font-size: 0.85rem;
-  font-weight: 400;
-  color: #666;
-  text-decoration: none;
-  transition: color 0.2s;
-}
-.nav-links a:hover { color: #111; }
-.nav-cta {
-  font-size: 0.82rem;
-  font-weight: 500;
-  color: #fff;
-  background: #111;
-  padding: 0.5em 1.3em;
-  border-radius: 99px;
-  text-decoration: none;
-  transition: background 0.2s, transform 0.2s;
-}
-.nav-cta:hover { background: #333; transform: translateY(-1px); }
-
-/* HERO */
-.hero {
-  min-height: 92vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 6rem 2rem 4rem;
-  gap: 1.25rem;
-  position: relative;
-  overflow: hidden;
-  background: #fafafa;
-}
-.hero::before {
-  content: '';
-  position: absolute;
-  top: -40%; right: -20%;
-  width: 800px; height: 800px;
-  background: radial-gradient(circle, rgba(124,58,237,0.08) 0%, transparent 60%);
-  border-radius: 50%;
-  animation: float 8s ease-in-out infinite;
-}
-.hero::after {
-  content: '';
-  position: absolute;
-  bottom: -30%; left: -15%;
-  width: 600px; height: 600px;
-  background: radial-gradient(circle, rgba(124,58,237,0.05) 0%, transparent 55%);
-  border-radius: 50%;
-  animation: float 10s ease-in-out infinite reverse;
-}
-@keyframes float {
-  0%, 100% { transform: translate(0, 0); }
-  50% { transform: translate(20px, -20px); }
-}
-.hero-bg-grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(124,58,237,0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(124,58,237,0.03) 1px, transparent 1px);
-  background-size: 60px 60px;
-  mask-image: radial-gradient(ellipse at center, black 30%, transparent 70%);
-  -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 70%);
-}
-.hero h1 {
-  font-size: clamp(2.8rem, 7vw, 4.5rem);
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 1.05;
-  max-width: 750px;
-  color: #111;
-  position: relative; z-index: 1;
-  opacity: 0;
-  animation: riseUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.2s forwards;
-}
-.hero h1 .violet { color: #7C3AED; }
-.hero-sub {
-  font-size: 1.05rem;
-  font-weight: 400;
-  color: #666;
-  max-width: 420px;
-  line-height: 1.6;
-  position: relative; z-index: 1;
-  opacity: 0;
-  animation: riseUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.4s forwards;
-}
-.hero-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-  font-size: 0.95rem;
-  font-weight: 500;
-  color: #fff;
-  background: #111;
-  padding: 0.8em 2.2em;
-  border-radius: 99px;
-  text-decoration: none;
-  position: relative; z-index: 1;
-  opacity: 0;
-  animation: riseUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.6s forwards;
-  transition: transform 0.2s, box-shadow 0.2s;
-}
-.hero-cta:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0,0,0,0.15);
-}
-.hero-hint {
-  font-size: 0.78rem;
-  font-weight: 400;
-  color: #aaa;
-  position: relative; z-index: 1;
-  opacity: 0;
-  animation: riseUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.7s forwards;
-}
-
-@keyframes riseUp {
-  from { opacity: 0; transform: translateY(30px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-/* FEATURES */
-.features {
-  padding: 4.5rem 2rem;
-  background: #0a0a0a;
-  overflow: hidden;
-}
-.features-inner {
-  max-width: 700px;
-  margin: 0 auto;
-}
-.features-header h2 {
-  font-size: clamp(1.8rem, 4vw, 2.4rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  color: #fff;
-  margin-bottom: 2.5rem;
-}
-.feature-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 1.1rem 1.25rem;
-  border-radius: 14px;
-  border: 1px solid rgba(255,255,255,0.06);
-  background: rgba(255,255,255,0.02);
-  cursor: default;
-  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-  opacity: 0;
-  transform: translateX(-40px);
-}
-.feature-row.visible {
-  opacity: 1;
-  transform: translateX(0);
-}
-.feature-row::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 14px;
-  background: linear-gradient(135deg, rgba(124,58,237,0.08) 0%, rgba(124,58,237,0) 60%);
-  opacity: 0;
-  transition: opacity 0.4s ease;
-}
-.feature-row:hover::before {
-  opacity: 1;
-}
-.feature-row:hover {
-  border-color: rgba(124,58,237,0.3);
-  transform: translateX(8px);
-  box-shadow: 0 0 30px rgba(124,58,237,0.08), inset 0 0 30px rgba(124,58,237,0.03);
-}
-.feature-row + .feature-row {
-  margin-top: 0.6rem;
-}
-.feature-num {
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: rgba(255,255,255,0.25);
-  width: 24px;
-  flex-shrink: 0;
-  transition: color 0.3s;
-}
-.feature-row:hover .feature-num {
-  color: #7C3AED;
-}
-.feature-name {
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: #fff;
-  white-space: nowrap;
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.feature-row:hover .feature-name {
-  transform: translateX(4px);
-}
-.feature-desc {
-  font-size: 0.8rem;
-  font-weight: 400;
-  color: rgba(255,255,255,0.35);
-  margin-left: auto;
-  text-align: right;
-  transition: color 0.3s;
-}
-.feature-row:hover .feature-desc {
-  color: rgba(255,255,255,0.6);
-}
-.feature-glow {
-  position: absolute;
-  right: 1rem;
-  width: 6px; height: 6px;
-  background: #7C3AED;
-  border-radius: 50%;
-  opacity: 0;
-  transition: opacity 0.3s;
-  box-shadow: 0 0 12px #7C3AED, 0 0 24px rgba(124,58,237,0.4);
-}
-.feature-row:hover .feature-glow {
-  opacity: 1;
-}
-
-/* HOW IT WORKS */
-.how {
-  padding: 4.5rem 2rem;
-  background: #fff;
-}
-.how-inner {
-  max-width: 650px;
-  margin: 0 auto;
-}
-.how h2 {
-  font-size: clamp(1.8rem, 4vw, 2.4rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  margin-bottom: 2.5rem;
-  color: #111;
-}
-.how-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 1.75rem;
-}
-.how-step {
-  display: flex;
-  gap: 1.25rem;
-  align-items: flex-start;
-  opacity: 0;
-  transform: translateY(20px);
-}
-.how-step.visible {
-  opacity: 1;
-  transform: translateY(0);
-  transition: all 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.how-step-num {
-  width: 36px; height: 36px;
-  border-radius: 50%;
-  background: #7C3AED;
-  color: #fff;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 0.82rem;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-.how-step-text h3 {
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: #111;
-  margin-bottom: 0.15rem;
-}
-.how-step-text p {
-  font-size: 0.85rem;
-  font-weight: 400;
-  color: #888;
   line-height: 1.5;
 }
-
-/* PRICING */
-.pricing {
-  padding: 4.5rem 2rem;
-  background: #FAFAFA;
+body::before{
+  content:""; position: fixed; inset:0; pointer-events: none; z-index: 0;
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--ink) 10%, transparent) 0.6px, transparent 0);
+  background-size: 22px 22px; opacity: .35;
 }
-.pricing-inner {
-  max-width: 850px;
-  margin: 0 auto;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3rem;
+
+a{ color: inherit; text-decoration: none; }
+::selection{ background: var(--warm); color: var(--paper); }
+
+/* ── shared atoms ─────────────────────────────── */
+.btn{
+  font-family: var(--sans); font-weight: 600; font-size: 15px;
+  border: 1.25px solid var(--ink); background: var(--paper); color: var(--ink);
+  padding: 12px 20px; border-radius: 999px; cursor: pointer;
+  display:inline-flex; align-items:center; gap: 10px;
+  box-shadow: var(--shadow-1);
+  transition: transform .08s ease, box-shadow .08s ease;
+  line-height: 1; text-decoration: none;
+}
+.btn:hover{ transform: translate(-1px,-1px); box-shadow: 5px 5px 0 var(--ink); }
+.btn:active{ transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.btn.primary{ background: var(--cool); color: var(--paper); }
+.btn.warm{ background: var(--warm); color: var(--paper); }
+.btn.ink{ background: var(--ink); color: var(--paper); }
+.btn.lg{ font-size: 17px; padding: 16px 26px; }
+.btn.sm{ font-size: 13.5px; padding: 9px 14px; }
+.btn .arrow{ transition: transform .15s; }
+.btn:hover .arrow{ transform: translateX(3px); }
+
+.sticker{
+  display: inline-block; font-family: var(--sans); font-weight: 600; font-size: 11.5px;
+  letter-spacing: 0.04em; text-transform: uppercase;
+  padding: 6px 10px; border: 1.25px solid var(--ink); border-radius: 6px;
+  box-shadow: 2px 2px 0 var(--ink); background: var(--paper);
+  transform: rotate(-2deg);
+  white-space: nowrap;
+}
+.sticker.warm{ background: var(--warm); color: var(--paper); }
+.sticker.yellow{ background: var(--warm-2); }
+.sticker.cool{ background: var(--cool); color: var(--paper); transform: rotate(1.5deg); }
+.sticker.good{ background: var(--good); color: var(--paper); }
+.sticker.flat{ box-shadow: none; transform: none; }
+
+.eyebrow{
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--ink-2);
+  display: inline-flex; align-items: center; gap: 12px;
+}
+.eyebrow::before{ content:""; width: 22px; height: 1.5px; background: var(--ink); }
+
+/* ── pebble mascot (CSS) ──────────────────────── */
+.pebble{
+  position: relative; width: 56px; height: 56px;
+  background: var(--warm-2);
+  border: 1.25px solid var(--ink);
+  border-radius: 60% 50% 55% 65% / 55% 60% 50% 65%;
+  box-shadow: var(--shadow-1);
+  transform: rotate(-4deg);
+  flex: none;
+}
+.pebble.sm{ width: 36px; height: 36px; box-shadow: 3px 3px 0 var(--ink); }
+.pebble .eye{ position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); top: 36%; }
+.pebble.sm .eye{ width: 5px; height: 5px; }
+.pebble .eye.l{ left: 30%; } .pebble .eye.r{ left: 56%; }
+.pebble .smile{
+  position: absolute; left: 32%; top: 56%; width: 30%; height: 14%;
+  border: 1.25px solid var(--ink); border-top: none; border-radius: 0 0 40px 40px;
+}
+.pebble .blush{ position: absolute; bottom: 22%; width: 7px; height: 4px; border-radius: 50%; background: var(--warm); opacity: .8; }
+.pebble .blush.l{ left: 18%; } .pebble .blush.r{ right: 18%; }
+
+/* ── nav ──────────────────────────────────────── */
+.nav-wrap{ position: relative; z-index: 5; }
+.nav{
+  max-width: 1240px; margin: 0 auto; padding: 28px 32px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.nav-brand{ display: flex; align-items: center; gap: 14px; font-family: var(--serif); font-weight: 700; font-size: 26px; letter-spacing: -0.025em; }
+.nav-links{ display: flex; align-items: center; gap: 32px; font-size: 14.5px; font-weight: 500; }
+.nav-links a{ color: var(--ink-2); }
+.nav-links a:hover{ color: var(--ink); }
+.nav-cta{ display: flex; align-items: center; gap: 14px; }
+
+/* ── hero ─────────────────────────────────────── */
+.hero{
+  position: relative; z-index: 1;
+  max-width: 1240px; margin: 0 auto; padding: 32px 32px 96px;
+  display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 64px;
   align-items: center;
 }
-.pricing-text h2 {
-  font-size: clamp(1.8rem, 4vw, 2.4rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  color: #111;
-  margin-bottom: 0.75rem;
+.hero-eyebrow{ margin-bottom: 28px; }
+.hero h1{
+  font-family: var(--serif); font-weight: 800;
+  font-size: clamp(48px, 6vw, 88px);
+  line-height: 0.96; letter-spacing: -0.04em; margin: 0 0 28px;
 }
-.pricing-text p {
-  font-size: 0.95rem;
-  font-weight: 400;
-  color: #777;
-  line-height: 1.6;
+.hero h1 .voice{
+  color: var(--cool);
+  background-image: linear-gradient(transparent 70%, var(--warm-2) 70%);
+  padding: 0 .12em;
 }
-.pricing-card {
-  padding: 2rem 1.75rem;
-  border: 1px solid #e5e5e5;
-  border-radius: 16px;
-  background: #fff;
-  text-align: center;
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s;
+.scribble{ display:inline-block; position:relative; }
+.scribble svg{ position:absolute; left:-4px; right:-4px; bottom:-8px; width:calc(100% + 8px); height: 14px; color: var(--ink); }
+
+.hero-sub{ font-size: 19px; line-height: 1.55; color: var(--ink-2); max-width: 48ch; margin: 0 0 32px; }
+.hero-cta{ display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.hero-meta{ font-family: var(--mono); font-size: 12.5px; color: var(--ink-2); margin-top: 18px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;}
+.hero-meta::before{ content:""; width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 1.25px var(--ink);}
+
+/* hero phone */
+.hero-side{ display: flex; justify-content: center; align-items: center; position: relative; }
+.phone{
+  width: 320px; height: 560px;
+  background: var(--paper); border: 1.25px solid var(--ink); border-radius: 38px;
+  box-shadow: var(--shadow-2);
+  padding: 14px; display: flex; flex-direction: column;
+  position: relative;
 }
-.pricing-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 40px rgba(0,0,0,0.06);
+.phone::before{
+  content:""; position: absolute; left: 50%; top: 12px; transform: translateX(-50%);
+  width: 90px; height: 22px; background: var(--ink); border-radius: 999px;
 }
-.pricing-amount {
-  font-size: 3rem;
-  font-weight: 800;
-  color: #111;
-  letter-spacing: -0.04em;
+.phone-head{
+  margin-top: 38px;
+  display: flex; align-items: center; gap: 10px;
+  padding-bottom: 12px; border-bottom: 1.25px dashed var(--ink);
 }
-.pricing-amount span {
-  font-size: 0.95rem;
-  font-weight: 400;
-  color: #999;
+.phone-head .pebble{ width: 32px; height: 32px; box-shadow: 2px 2px 0 var(--ink); transform: rotate(-6deg);}
+.phone-head .pebble .eye{ width: 4.5px; height: 4.5px; }
+.phone-head .name{ font-weight: 600; font-size: 14px; }
+.phone-head .who{ font-size: 11px; color: var(--ink-2); margin-top: 1px; font-family: var(--mono); white-space: nowrap; }
+.phone-body{
+  flex: 1; padding: 14px 6px 6px; display: flex; flex-direction: column; gap: 10px;
+  overflow: hidden;
 }
-.pricing-label {
-  font-size: 0.8rem;
-  font-weight: 400;
-  color: #999;
-  margin-top: 0.2rem;
-  margin-bottom: 1.25rem;
+.b{
+  max-width: 86%; padding: 10px 13px; border-radius: 16px;
+  font-size: 13.5px; line-height: 1.4;
+  border: 1.25px solid var(--ink); background: var(--paper); position: relative;
 }
-.pricing-list {
-  list-style: none;
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin-bottom: 1.5rem;
-  padding: 0 0.25rem;
+.b.them{ align-self: flex-start; border-top-left-radius: 5px; box-shadow: 2px 2px 0 var(--ink); }
+.b.me{ align-self: flex-end; background: var(--ink); color: var(--paper); border-top-right-radius: 5px; box-shadow: 2px 2px 0 var(--warm); }
+.b .vmeta{ font-family: var(--mono); font-size: 9.5px; opacity: .7; margin-top: 6px; letter-spacing: 0.04em;}
+.b.voice{ display: flex; align-items: center; gap: 10px; min-width: 200px; }
+.b.voice .play{ width: 26px; height: 26px; border-radius: 50%; background: var(--paper); color: var(--ink); display: grid; place-items: center; flex: none; }
+.b.voice .play::before{ content:""; border-style: solid; border-width: 5px 0 5px 8px; border-color: transparent transparent transparent currentColor; margin-left: 2px; }
+.b.voice .wf{ display: flex; gap: 2px; align-items: center; height: 18px; flex: 1; }
+.b.voice .wf span{ width: 2px; background: var(--paper); border-radius: 1px; opacity: .9; }
+.b.voice .dur{ font-family: var(--mono); font-size: 10px; opacity: .8; }
+
+.mini-quote{
+  background: var(--bg); border: 1.25px solid var(--ink); border-radius: 12px;
+  padding: 10px 12px; margin-top: 6px; box-shadow: 3px 3px 0 var(--warm);
+  font-size: 12px;
 }
-.pricing-list li {
-  font-size: 0.85rem;
-  font-weight: 400;
-  color: #555;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+.mini-quote .row{ display: flex; justify-content: space-between; padding: 3px 0; }
+.mini-quote .row.head{ font-family: var(--mono); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2); padding-bottom: 6px; border-bottom: 1px dashed var(--ink); white-space: nowrap; gap: 8px; }
+.mini-quote .row.tot{ padding-top: 6px; border-top: 1px solid var(--ink); margin-top: 4px; font-weight: 700; }
+.mini-quote .row.tot b{ font-family: var(--serif); font-size: 16px; font-weight: 700; }
+
+/* floating decoration around phone */
+.deco{ position: absolute; }
+.deco.s1{ top: -12px; left: 18px; transform: rotate(-8deg); }
+.deco.s2{ bottom: -8px; right: 24px; transform: rotate(6deg); }
+.deco.peb{ top: 60px; right: -34px; transform: rotate(12deg); }
+
+/* ── sections ─────────────────────────────────── */
+.section{
+  position: relative; z-index: 1;
+  max-width: 1240px; margin: 0 auto; padding: 96px 32px;
 }
-.pricing-list li::before {
-  content: '';
-  width: 5px; height: 5px;
-  background: #7C3AED;
-  border-radius: 50%;
-  flex-shrink: 0;
+.section-head{
+  display: grid; grid-template-columns: 1fr auto; gap: 48px; align-items: end;
+  margin-bottom: 48px;
 }
-.pricing-cta {
-  display: inline-block;
-  width: 100%;
-  font-size: 0.9rem;
-  font-weight: 500;
-  color: #fff;
-  background: #111;
-  padding: 0.8em 2em;
-  border-radius: 99px;
-  text-decoration: none;
-  transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+.section-head h2{
+  font-family: var(--serif); font-weight: 800; font-size: clamp(36px, 4.5vw, 60px);
+  line-height: 1; letter-spacing: -0.035em; margin: 12px 0 0;
 }
-.pricing-cta:hover {
-  background: #333;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+.section-head p{ font-size: 15px; color: var(--ink-2); max-width: 36ch; text-align: right; line-height: 1.5; margin: 0;}
+
+/* ── 4-step ───────────────────────────────────── */
+.steps-band{
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px;
+}
+.step{
+  background: var(--paper); border: 1.25px solid var(--ink); border-radius: var(--r-3);
+  padding: 22px; box-shadow: var(--shadow-1);
+  display: flex; flex-direction: column; gap: 14px;
+  position: relative; min-height: 200px;
+}
+.step:nth-child(odd){ transform: rotate(-0.6deg); }
+.step:nth-child(even){ transform: rotate(0.5deg); }
+.step .num{
+  font-family: var(--hand); font-weight: 700; font-size: 56px; line-height: 0.85; color: var(--cool);
+}
+.step h3{ font-family: var(--serif); font-weight: 700; font-size: 22px; line-height: 1.2; margin: 0; letter-spacing: -0.02em;}
+.step p{ font-size: 14.5px; color: var(--ink-2); margin: 0; }
+.step .glyph{
+  position: absolute; top: 18px; right: 18px;
+  width: 38px; height: 38px; border-radius: 50%; border: 1.25px solid var(--ink); display: grid; place-items: center;
+  background: var(--bg-2);
+}
+.step.warm .glyph{ background: var(--warm); color: var(--paper); }
+.step.yellow .glyph{ background: var(--warm-2); }
+.step.cool .glyph{ background: var(--cool); color: var(--paper); }
+.step.good .glyph{ background: var(--good); color: var(--paper); }
+
+/* ── 3-step setup ─────────────────────────────── */
+.setup{
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px;
+}
+.setup-card{
+  background: var(--paper); border: 1.25px solid var(--ink); border-radius: var(--r-3);
+  padding: 28px; box-shadow: var(--shadow-1);
+  display: flex; flex-direction: column; gap: 18px;
+  position: relative;
+}
+.setup-card:nth-child(1){ transform: rotate(-0.7deg); background: var(--warm-2); }
+.setup-card:nth-child(2){ transform: rotate(0.5deg); }
+.setup-card:nth-child(3){ transform: rotate(-0.4deg); background: color-mix(in oklab, var(--cool) 12%, var(--paper)); }
+.setup-card .big{
+  font-family: var(--hand); font-weight: 700; font-size: 88px; line-height: 0.8; color: var(--ink);
+  margin-bottom: -8px;
+}
+.setup-card h3{ font-family: var(--serif); font-weight: 700; font-size: 24px; letter-spacing: -0.02em; margin: 0; line-height: 1.15; }
+.setup-card p{ font-size: 14.5px; color: var(--ink-2); margin: 0; }
+.setup-card .quote{
+  font-family: var(--hand); font-weight: 500; font-size: 22px; color: var(--ink);
+  background: var(--paper); border: 1.25px solid var(--ink); border-radius: 14px;
+  padding: 12px 14px; box-shadow: 2px 2px 0 var(--ink);
+  margin-top: auto;
 }
 
-/* FOOTER */
-.footer {
-  padding: 2rem 2rem;
-  border-top: 1px solid #eee;
-  text-align: center;
-  background: #fff;
+/* ── pricing ──────────────────────────────────── */
+.pricing-wrap{
+  display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center;
 }
-.footer p {
-  font-size: 0.75rem;
-  font-weight: 400;
-  color: #bbb;
+.price-card{
+  background: var(--paper); border: 1.25px solid var(--ink); border-radius: var(--r-4);
+  padding: 36px; box-shadow: var(--shadow-2);
+  position: relative;
+}
+.price-card .ribbon{
+  position: absolute; top: -14px; right: 24px;
+  background: var(--warm); color: var(--paper);
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+  padding: 6px 12px; border: 1.25px solid var(--ink); border-radius: 6px;
+  box-shadow: 2px 2px 0 var(--ink); transform: rotate(3deg); font-weight: 600;
+  white-space: nowrap;
+}
+.price-amt{
+  display: flex; align-items: baseline; gap: 6px; margin: 6px 0 4px;
+}
+.price-amt .num{ font-family: var(--serif); font-weight: 800; font-size: 80px; line-height: 1; letter-spacing: -0.04em; }
+.price-amt .per{ font-family: var(--mono); font-size: 13px; color: var(--ink-2); }
+.price-trial{ font-family: var(--hand); font-weight: 700; font-size: 22px; color: var(--cool); margin-top: 4px; display: block;}
+.price-list{ list-style: none; padding: 0; margin: 24px 0 28px; display: flex; flex-direction: column; gap: 10px; }
+.price-list li{ display: flex; align-items: flex-start; gap: 12px; font-size: 15.5px; }
+.price-list li::before{
+  content:""; flex: none; width: 18px; height: 18px; border-radius: 4px; border: 1.25px solid var(--ink);
+  background: var(--good); margin-top: 1px;
+  background-image: linear-gradient(45deg, transparent 35%, var(--paper) 35% 45%, transparent 45%, transparent 60%, var(--paper) 60% 70%, transparent 70%);
+}
+.price-side h2{
+  font-family: var(--serif); font-weight: 800; font-size: clamp(36px, 4.5vw, 56px);
+  line-height: 1; letter-spacing: -0.035em; margin: 12px 0 18px;
+}
+.price-side p{ font-size: 17px; color: var(--ink-2); line-height: 1.55; max-width: 36ch; margin: 0 0 24px; }
+.price-side .quote{
+  font-family: var(--hand); font-weight: 700; font-size: 26px; color: var(--cool); line-height: 1.2;
 }
 
-/* RESPONSIVE */
-@media (max-width: 768px) {
-  .nav { padding: 0.9rem 1.5rem; }
-  .nav-links { display: none; }
-  .hero { padding: 6rem 1.5rem 3.5rem; min-height: 85vh; }
-  .features, .how, .pricing { padding: 3.5rem 1.5rem; }
-  .pricing-inner { grid-template-columns: 1fr; gap: 2rem; text-align: center; }
-  .feature-desc { display: none; }
+/* ── final CTA ────────────────────────────────── */
+.final{
+  position: relative; z-index: 1;
+  max-width: 1240px; margin: 48px auto 0; padding: 64px 32px;
+}
+.final-inner{
+  background: var(--ink); color: var(--paper); border-radius: var(--r-4);
+  padding: 64px 48px;
+  display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 48px; align-items: center;
+  position: relative; overflow: hidden;
+}
+.final-inner h2{
+  font-family: var(--serif); font-weight: 800; font-size: clamp(36px, 4.4vw, 56px);
+  line-height: 1; letter-spacing: -0.035em; margin: 0 0 16px;
+}
+.final-inner h2 em{ font-style: normal; color: var(--warm-2); }
+.final-inner p{ font-size: 16px; color: color-mix(in oklab, var(--paper) 80%, transparent); margin: 0 0 24px; max-width: 42ch;}
+.final-inner .pebble{ background: var(--warm-2); }
+.final-side{ display: flex; justify-content: center; align-items: center; gap: 18px; flex-wrap: wrap;}
+.final-bubble{
+  background: var(--paper); color: var(--ink); border-radius: 18px;
+  border: 1.25px solid var(--ink); padding: 14px 16px; box-shadow: 4px 4px 0 var(--warm-2);
+  font-size: 14px; max-width: 240px; line-height: 1.4;
+}
+.final-bubble small{ display: block; font-family: var(--mono); font-size: 10.5px; color: var(--ink-2); margin-top: 6px; letter-spacing: 0.04em;}
+
+/* ── footer ───────────────────────────────────── */
+.footer{
+  position: relative; z-index: 1;
+  max-width: 1240px; margin: 80px auto 0; padding: 32px 32px 64px;
+  display: flex; justify-content: space-between; align-items: center;
+  border-top: 1.25px solid var(--ink);
+  padding-top: 32px;
+  font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.06em; color: var(--ink-2); text-transform: uppercase;
+}
+.footer-brand{ display: flex; align-items: center; gap: 12px;}
+
+@media (max-width: 880px){
+  .hero{ grid-template-columns: 1fr; padding-bottom: 64px; }
+  .phone{ width: 260px; height: 460px; }
+  .steps-band{ grid-template-columns: repeat(2, 1fr); }
+  .setup{ grid-template-columns: 1fr; }
+  .pricing-wrap{ grid-template-columns: 1fr; }
+  .final-inner{ grid-template-columns: 1fr; padding: 40px 28px; }
+  .nav-links{ display: none; }
+  .section-head{ grid-template-columns: 1fr; }
+  .section-head p{ text-align: left; }
+}
+
+/* ── animations (sketch / sticker) ──────────────── */
+@keyframes wave {
+  0%, 100% { transform: scaleY(0.45); }
+  50%      { transform: scaleY(1); }
+}
+@keyframes ringpulse {
+  0%   { transform: translateY(-50%) scale(0.7); opacity: 0.7; }
+  100% { transform: translateY(-50%) scale(2.6); opacity: 0; }
+}
+@keyframes blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96%           { transform: scaleY(0.1); }
+}
+@keyframes highlightIn {
+  0%   { background-size: 0% 100%; }
+  100% { background-size: 100% 100%; }
+}
+@keyframes dropIn {
+  0%   { opacity: 0; transform: translateY(-20px) rotate(3deg); }
+  60%  { opacity: 1; transform: translateY(6px)  rotate(-1.5deg); }
+  100% { opacity: 1; transform: translateY(0)    rotate(0); }
+}
+@keyframes popIn {
+  0%   { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes bubbleIn {
+  0%   { opacity: 0; transform: translateY(8px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0)   scale(1); }
+}
+
+/* waveform — barres qui ondulent dans la bulle vocale du phone */
+.b.voice .wf span{ transform-origin: center; animation: wave 1.2s ease-in-out infinite; }
+.b.voice .wf span:nth-child(3n)   { animation-delay: 0.10s; }
+.b.voice .wf span:nth-child(3n+1) { animation-delay: 0.25s; }
+.b.voice .wf span:nth-child(5n)   { animation-delay: 0.40s; }
+.b.voice .wf span:nth-child(7n)   { animation-delay: 0.55s; }
+
+/* halo pulsant autour du dot vert "aucune carte requise" */
+.hero-meta{ position: relative; }
+.hero-meta::after{
+  content:""; position: absolute; left: 0; top: 50%;
+  width: 7px; height: 7px; border-radius: 50%;
+  border: 1.25px solid var(--good);
+  pointer-events: none;
+  animation: ringpulse 1.8s ease-out infinite;
+}
+
+/* surligné jaune qui se dessine sous "2 minutes" */
+.hero h1 .voice{
+  background-repeat: no-repeat;
+  background-size: 0% 100%;
+  animation: highlightIn 0.7s 0.7s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+/* pebble qui cligne des yeux toutes les 6s */
+.pebble .eye{ transform-origin: center; animation: blink 6s ease-in-out infinite; }
+.pebble .eye.r{ animation-delay: 0.04s; }
+
+/* hero entrance: sticker qui tombe + cascade des textes */
+.phone     { animation: dropIn 0.9s  0.15s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+.hero h1   { animation: popIn  0.55s 0.05s ease-out backwards; }
+.hero-sub  { animation: popIn  0.55s 0.20s ease-out backwards; }
+.hero-cta  { animation: popIn  0.55s 0.35s ease-out backwards; }
+.hero-meta { animation: popIn  0.55s 0.50s ease-out backwards; }
+
+/* bulles du phone qui apparaissent en cascade */
+.phone-body .b:nth-child(1){ animation: bubbleIn 0.4s 0.70s ease-out backwards; }
+.phone-body .b:nth-child(2){ animation: bubbleIn 0.4s 1.00s ease-out backwards; }
+.phone-body .b:nth-child(3){ animation: bubbleIn 0.4s 1.35s ease-out backwards; }
+
+/* hover step-cards: redresse + soulève (effet "on saisit la carte") */
+.step{ transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease; }
+.step:nth-child(odd):hover,
+.step:nth-child(even):hover{
+  transform: rotate(0deg) translate(-3px, -3px);
+  box-shadow: 7px 7px 0 var(--ink);
+}
+
+/* hover setup-cards: même principe */
+.setup-card{ transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease; }
+.setup-card:nth-child(1):hover,
+.setup-card:nth-child(2):hover,
+.setup-card:nth-child(3):hover{
+  transform: rotate(0deg) translate(-3px, -3px);
+  box-shadow: 7px 7px 0 var(--ink);
+}
+
+/* respect des préférences d'accessibilité */
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 </style>
 </head>
 <body>
 
-<!-- NAV -->
-<nav class="nav">
-  <div class="nav-logo">Gary</div>
-  <div class="nav-links">
-    <a href="#fonctionnalites">Fonctionnalites</a>
-    <a href="#comment">Setup</a>
-    <a href="#tarif">Tarif</a>
+<div class="nav-wrap">
+  <nav class="nav">
+    <div class="nav-brand">
+      <span class="pebble sm"><span class="eye l"></span><span class="eye r"></span><span class="smile"></span><span class="blush l"></span><span class="blush r"></span></span>
+      Gary
+    </div>
+    <div class="nav-links">
+      <a href="#fonctionnalites">Fonctionnalités</a>
+      <a href="#setup">Setup</a>
+      <a href="#tarif">Tarif</a>
+    </div>
+    <div class="nav-cta">
+      <a class="btn primary sm" href="https://t.me/mon_agent_qonto_bot">Démarrer<span class="arrow">→</span></a>
+    </div>
+  </nav>
+</div>
+
+<header class="hero" data-screen-label="Hero">
+  <div>
+    <h1>
+      Ta facture en <span class="voice">2 minutes</span>.
+    </h1>
+    <p class="hero-sub">Un assistant IA qui connaît tes clients et tes tarifs. Tu parles, il prépare — tu valides, il envoie.</p>
+    <div class="hero-cta">
+      <a class="btn primary lg" href="https://t.me/mon_agent_qonto_bot">Démarrer sur Telegram<span class="arrow">→</span></a>
+      <a class="btn lg" href="#setup">Voir comment</a>
+    </div>
+    <div class="hero-meta">aucune carte requise</div>
   </div>
-  <a class="nav-cta" href="https://t.me/mon_agent_qonto_bot" target="_blank" rel="noopener">Demarrer</a>
-</nav>
 
-<!-- HERO -->
-<section class="hero">
-  <div class="hero-bg-grid"></div>
-  <h1>Gere tes devis et factures <span class="violet">par la voix, depuis Telegram.</span></h1>
-  <p class="hero-sub">
-    Un assistant IA qui connait tes clients et tes tarifs. Disponible 24/7.
-  </p>
-  <a class="hero-cta" href="https://t.me/mon_agent_qonto_bot" target="_blank" rel="noopener">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13"/><path d="M22 2L15 22L11 13L2 9L22 2Z"/></svg>
-    Demarrer sur Telegram
-  </a>
-  <p class="hero-hint">7 jours gratuits — aucune carte requise</p>
-</section>
+  <div class="hero-side">
 
-<!-- FEATURES -->
-<section class="features" id="fonctionnalites">
-  <div class="features-inner">
-    <div class="features-header">
-      <h2>Ta facture en 2 minutes.</h2>
-    </div>
-    <div class="feature-row" data-delay="0">
-      <span class="feature-num">01</span>
-      <span class="feature-name">Memo vocal</span>
-      <span class="feature-desc">Tu parles, il note</span>
-      <span class="feature-glow"></span>
-    </div>
-    <div class="feature-row" data-delay="1">
-      <span class="feature-num">02</span>
-      <span class="feature-name">Devis</span>
-      <span class="feature-desc">10 secondes, pret a envoyer</span>
-      <span class="feature-glow"></span>
-    </div>
-    <div class="feature-row" data-delay="2">
-      <span class="feature-num">03</span>
-      <span class="feature-name">Facturation</span>
-      <span class="feature-desc">Automatique apres validation</span>
-      <span class="feature-glow"></span>
-    </div>
-    <div class="feature-row" data-delay="3">
-      <span class="feature-num">04</span>
-      <span class="feature-name">Suivi</span>
-      <span class="feature-desc">Paye ou en retard, en un message</span>
-      <span class="feature-glow"></span>
-    </div>
-  </div>
-</section>
-
-<!-- HOW IT WORKS -->
-<section class="how" id="comment">
-  <div class="how-inner">
-    <h2>Pret en 3 minutes.</h2>
-    <div class="how-steps">
-      <div class="how-step" data-delay="0">
-        <div class="how-step-num">1</div>
-        <div class="how-step-text">
-          <h3>Lance le bot Telegram</h3>
-          <p>Un clic, c'est ouvert.</p>
+    <div class="phone" aria-hidden="true">
+      <div class="phone-head">
+        <span class="pebble"><span class="eye l"></span><span class="eye r"></span><span class="smile"></span><span class="blush l"></span><span class="blush r"></span></span>
+        <div>
+          <div class="name">Gary</div>
+          <div class="who">en ligne</div>
         </div>
       </div>
-      <div class="how-step" data-delay="1">
-        <div class="how-step-num">2</div>
-        <div class="how-step-text">
-          <h3>Connecte Qonto</h3>
-          <p>Ta cle API reste chez toi. Jamais chez nous.</p>
+      <div class="phone-body">
+        <div class="b them">Bonjour Léa. Tu veux qu’on prépare quelque chose ?<div class="vmeta">09:14</div></div>
+        <div class="b me voice">
+          <span class="play"></span>
+          <span class="wf">
+            <span style="height:6px"></span><span style="height:11px"></span><span style="height:18px"></span><span style="height:8px"></span><span style="height:14px"></span><span style="height:16px"></span><span style="height:6px"></span><span style="height:12px"></span><span style="height:18px"></span><span style="height:9px"></span><span style="height:14px"></span><span style="height:7px"></span><span style="height:11px"></span><span style="height:15px"></span><span style="height:8px"></span><span style="height:6px"></span><span style="height:13px"></span><span style="height:17px"></span><span style="height:10px"></span><span style="height:6px"></span>
+          </span>
+          <span class="dur">0:14</span>
         </div>
-      </div>
-      <div class="how-step" data-delay="2">
-        <div class="how-step-num">3</div>
-        <div class="how-step-text">
-          <h3>Parle</h3>
-          <p>"Devis ACME, 3 jours tournage, 800 euros." Fait.</p>
+        <div class="b them" style="max-width:94%">
+          <strong>Voilà ce que j’ai compris</strong> — confirme avant que je l’envoie&nbsp;:
+          <div class="mini-quote">
+            <div class="row head"><span>Devis · Dupont</span><span>D-0142</span></div>
+            <div class="row"><span>Refonte identité</span><span>1×</span></div>
+            <div class="row"><span>Acompte 30%</span><span>—</span></div>
+            <div class="row tot"><span>Total TTC</span><b>2 520 €</b></div>
+          </div>
+          <div class="vmeta">à l’instant</div>
         </div>
       </div>
     </div>
   </div>
+</header>
+
+<section class="section" id="fonctionnalites" data-screen-label="Fonctionnalités">
+  <div class="section-head">
+    <div>
+      <h2>Comment ça marche ?</h2>
+    </div>
+    <p></p>
+  </div>
+
+  <div class="steps-band">
+    <div class="step warm">
+      <div class="glyph" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
+      </div>
+      <div class="num">01</div>
+      <h3>Mémo vocal</h3>
+      <p>Tu parles, il note. En français, en marchant, entre deux rendez-vous.</p>
+    </div>
+    <div class="step yellow">
+      <div class="glyph" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>
+      </div>
+      <div class="num">02</div>
+      <h3>Devis</h3>
+      <p>10 secondes plus tard, prêt à envoyer. Tu confirmes ou tu corriges d’une voix.</p>
+    </div>
+    <div class="step cool">
+      <div class="glyph" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4 20-7z"/></svg>
+      </div>
+      <div class="num">03</div>
+      <h3>Facturation</h3>
+      <p>Automatique après validation. Numéro, mentions légales, PDF — tout est posé.</p>
+    </div>
+    <div class="step good">
+      <div class="glyph" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-9 4 18 3-9h4"/></svg>
+      </div>
+      <div class="num">04</div>
+      <h3>Suivi</h3>
+      <p>Payé ou en retard, en un message. Plus jamais besoin d’ouvrir un tableur.</p>
+    </div>
+  </div>
 </section>
 
-<!-- PRICING -->
-<section class="pricing" id="tarif">
-  <div class="pricing-inner">
-    <div class="pricing-text">
+<section class="section" id="setup" data-screen-label="Setup">
+  <div class="section-head">
+    <div>
+      <h2>Prêt en <span style="color:var(--cool); background-image:linear-gradient(transparent 70%, var(--warm-2) 70%); padding:0 .12em">3 minutes</span>.</h2>
+    </div>
+    <p>Aucun compte à créer. Ouvre Telegram, et c’est parti.</p>
+  </div>
+
+  <div class="setup">
+    <div class="setup-card">
+      <div class="big">1</div>
+      <h3>Lance le bot Telegram</h3>
+      <p>Un clic, c’est ouvert. Aucun téléchargement.</p>
+      <div class="quote">« hello Gary »</div>
+    </div>
+    <div class="setup-card">
+      <div class="big">2</div>
+      <h3>Connecte Qonto</h3>
+      <p>Ta clé API reste chez toi. Jamais chez nous — un proxy isolé par compte.</p>
+      <div class="quote">clé · vérifiée ✓</div>
+    </div>
+    <div class="setup-card">
+      <div class="big">3</div>
+      <h3>Parle</h3>
+      <p>Le bot apprend tes clients, tes tarifs, tes habitudes au fil de l’eau.</p>
+      <div class="quote">« Devis ACME, 3 jours tournage, 800€ »</div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="tarif" data-screen-label="Tarif">
+  <div class="pricing-wrap">
+    <div class="price-side">
       <h2>Un tarif. Tout dedans.</h2>
-      <p>Pas de limites sur les vocaux, pas de frais caches.</p>
+      <p>Pas de limites sur les vocaux, pas de frais cachés, pas de paliers cachés derrière un appel commercial.</p>
+      <div class="quote">« moins cher qu’un déjeuner par mois »</div>
     </div>
-    <div class="pricing-card">
-      <div class="pricing-amount">9,90 <span>EUR/mois</span></div>
-      <p class="pricing-label">7 jours gratuits</p>
-      <ul class="pricing-list">
-        <li>Devis et factures illimites</li>
-        <li>Memos vocaux illimites</li>
-        <li>Suivi paiements</li>
-        <li>Memoire business IA</li>
+
+    <div class="price-card">
+      <div class="price-amt">
+        <span class="num">9,90 €</span>
+        <span class="per">/ mois</span>
+      </div>
+      <span class="price-trial">aucune carte requise</span>
+      <ul class="price-list">
+        <li>Devis et factures illimités</li>
+        <li>Mémos vocaux illimités</li>
+        <li>Suivi des paiements</li>
+        <li>Mémoire business IA</li>
         <li>Disponible 24/7</li>
       </ul>
-      <a class="pricing-cta" href="https://t.me/mon_agent_qonto_bot" target="_blank" rel="noopener">Essayer gratuitement</a>
+      <a class="btn primary lg" href="https://t.me/mon_agent_qonto_bot" style="width: 100%; justify-content: center;">Essayer gratuitement<span class="arrow">→</span></a>
     </div>
   </div>
 </section>
 
-<!-- FOOTER -->
+<section class="final" data-screen-label="Final CTA">
+  <div class="final-inner">
+    <div>
+      <h2>Le devis que tu remets <em>à demain</em>, Gary le fait maintenant.</h2>
+      <p>Envoie une note vocale. Tu valides depuis le canapé. Le client reçoit avant le café.</p>
+      <a class="btn warm lg" href="https://t.me/mon_agent_qonto_bot">Démarrer sur Telegram<span class="arrow">→</span></a>
+    </div>
+    <div class="final-side">
+      <div class="final-bubble">
+        « Devis ACME, 3 jours tournage, 800€ HT, TVA 20, acompte 30 »
+        <small>Léa · note vocale · 0:11</small>
+      </div>
+      <span class="pebble" style="transform: rotate(8deg) scale(1.4);"><span class="eye l"></span><span class="eye r"></span><span class="smile"></span><span class="blush l"></span><span class="blush r"></span></span>
+    </div>
+  </div>
+</section>
+
 <footer class="footer">
-  <p>&copy; 2026 Gary. Non affilie a Qonto.</p>
+  <div class="footer-brand">
+    <span class="pebble sm" style="background:var(--warm)"><span class="eye l"></span><span class="eye r"></span><span class="smile"></span></span>
+    <span>© 2026 Gary</span>
+  </div>
+  <span>Non affilié à Qonto</span>
 </footer>
-
-<script>
-const observer = new IntersectionObserver((entries) => {
-  entries.forEach(entry => {
-    if (entry.isIntersecting) {
-      const delay = entry.target.dataset.delay || 0;
-      setTimeout(() => {
-        entry.target.classList.add('visible');
-      }, delay * 120);
-      observer.unobserve(entry.target);
-    }
-  });
-}, { threshold: 0.15 });
-
-document.querySelectorAll('.feature-row, .how-step').forEach(el => {
-  observer.observe(el);
-});
-</script>
 
 </body>
 </html>
