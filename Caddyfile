@@ -17,6 +17,9 @@
 	handle /billing/* {
 		reverse_proxy app:8000
 	}
+	handle /dashboard/* {
+		reverse_proxy app:8000
+	}
 
 	# Landing page — static files
 	handle {
@@ -24,6 +27,22 @@
 		file_server
 		try_files {path} /index.html
 	}
+
+	log {
+		output stdout
+		format console
+	}
+}
+
+# Sous-domaine dédié au dashboard. Caddy préfixe toutes les requêtes avec
+# /dashboard avant de les transmettre à l'app FastAPI, qui monte ses routes
+# sous /dashboard. Permet à l'utilisateur de voir une URL propre
+# (dashboard.bot.yannick.tech/...) sans préfixe.
+dashboard.{$DOMAIN} {
+	encode gzip
+
+	rewrite * /dashboard{uri}
+	reverse_proxy app:8000
 
 	log {
 		output stdout

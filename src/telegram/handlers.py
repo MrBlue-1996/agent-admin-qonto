@@ -72,9 +72,7 @@ async def handle_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             await context.bot.send_message(
                 chat_id=chat_id,
                 text="Pour commencer, active ton abonnement.",
-                reply_markup=InlineKeyboardMarkup(
-                    [[InlineKeyboardButton("Activer mon abonnement", url=checkout_url)]]
-                ),
+                reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Activer mon abonnement", url=checkout_url)]]),
             )
 
         elif step == "paid":
@@ -116,6 +114,40 @@ GATE_MESSAGES = {
     "payment_pending": "Ton paiement est en attente. Tape /start pour obtenir le lien de paiement.",
     "paid": "Ton proxy Qonto n'est pas encore connecte. Tape /start pour revoir les instructions.",
 }
+
+
+async def handle_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Génère un magic link vers le dashboard et l'envoie au user."""
+    if not update.effective_user or not update.effective_chat:
+        return
+
+    chat_id = update.effective_chat.id
+
+    async with async_session_factory() as session:
+        tenant, user = await get_or_create_tenant(
+            session,
+            update.effective_user.id,
+            update.effective_user.first_name or "inconnu",
+        )
+
+        if tenant.onboarding_step != "active":
+            msg = GATE_MESSAGES.get(tenant.onboarding_step, GATE_MESSAGES["new"])
+            await context.bot.send_message(chat_id=chat_id, text=msg)
+            return
+
+        from src.dashboard.auth import create_magic_link
+
+        url = await create_magic_link(session, tenant.id, user.id)
+
+    await context.bot.send_message(
+        chat_id=chat_id,
+        text=(
+            "Voici ton lien personnel pour accéder à ton dashboard :\n"
+            f"{url}\n\n"
+            "Lien valable 5 minutes, à usage unique. Une fois connecté, tu y restes 30 jours."
+        ),
+        disable_web_page_preview=True,
+    )
 
 
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

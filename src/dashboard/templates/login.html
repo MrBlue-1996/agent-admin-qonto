@@ -1,0 +1,16 @@
+{% extends "_base.html" %}
+{% block title %}Connexion · Gary{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
+  <h1 class="text-2xl font-semibold mb-2">Connexion au dashboard</h1>
+  <p class="text-slate-600 mb-6">
+    Pour te connecter, tape <code class="bg-slate-100 px-2 py-0.5 rounded">/dashboard</code>
+    dans Telegram (ou WhatsApp prochainement). Tu recevras un lien sécurisé valable 5 minutes.
+  </p>
+  {% if error == "invalid_token" %}
+    <div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-4 py-3 text-sm">
+      Ce lien n'est plus valide (expiré ou déjà utilisé). Demande un nouveau lien dans Telegram.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

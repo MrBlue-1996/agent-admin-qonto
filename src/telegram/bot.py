@@ -1,12 +1,13 @@
 from telegram.ext import Application, CommandHandler, MessageHandler, filters
 
 from src.config import settings
-from src.telegram.handlers import handle_message, handle_start, handle_voice
+from src.telegram.handlers import handle_dashboard, handle_message, handle_start, handle_voice
 
 
 def create_bot_app() -> Application:
     app = Application.builder().token(settings.telegram_bot_token).build()
     app.add_handler(CommandHandler("start", handle_start))
+    app.add_handler(CommandHandler("dashboard", handle_dashboard))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
     app.add_handler(MessageHandler(filters.VOICE | filters.AUDIO, handle_voice))
     return app

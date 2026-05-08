@@ -20,3 +20,4 @@
 ## Idées en attente
 
 <!-- Format : `- [B-XXX] (YYYY-MM-DD) idée` -->
+- [B-001] (2026-05-08) Dashboard — calcul prédictif Random Forest du CA annuel ou mensuel à n+1 / m+1, par client ou global

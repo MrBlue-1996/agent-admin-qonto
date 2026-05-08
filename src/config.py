@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     stripe_webhook_secret: str = ""
     webhook_base_url: str = ""
     railway_template_url: str = ""
+    dashboard_base_url: str = ""
 
 
 settings = Settings()
@@ -37,6 +38,7 @@ REQUIRED_PRODUCTION_FIELDS = (
     "stripe_webhook_secret",
     "webhook_base_url",
     "railway_template_url",
+    "dashboard_base_url",
 )
 
 
