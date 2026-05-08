@@ -134,11 +134,7 @@ async def test_haiku_response_in_markdown_json_fence_is_parsed():
     # are silently dropped (logged as WARNING). Strip the fences so the
     # extraction still happens.
     text_block = MagicMock()
-    text_block.text = (
-        '```json\n'
-        '{"client_name": "Sopharmad", "facts": {"sector": "medical equipment"}}\n'
-        '```'
-    )
+    text_block.text = '```json\n{"client_name": "Sopharmad", "facts": {"sector": "medical equipment"}}\n```'
     resp = MagicMock()
     resp.content = [text_block]
     mock_client = AsyncMock()

@@ -169,7 +169,6 @@ def test_recent_refs_block_parses_ref_with_url_field():
     assert "https://" not in block
 
 
-
 def _mock_session():
     """Lightweight mock session for run_agent tests that avoids needing a real DB."""
     s = MagicMock()

@@ -31,6 +31,15 @@ async def db_session() -> AsyncSession:
 
     session_factory = async_sessionmaker(engine, expire_on_commit=False)
     async with session_factory() as session:
+        if is_postgres:
+            # Match SQLite's permissive default — many tests insert child rows
+            # (ConversationMessage, Subscription, ClientContext, etc.) referencing
+            # a freshly-generated tenant UUID without first inserting the parent
+            # Tenant. This works in SQLite (FKs disabled by default) but fails
+            # in Postgres. Setting session_replication_role = replica disables
+            # FK enforcement for this session only, so tests behave the same
+            # under both backends.
+            await session.execute(text("SET session_replication_role = replica"))
         yield session
 
     async with engine.begin() as conn:

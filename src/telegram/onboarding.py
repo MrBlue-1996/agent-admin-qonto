@@ -56,9 +56,7 @@ async def build_railway_messages(
         f"&CENTRAL_WS_URL={quote(f'{ws_url}/ws/{tenant_id}', safe='')}"
     )
 
-    deploy_button = InlineKeyboardMarkup(
-        [[InlineKeyboardButton("Déployer mon proxy Qonto", url=template_url)]]
-    )
+    deploy_button = InlineKeyboardMarkup([[InlineKeyboardButton("Déployer mon proxy Qonto", url=template_url)]])
 
     return [
         ("Déploie ton proxy Qonto en un clic :", deploy_button),
