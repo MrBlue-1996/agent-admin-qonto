@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -10,6 +11,14 @@ from src.routes.invoices import router as invoices_router
 from src.routes.products import router as products_router
 from src.routes.quotes import router as quotes_router
 from src.ws_client import ws_connect
+
+# Force les logs Python (logger.info / warning / error) à sortir sur stdout —
+# sans ça, Railway ne montre que les logs uvicorn et on ne sait pas ce que fait
+# le client WebSocket vers le serveur central.
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
 
 
 @asynccontextmanager
