@@ -23,6 +23,7 @@ from src.models.dashboard import (
     ClientSnapshot,
     DashboardSyncState,
     InvoiceSnapshot,
+    QuoteSnapshot,
 )
 from src.websocket.protocol import WSCommand
 from src.websocket.server import ws_manager
@@ -179,17 +180,53 @@ async def sync_clients(tenant_id: str, db: AsyncSession, tenant_uuid: uuid.UUID)
     return len(raw_clients)
 
 
+async def sync_quotes(tenant_id: str, db: AsyncSession, tenant_uuid: uuid.UUID) -> int | None:
+    """Resync les devis du tenant. Retourne le nombre de devis synchronisés,
+    ou None en cas d'erreur de communication avec le proxy.
+
+    Sert au calcul du taux de conversion (devis envoyés → factures issues).
+    """
+    raw_quotes = await _fetch_pages(tenant_id, "/quotes", "quotes")
+    if raw_quotes is None:
+        return None
+
+    await db.execute(delete(QuoteSnapshot).where(QuoteSnapshot.tenant_id == tenant_uuid))
+
+    now = datetime.now(UTC)
+    for raw in raw_quotes:
+        snapshot = QuoteSnapshot(
+            tenant_id=tenant_uuid,
+            qonto_id=str(raw.get("id", "")),
+            qonto_number=raw.get("number"),
+            client_qonto_id=raw.get("client_id"),
+            issue_date=_parse_date(raw.get("issue_date")),
+            amount_ht_cents=_ht_cents_from_invoice(raw),
+            amount_ttc_cents=_amount_to_cents(raw.get("total_amount")),
+            currency=(raw.get("total_amount") or {}).get("currency", "EUR")
+            if isinstance(raw.get("total_amount"), dict)
+            else raw.get("currency", "EUR"),
+            status=raw.get("status", "pending"),
+            converted_invoice_qonto_id=raw.get("converted_invoice_id") or raw.get("invoice_id"),
+            synced_at=now,
+        )
+        db.add(snapshot)
+
+    await db.commit()
+    return len(raw_quotes)
+
+
 async def sync_full(tenant_id: str, db: AsyncSession, tenant_uuid: uuid.UUID) -> dict[str, Any]:
-    """Resync complet : factures + clients. Met à jour DashboardSyncState."""
+    """Resync complet : factures + clients + devis. Met à jour DashboardSyncState."""
     invoices_count = await sync_invoices(tenant_id, db, tenant_uuid)
     clients_count = await sync_clients(tenant_id, db, tenant_uuid)
+    quotes_count = await sync_quotes(tenant_id, db, tenant_uuid)
 
     state = await db.get(DashboardSyncState, tenant_uuid)
     if state is None:
         state = DashboardSyncState(tenant_id=tenant_uuid)
         db.add(state)
 
-    if invoices_count is None or clients_count is None:
+    if invoices_count is None or clients_count is None or quotes_count is None:
         state.last_full_sync_error = "Proxy déconnecté ou erreur API Qonto"
     else:
         state.last_full_sync_at = datetime.now(UTC)
@@ -199,5 +236,6 @@ async def sync_full(tenant_id: str, db: AsyncSession, tenant_uuid: uuid.UUID) ->
     return {
         "invoices_count": invoices_count,
         "clients_count": clients_count,
-        "ok": invoices_count is not None and clients_count is not None,
+        "quotes_count": quotes_count,
+        "ok": invoices_count is not None and clients_count is not None and quotes_count is not None,
     }

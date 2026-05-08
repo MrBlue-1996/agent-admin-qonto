@@ -7,6 +7,7 @@ from src.models.dashboard import (
     DashboardSettings,
     DashboardSyncState,
     InvoiceSnapshot,
+    QuoteSnapshot,
 )
 from src.models.memory import MemoryEmbedding
 from src.models.proxy import ProxyConnection
@@ -26,6 +27,7 @@ __all__ = [
     "InvoiceSnapshot",
     "MemoryEmbedding",
     "ProxyConnection",
+    "QuoteSnapshot",
     "Subscription",
     "Tenant",
     "TenantProfile",

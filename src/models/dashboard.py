@@ -70,6 +70,34 @@ class InvoiceSnapshot(Base):
     )
 
 
+class QuoteSnapshot(Base):
+    """Copie locale d'un devis Qonto. Sert au calcul du taux de conversion.
+
+    Statuts Qonto : `pending`, `accepted`, `declined`, `expired`, `draft`,
+    `validated`. Le devis converti en facture pointe sur l'`id` Qonto via
+    `converted_invoice_qonto_id` (rempli quand on retrouve la facture issue).
+    """
+
+    __tablename__ = "quote_snapshots"
+    __table_args__ = (Index("ix_quote_snapshots_tenant_status_issue", "tenant_id", "status", "issue_date"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True)
+    qonto_id: Mapped[str] = mapped_column(String(64))
+    qonto_number: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    client_qonto_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    issue_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    amount_ht_cents: Mapped[int] = mapped_column(BigInteger, default=0)
+    amount_ttc_cents: Mapped[int] = mapped_column(BigInteger, default=0)
+    currency: Mapped[str] = mapped_column(String(3), default="EUR")
+    status: Mapped[str] = mapped_column(String(20))
+    converted_invoice_qonto_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    synced_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+    )
+
+
 class ClientSnapshot(Base):
     """Copie locale d'un client Qonto — juste assez pour afficher le nom dans le dashboard."""
 

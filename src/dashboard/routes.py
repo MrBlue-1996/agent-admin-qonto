@@ -27,7 +27,10 @@ from src.dashboard.kpis import (
     VALID_STATUSES,
     annual_objective_cents,
     calc_ca_ytd_cents,
+    calc_conversion_rate,
     calc_monthly_ca_cents,
+    calc_panier_moyen_ht_cents,
+    calc_per_client_stats,
     cents_to_eur,
     monthly_objective_cents,
 )
@@ -114,6 +117,9 @@ async def dashboard_root(
 
     today = date.today()
     ca_ytd_cents = await calc_ca_ytd_cents(db, tenant_id, today=today)
+    panier_moyen_cents = await calc_panier_moyen_ht_cents(db, tenant_id, today=today)
+    conversion_rate = await calc_conversion_rate(db, tenant_id, today=today)
+    client_stats = await calc_per_client_stats(db, tenant_id, today=today)
 
     monthly_n = await calc_monthly_ca_cents(db, tenant_id, today.year)
     monthly_n_minus_1 = await calc_monthly_ca_cents(db, tenant_id, today.year - 1)
@@ -146,6 +152,8 @@ async def dashboard_root(
 
     has_n_minus_1 = any(v > 0 for v in monthly_n_minus_1)
 
+    conversion_rate_label = f"{round(conversion_rate * 100)}%" if conversion_rate is not None else None
+
     return templates.TemplateResponse(
         request,
         "dashboard.html",
@@ -154,6 +162,8 @@ async def dashboard_root(
             "year_n": today.year,
             "year_n_minus_1": today.year - 1,
             "ca_ytd_label": cents_to_eur(ca_ytd_cents),
+            "panier_moyen_label": cents_to_eur(panier_moyen_cents) if panier_moyen_cents > 0 else None,
+            "conversion_rate_label": conversion_rate_label,
             "objective_label": objective_label,
             "objective_progress_pct": objective_progress_pct,
             # Pour Chart.js : on convertit en euros (cents/100) pour rester lisible
@@ -162,6 +172,7 @@ async def dashboard_root(
             "chart_n_minus_1_eur": [round(v / 100, 2) for v in monthly_n_minus_1] if has_n_minus_1 else None,
             "chart_objective_eur": [round(v / 100, 2) for v in monthly_obj] if monthly_obj else None,
             "invoice_rows": invoice_rows,
+            "client_stats": client_stats,
             "is_initial_sync": not has_synced_once and not has_any_invoice,
             "last_synced_at": sync_state.last_full_sync_at if sync_state else None,
             "last_sync_error": sync_state.last_full_sync_error if sync_state else None,
