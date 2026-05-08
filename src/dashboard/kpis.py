@@ -138,14 +138,11 @@ async def calc_conversion_rate(
     today = today or date.today()
     year_start = date(today.year, 1, 1)
 
-    quotes_stmt = (
-        select(QuoteSnapshot.qonto_id, QuoteSnapshot.converted_invoice_qonto_id)
-        .where(
-            QuoteSnapshot.tenant_id == tenant_uuid,
-            QuoteSnapshot.status != "draft",
-            QuoteSnapshot.issue_date >= year_start,
-            QuoteSnapshot.issue_date <= today,
-        )
+    quotes_stmt = select(QuoteSnapshot.qonto_id, QuoteSnapshot.converted_invoice_qonto_id).where(
+        QuoteSnapshot.tenant_id == tenant_uuid,
+        QuoteSnapshot.status != "draft",
+        QuoteSnapshot.issue_date >= year_start,
+        QuoteSnapshot.issue_date <= today,
     )
     quotes_rows = (await db.execute(quotes_stmt)).all()
     if not quotes_rows:
@@ -158,9 +155,7 @@ async def calc_conversion_rate(
     invoiced = {row[0] for row in (await db.execute(invoiced_quote_ids_stmt)).all() if row[0]}
 
     converted = sum(
-        1
-        for qonto_id, converted_invoice_id in quotes_rows
-        if converted_invoice_id is not None or qonto_id in invoiced
+        1 for qonto_id, converted_invoice_id in quotes_rows if converted_invoice_id is not None or qonto_id in invoiced
     )
     return converted / len(quotes_rows)
 
@@ -194,9 +189,7 @@ async def calc_per_client_stats(
     n_minus_1_start = date(today.year - 1, 1, 1)
     n_minus_1_end = date(today.year - 1, 12, 31)
 
-    is_ytd_valid = (InvoiceSnapshot.issue_date >= year_start) & (
-        InvoiceSnapshot.status.in_(VALID_STATUSES)
-    )
+    is_ytd_valid = (InvoiceSnapshot.issue_date >= year_start) & (InvoiceSnapshot.status.in_(VALID_STATUSES))
     is_n_minus_1_valid = (
         (InvoiceSnapshot.issue_date >= n_minus_1_start)
         & (InvoiceSnapshot.issue_date <= n_minus_1_end)

@@ -152,9 +152,7 @@ async def dashboard_root(
 
     has_n_minus_1 = any(v > 0 for v in monthly_n_minus_1)
 
-    conversion_rate_label = (
-        f"{round(conversion_rate * 100)}%" if conversion_rate is not None else None
-    )
+    conversion_rate_label = f"{round(conversion_rate * 100)}%" if conversion_rate is not None else None
 
     return templates.TemplateResponse(
         request,
