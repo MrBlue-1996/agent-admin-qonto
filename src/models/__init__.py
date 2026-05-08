@@ -4,6 +4,7 @@ from src.models.dashboard import (
     ClientSnapshot,
     DashboardMagicLink,
     DashboardSession,
+    DashboardSettings,
     DashboardSyncState,
     InvoiceSnapshot,
 )
@@ -20,6 +21,7 @@ __all__ = [
     "ConversationMessage",
     "DashboardMagicLink",
     "DashboardSession",
+    "DashboardSettings",
     "DashboardSyncState",
     "InvoiceSnapshot",
     "MemoryEmbedding",

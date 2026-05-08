@@ -2,6 +2,7 @@
 {% block title %}Mon dashboard · Gary{% endblock %}
 {% block header_right %}
 <div class="flex items-center gap-3">
+  <a href="reglages" class="text-sm text-slate-600 hover:text-slate-900">Réglages</a>
   <form method="post" action="refresh">
     <button type="submit"
             class="text-sm text-slate-600 hover:text-slate-900 border border-slate-300 rounded-md px-3 py-1.5">
@@ -41,17 +42,28 @@
     </div>
   {% endif %}
 
-  <!-- KPI cards (CA YTD seul pour l'instant ; les autres KPIs arrivent en tranche 3) -->
+  <!-- KPI cards (panier moyen + taux conversion arrivent en tranche 3) -->
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
     <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
       <p class="text-xs uppercase tracking-wide text-slate-500">CA HT YTD</p>
       <p class="text-2xl font-semibold mt-2">{{ ca_ytd_label }}</p>
-      <p class="text-xs text-slate-400 mt-1">Année civile en cours, factures envoyées + payées</p>
+      <p class="text-xs text-slate-400 mt-1">Année {{ year_n }}, factures envoyées + payées</p>
     </div>
-    <div class="bg-white border border-dashed border-slate-200 rounded-2xl p-5 text-slate-400">
-      <p class="text-xs uppercase tracking-wide">CA vs objectif</p>
-      <p class="text-sm mt-2">À venir (tranche 2)</p>
-    </div>
+    {% if objective_label %}
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+        <p class="text-xs uppercase tracking-wide text-slate-500">CA vs objectif</p>
+        <p class="text-2xl font-semibold mt-2">
+          {{ objective_progress_pct }}<span class="text-base text-slate-400">%</span>
+        </p>
+        <p class="text-xs text-slate-400 mt-1">Objectif {{ year_n }} : {{ objective_label }} HT</p>
+      </div>
+    {% else %}
+      <a href="reglages"
+         class="bg-white border border-dashed border-slate-300 rounded-2xl p-5 text-slate-500 hover:bg-slate-50 transition-colors block">
+        <p class="text-xs uppercase tracking-wide">CA vs objectif</p>
+        <p class="text-sm mt-2">Définis ton objectif annuel pour activer cette vue →</p>
+      </a>
+    {% endif %}
     <div class="bg-white border border-dashed border-slate-200 rounded-2xl p-5 text-slate-400">
       <p class="text-xs uppercase tracking-wide">Taux de conversion</p>
       <p class="text-sm mt-2">À venir (tranche 3)</p>
@@ -59,6 +71,17 @@
     <div class="bg-white border border-dashed border-slate-200 rounded-2xl p-5 text-slate-400">
       <p class="text-xs uppercase tracking-wide">Panier moyen</p>
       <p class="text-sm mt-2">À venir (tranche 3)</p>
+    </div>
+  </div>
+
+  <!-- Graphique évolution CA -->
+  <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+    <h2 class="text-lg font-semibold mb-1">Évolution du CA HT — {{ year_n }}</h2>
+    <p class="text-xs text-slate-500 mb-4">
+      Mois en cours en couleur pleine{% if chart_n_minus_1_eur %}, {{ year_n_minus_1 }} en gris{% endif %}{% if chart_objective_eur %}, objectif en pointillés{% endif %}.
+    </p>
+    <div class="relative h-72">
+      <canvas id="caChart"></canvas>
     </div>
   </div>
 
@@ -118,4 +141,70 @@
     {% endif %}
   </div>
 </div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+  const monthLabels = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
+  const dataN = {{ chart_n_eur | tojson }};
+  const dataNMinus1 = {{ chart_n_minus_1_eur | tojson }};
+  const dataObjective = {{ chart_objective_eur | tojson }};
+
+  const datasets = [];
+  if (dataNMinus1) {
+    datasets.push({
+      label: "{{ year_n_minus_1 }}",
+      data: dataNMinus1,
+      backgroundColor: "rgba(148, 163, 184, 0.35)",
+      borderColor: "rgba(148, 163, 184, 0.5)",
+      borderWidth: 1,
+      type: "bar",
+      order: 2,
+    });
+  }
+  datasets.push({
+    label: "{{ year_n }}",
+    data: dataN,
+    backgroundColor: "rgba(15, 23, 42, 0.85)",
+    borderColor: "rgba(15, 23, 42, 1)",
+    borderWidth: 1,
+    type: "bar",
+    order: 1,
+  });
+  if (dataObjective) {
+    datasets.push({
+      label: "Objectif",
+      data: dataObjective,
+      borderColor: "rgba(220, 38, 38, 0.9)",
+      borderDash: [5, 4],
+      borderWidth: 2,
+      pointRadius: 0,
+      type: "line",
+      fill: false,
+      tension: 0,
+      order: 0,
+    });
+  }
+
+  const fmt = (n) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(n) + " €";
+
+  new Chart(document.getElementById("caChart"), {
+    data: { labels: monthLabels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "bottom", labels: { boxWidth: 12, padding: 16, font: { size: 12 } } },
+        tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label} : ${fmt(ctx.parsed.y)}` } },
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          ticks: { callback: (v) => fmt(v) },
+          grid: { color: "rgba(0,0,0,0.05)" },
+        },
+        x: { grid: { display: false } },
+      },
+    },
+  });
+</script>
 {% endblock %}

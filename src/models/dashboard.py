@@ -3,7 +3,7 @@
 import uuid
 from datetime import UTC, date, datetime
 
-from sqlalchemy import BigInteger, Date, DateTime, ForeignKey, Index, String
+from sqlalchemy import JSON, BigInteger, Date, DateTime, ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.models.tenant import Base
@@ -99,3 +99,24 @@ class DashboardSyncState(Base):
     tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True)
     last_full_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_full_sync_error: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+
+class DashboardSettings(Base):
+    """Paramètres du dashboard saisis par le freelance.
+
+    Pour l'instant : juste l'objectif annuel/mensuel de CA. Une ligne par tenant.
+    """
+
+    __tablename__ = "dashboard_settings"
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True)
+    # "annual" → un seul chiffre annuel, divisé par 12 pour la ligne du graphique.
+    # "monthly" → 12 valeurs mensuelles indépendantes (champ `objective_monthly_cents`).
+    objective_mode: Mapped[str] = mapped_column(String(10), default="annual")
+    objective_annual_cents: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # Map { "1": 500000, "2": 600000, ... "12": 700000 } — clés en str pour cohérence JSON.
+    objective_monthly_cents: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+    )

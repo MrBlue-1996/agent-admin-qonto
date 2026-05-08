@@ -6,9 +6,10 @@ En direct (`bot.yannick.tech/dashboard/`), les mêmes routes répondent — util
 
 import logging
 import uuid
+from datetime import UTC, date, datetime
 from pathlib import Path
 
-from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import desc, select
@@ -22,11 +23,19 @@ from src.dashboard.auth import (
     delete_session,
     verify_session,
 )
-from src.dashboard.kpis import VALID_STATUSES, calc_ca_ytd_cents, cents_to_eur
+from src.dashboard.kpis import (
+    VALID_STATUSES,
+    annual_objective_cents,
+    calc_ca_ytd_cents,
+    calc_monthly_ca_cents,
+    cents_to_eur,
+    monthly_objective_cents,
+)
 from src.dashboard.sync import sync_full
 from src.db import async_session_factory, get_db
 from src.models.dashboard import (
     ClientSnapshot,
+    DashboardSettings,
     DashboardSyncState,
     InvoiceSnapshot,
 )
@@ -103,7 +112,21 @@ async def dashboard_root(
         # rechargera dans quelques secondes.
         background_tasks.add_task(_run_sync_full, str(tenant_id), tenant_id)
 
-    ca_ytd_cents = await calc_ca_ytd_cents(db, tenant_id)
+    today = date.today()
+    ca_ytd_cents = await calc_ca_ytd_cents(db, tenant_id, today=today)
+
+    monthly_n = await calc_monthly_ca_cents(db, tenant_id, today.year)
+    monthly_n_minus_1 = await calc_monthly_ca_cents(db, tenant_id, today.year - 1)
+
+    settings = await db.get(DashboardSettings, tenant_id)
+    monthly_obj = monthly_objective_cents(settings)
+    annual_obj = annual_objective_cents(settings)
+
+    objective_label = cents_to_eur(annual_obj) if annual_obj is not None else None
+    if annual_obj is not None and annual_obj > 0:
+        objective_progress_pct = round(100 * ca_ytd_cents / annual_obj)
+    else:
+        objective_progress_pct = None
 
     rows_stmt = (
         select(InvoiceSnapshot, ClientSnapshot.name)
@@ -121,12 +144,23 @@ async def dashboard_root(
     )
     invoice_rows = (await db.execute(rows_stmt)).all()
 
+    has_n_minus_1 = any(v > 0 for v in monthly_n_minus_1)
+
     return templates.TemplateResponse(
         request,
         "dashboard.html",
         {
             "tenant_name": tenant_name,
+            "year_n": today.year,
+            "year_n_minus_1": today.year - 1,
             "ca_ytd_label": cents_to_eur(ca_ytd_cents),
+            "objective_label": objective_label,
+            "objective_progress_pct": objective_progress_pct,
+            # Pour Chart.js : on convertit en euros (cents/100) pour rester lisible
+            # côté axe Y. Chart.js formate ensuite la tooltip et les ticks.
+            "chart_n_eur": [round(v / 100, 2) for v in monthly_n],
+            "chart_n_minus_1_eur": [round(v / 100, 2) for v in monthly_n_minus_1] if has_n_minus_1 else None,
+            "chart_objective_eur": [round(v / 100, 2) for v in monthly_obj] if monthly_obj else None,
             "invoice_rows": invoice_rows,
             "is_initial_sync": not has_synced_once and not has_any_invoice,
             "last_synced_at": sync_state.last_full_sync_at if sync_state else None,
@@ -148,6 +182,116 @@ async def dashboard_refresh(
     tenant_id, _user_id = auth
     background_tasks.add_task(_run_sync_full, str(tenant_id), tenant_id)
     return RedirectResponse(url=".", status_code=303)
+
+
+def _eur_str_to_cents(raw: str | None) -> int | None:
+    """Convertit la saisie utilisateur ('12 500', '12500.50', '12,5k', '') en cents.
+
+    Retourne None si vide ou non parsable. On accepte espaces, virgule décimale
+    française, point, et le préfixe '€'. Les saisies négatives sont coupées à 0.
+    """
+    if raw is None:
+        return None
+    cleaned = raw.replace("€", "").replace(" ", "").replace(",", ".").strip()
+    if not cleaned:
+        return None
+    try:
+        eur = float(cleaned)
+    except ValueError:
+        return None
+    if eur < 0:
+        return 0
+    return int(round(eur * 100))
+
+
+@router.get("/reglages", response_class=HTMLResponse)
+async def dashboard_reglages(
+    request: Request,
+    saved: int | None = None,
+    session_cookie: str | None = Cookie(default=None, alias=COOKIE_NAME),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Page de saisie de l'objectif annuel/mensuel."""
+    auth = await verify_session(db, session_cookie)
+    if auth is None:
+        return RedirectResponse(url="login", status_code=302)
+    tenant_id, _user_id = auth
+
+    settings = await db.get(DashboardSettings, tenant_id)
+    monthly_values = []
+    if settings and settings.objective_monthly_cents:
+        for m in range(1, 13):
+            cents = settings.objective_monthly_cents.get(str(m))
+            monthly_values.append("" if cents is None else f"{cents / 100:.0f}")
+    else:
+        monthly_values = [""] * 12
+
+    annual_value = ""
+    if settings and settings.objective_annual_cents is not None:
+        annual_value = f"{settings.objective_annual_cents / 100:.0f}"
+
+    return templates.TemplateResponse(
+        request,
+        "reglages.html",
+        {
+            "mode": settings.objective_mode if settings else "annual",
+            "annual_value": annual_value,
+            "monthly_values": monthly_values,
+            "saved": bool(saved),
+        },
+    )
+
+
+@router.post("/reglages")
+async def dashboard_reglages_save(
+    mode: str = Form(...),
+    objective_annual: str | None = Form(default=None),
+    m1: str | None = Form(default=None),
+    m2: str | None = Form(default=None),
+    m3: str | None = Form(default=None),
+    m4: str | None = Form(default=None),
+    m5: str | None = Form(default=None),
+    m6: str | None = Form(default=None),
+    m7: str | None = Form(default=None),
+    m8: str | None = Form(default=None),
+    m9: str | None = Form(default=None),
+    m10: str | None = Form(default=None),
+    m11: str | None = Form(default=None),
+    m12: str | None = Form(default=None),
+    session_cookie: str | None = Cookie(default=None, alias=COOKIE_NAME),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Sauvegarde de l'objectif. Formulaire HTML classique."""
+    auth = await verify_session(db, session_cookie)
+    if auth is None:
+        return RedirectResponse(url="login", status_code=302)
+    tenant_id, _user_id = auth
+
+    if mode not in ("annual", "monthly"):
+        mode = "annual"
+
+    settings = await db.get(DashboardSettings, tenant_id)
+    if settings is None:
+        settings = DashboardSettings(tenant_id=tenant_id)
+        db.add(settings)
+
+    settings.objective_mode = mode
+    if mode == "annual":
+        settings.objective_annual_cents = _eur_str_to_cents(objective_annual)
+        settings.objective_monthly_cents = None
+    else:
+        monthly_inputs = [m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12]
+        monthly_cents: dict[str, int] = {}
+        for idx, raw in enumerate(monthly_inputs, start=1):
+            cents = _eur_str_to_cents(raw)
+            if cents is not None:
+                monthly_cents[str(idx)] = cents
+        settings.objective_monthly_cents = monthly_cents or None
+        settings.objective_annual_cents = None
+    settings.updated_at = datetime.now(UTC)
+
+    await db.commit()
+    return RedirectResponse(url="reglages?saved=1", status_code=303)
 
 
 @router.get("/login", response_class=HTMLResponse)
