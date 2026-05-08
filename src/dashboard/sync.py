@@ -118,7 +118,7 @@ async def sync_invoices(tenant_id: str, db: AsyncSession, tenant_uuid: uuid.UUID
     """Resync les factures du tenant. Retourne le nombre de factures synchronisées,
     ou None en cas d'erreur de communication avec le proxy.
     """
-    raw_invoices = await _fetch_pages(tenant_id, "/invoices", "client_invoices")
+    raw_invoices = await _fetch_pages(tenant_id, "/client_invoices", "client_invoices")
     if raw_invoices is None:
         return None
 
