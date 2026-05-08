@@ -142,6 +142,7 @@ async def sync_invoices(tenant_id: str, db: AsyncSession, tenant_uuid: uuid.UUID
             if isinstance(raw.get("total_amount"), dict)
             else raw.get("currency", "EUR"),
             status=raw.get("status", "unpaid"),
+            invoice_url=raw.get("invoice_url") or raw.get("pdf_url"),
             synced_at=now,
         )
         db.add(snapshot)
@@ -207,6 +208,7 @@ async def sync_quotes(tenant_id: str, db: AsyncSession, tenant_uuid: uuid.UUID) 
             else raw.get("currency", "EUR"),
             status=raw.get("status", "pending"),
             converted_invoice_qonto_id=raw.get("converted_invoice_id") or raw.get("invoice_id"),
+            quote_url=raw.get("quote_url") or raw.get("pdf_url"),
             synced_at=now,
         )
         db.add(snapshot)

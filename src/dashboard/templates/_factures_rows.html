@@ -1,0 +1,68 @@
+{# Fragment HTML rendu par GET /dashboard/api/factures (HTMX).
+   Inclut aussi à la fin le sentinel qui déclenche le batch suivant. #}
+{% if rows %}
+  {% for row in rows %}
+    <tr class="border-t border-slate-100">
+      <td class="px-5 py-2.5 text-slate-700">
+        {{ row.invoice.issue_date.strftime("%d/%m/%Y") if row.invoice.issue_date else "—" }}
+      </td>
+      <td class="px-5 py-2.5 font-mono text-xs">
+        {% if row.invoice.qonto_number %}
+          {% if row.invoice.invoice_url %}
+            <a href="{{ row.invoice.invoice_url }}" target="_blank" rel="noopener noreferrer"
+               class="text-slate-700 hover:text-slate-900 hover:underline">
+              {{ row.invoice.qonto_number }}
+            </a>
+          {% else %}
+            {{ row.invoice.qonto_number }}
+          {% endif %}
+        {% else %}
+          —
+        {% endif %}
+      </td>
+      <td class="px-5 py-2.5 font-mono text-xs text-slate-500">
+        {% if row.quote_number %}
+          {% if row.quote_url %}
+            <a href="{{ row.quote_url }}" target="_blank" rel="noopener noreferrer"
+               class="hover:text-slate-700 hover:underline">
+              {{ row.quote_number }}
+            </a>
+          {% else %}
+            {{ row.quote_number }}
+          {% endif %}
+        {% else %}
+          —
+        {% endif %}
+      </td>
+      <td class="px-5 py-2.5">{{ row.client_name or "—" }}</td>
+      <td class="px-5 py-2.5 text-right tabular-nums">
+        {{ "{:,.2f}".format(row.invoice.amount_ttc_cents / 100).replace(",", " ") }} €
+      </td>
+      <td class="px-5 py-2.5">
+        {% if row.is_overdue %}
+          <span class="inline-flex items-center rounded-full bg-rose-50 text-rose-700 px-2 py-0.5 text-xs">Retard</span>
+        {% elif row.invoice.status == "paid" %}
+          <span class="inline-flex items-center rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 text-xs">Payée</span>
+        {% elif row.invoice.status == "unpaid" %}
+          <span class="inline-flex items-center rounded-full bg-amber-50 text-amber-700 px-2 py-0.5 text-xs">Envoyée</span>
+        {% else %}
+          <span class="inline-flex items-center rounded-full bg-slate-100 text-slate-600 px-2 py-0.5 text-xs">{{ row.invoice.status }}</span>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  {% if next_url %}
+    <tr hx-get="{{ next_url }}"
+        hx-trigger="revealed"
+        hx-swap="outerHTML"
+        hx-target="this">
+      <td colspan="6" class="px-5 py-3 text-center text-xs text-slate-400">Chargement…</td>
+    </tr>
+  {% endif %}
+{% elif is_first_batch %}
+  <tr>
+    <td colspan="6" class="px-5 py-12 text-center text-slate-500 text-sm">
+      Aucune facture ne correspond à ces filtres.
+    </td>
+  </tr>
+{% endif %}
