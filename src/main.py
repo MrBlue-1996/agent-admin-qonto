@@ -62,6 +62,10 @@ app = FastAPI(title="Agent Qonto", lifespan=lifespan)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
+from src.dashboard.routes import router as dashboard_router  # noqa: E402
+
+app.include_router(dashboard_router)
+
 
 @app.get("/health")
 async def health() -> dict[str, str]:
