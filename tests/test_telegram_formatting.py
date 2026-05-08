@@ -19,15 +19,11 @@ def test_italic_single_underscore_word_boundary():
 
 def test_italic_underscore_does_not_match_in_identifier():
     # snake_case identifiers must NOT be parsed as italic.
-    assert format_agent_text("la fonction snake_case_name est utile") == (
-        "la fonction snake_case_name est utile"
-    )
+    assert format_agent_text("la fonction snake_case_name est utile") == ("la fonction snake_case_name est utile")
 
 
 def test_inline_code():
-    assert format_agent_text("utilise `search_memo` pour ça") == (
-        "utilise <code>search_memo</code> pour ça"
-    )
+    assert format_agent_text("utilise `search_memo` pour ça") == ("utilise <code>search_memo</code> pour ça")
 
 
 def test_code_block_with_lang_hint():
@@ -41,15 +37,11 @@ def test_code_block_without_lang_hint():
 
 
 def test_link_https():
-    assert format_agent_text("[Qonto](https://qonto.com)") == (
-        '<a href="https://qonto.com">Qonto</a>'
-    )
+    assert format_agent_text("[Qonto](https://qonto.com)") == ('<a href="https://qonto.com">Qonto</a>')
 
 
 def test_link_http():
-    assert format_agent_text("[Local](http://localhost:8080)") == (
-        '<a href="http://localhost:8080">Local</a>'
-    )
+    assert format_agent_text("[Local](http://localhost:8080)") == ('<a href="http://localhost:8080">Local</a>')
 
 
 def test_link_javascript_scheme_is_left_literal():
@@ -212,11 +204,7 @@ def test_strip_refs_leaves_no_trailing_blank_line():
 
 
 def test_strip_refs_collapses_excess_blank_lines():
-    text = (
-        "Avant\n\n"
-        "[ref:qonto_create_quote id=q-1, number=D-1, url=https://q.qonto.com/q-1]\n\n"
-        "Après"
-    )
+    text = "Avant\n\n[ref:qonto_create_quote id=q-1, number=D-1, url=https://q.qonto.com/q-1]\n\nAprès"
     cleaned, _ = extract_buttons_and_strip(text)
     # No more than two consecutive newlines.
     assert "\n\n\n" not in cleaned

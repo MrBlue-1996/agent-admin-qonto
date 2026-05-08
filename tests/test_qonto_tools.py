@@ -38,7 +38,7 @@ async def test_client_find_sends_correct_command():
         )
         from src.agent.tools.qonto_clients import qonto_client_find
 
-        result = await qonto_client_find("tenant-1", "ACME")
+        await qonto_client_find("tenant-1", "ACME")
 
         command = mock_ws.send_command.call_args[0][1]
         assert command.method == "GET"
@@ -294,9 +294,7 @@ async def test_client_find_fallback_public_registry_when_no_qonto_client():
         patch("src.agent.tools.qonto_clients.ws_manager") as mock_ws,
         patch("src.agent.tools.qonto_clients.search_company", _public_with_data()),
     ):
-        mock_ws.send_command = AsyncMock(
-            return_value=WSResponse(id="test", status=200, data={"clients": []})
-        )
+        mock_ws.send_command = AsyncMock(return_value=WSResponse(id="test", status=200, data={"clients": []}))
         from src.agent.tools.qonto_clients import qonto_client_find
 
         result = await qonto_client_find("tenant-1", "ACME")
@@ -314,10 +312,12 @@ async def test_client_find_auto_enriches_missing_fields():
         patch("src.agent.tools.qonto_clients.ws_manager") as mock_ws,
         patch("src.agent.tools.qonto_clients.search_company", _public_with_data()),
     ):
+
         async def route_command(_tenant_id, cmd):
             if cmd.method == "GET":
                 return WSResponse(
-                    id=cmd.id, status=200,
+                    id=cmd.id,
+                    status=200,
                     data={"clients": [{"id": "cli_1", "name": "ACME"}]},
                 )
             if cmd.method == "PATCH":
@@ -335,10 +335,7 @@ async def test_client_find_auto_enriches_missing_fields():
     assert result["public_registry"][0]["siren"] == "123456789"
 
     # Verify PATCH was called
-    patch_call = [
-        c for c in mock_ws.send_command.call_args_list
-        if c[0][1].method == "PATCH"
-    ]
+    patch_call = [c for c in mock_ws.send_command.call_args_list if c[0][1].method == "PATCH"]
     assert len(patch_call) == 1
     assert patch_call[0][0][1].body["address"] == "1 Rue de la Paix 75001 Paris"
 
@@ -352,13 +349,18 @@ async def test_client_find_no_update_when_fields_filled():
     ):
         mock_ws.send_command = AsyncMock(
             return_value=WSResponse(
-                id="test", status=200,
-                data={"clients": [{
-                    "id": "cli_1",
-                    "name": "ACME",
-                    "address": "Existing Address",
-                    "vat_number": "FR99999999999",
-                }]},
+                id="test",
+                status=200,
+                data={
+                    "clients": [
+                        {
+                            "id": "cli_1",
+                            "name": "ACME",
+                            "address": "Existing Address",
+                            "vat_number": "FR99999999999",
+                        }
+                    ]
+                },
             )
         )
 
@@ -392,25 +394,31 @@ async def test_client_find_saves_dirigeants_in_context():
     ):
         mock_ws.send_command = AsyncMock(
             return_value=WSResponse(
-                id="test", status=200,
-                data={"clients": [{
-                    "id": client_id,
-                    "name": "ACME",
-                    "address": "Exists",
-                    "vat_number": "Exists",
-                }]},
+                id="test",
+                status=200,
+                data={
+                    "clients": [
+                        {
+                            "id": client_id,
+                            "name": "ACME",
+                            "address": "Exists",
+                            "vat_number": "Exists",
+                        }
+                    ]
+                },
             )
         )
 
         from src.agent.tools.qonto_clients import qonto_client_find
 
-        result = await qonto_client_find(
-            "tenant-1", "ACME", db=mock_db, tenant_uuid=tenant_uuid,
+        await qonto_client_find(
+            "tenant-1",
+            "ACME",
+            db=mock_db,
+            tenant_uuid=tenant_uuid,
         )
 
-    assert existing_record.context_json["dirigeants"] == [
-        {"nom": "DUPONT", "prenoms": "JEAN", "qualite": "Président"}
-    ]
+    assert existing_record.context_json["dirigeants"] == [{"nom": "DUPONT", "prenoms": "JEAN", "qualite": "Président"}]
 
 
 @pytest.mark.asyncio
@@ -425,7 +433,8 @@ async def test_client_find_public_api_failure_doesnt_break():
     ):
         mock_ws.send_command = AsyncMock(
             return_value=WSResponse(
-                id="test", status=200,
+                id="test",
+                status=200,
                 data={"clients": [{"id": "cli_1", "name": "ACME"}]},
             )
         )

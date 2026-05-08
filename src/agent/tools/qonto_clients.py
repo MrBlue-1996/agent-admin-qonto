@@ -153,7 +153,11 @@ async def qonto_client_find(
     # Auto-enrich Qonto client with missing public data
     if public_results:
         enriched = await _enrich_from_public_registry(
-            tenant_id, client, public_results[0], db, tenant_uuid,
+            tenant_id,
+            client,
+            public_results[0],
+            db,
+            tenant_uuid,
         )
         if enriched:
             result["auto_enriched"] = enriched

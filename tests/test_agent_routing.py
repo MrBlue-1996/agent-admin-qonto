@@ -26,12 +26,8 @@ def test_long_confirmation_with_conditions_uses_sonnet():
     """Regression: phrases that confirm + add conditions used to fall back to
     Haiku because the old verb+object regex didn't match. Haiku then hallucinated
     'Envoyé !' messages without actually calling qonto_send_quote."""
-    assert select_model(
-        "oui envoie et précise dans le mail que c'est un tarif forfaitaire"
-    ) == SONNET
-    assert select_model(
-        "Envoie à Fanny en précisant dans le mail que nous avons revu le montant"
-    ) == SONNET
+    assert select_model("oui envoie et précise dans le mail que c'est un tarif forfaitaire") == SONNET
+    assert select_model("Envoie à Fanny en précisant dans le mail que nous avons revu le montant") == SONNET
 
 
 def test_company_search_uses_sonnet():

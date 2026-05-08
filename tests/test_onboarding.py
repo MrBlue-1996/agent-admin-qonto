@@ -110,13 +110,22 @@ async def test_start_paid_user_sends_railway_link():
     context = _make_context()
     tenant = _make_tenant("paid")
     user = MagicMock()
-    mock_factory, _ = _mock_session_factory()
+    mock_factory, mock_session = _mock_session_factory()
+
+    # handle_start at "paid" looks up the ProxyConnection in DB to rotate its
+    # token. The mock session has to return a proxy-shaped object whose
+    # `scalar_one_or_none` is a sync method (otherwise AsyncMock makes it a
+    # coroutine and the handler can't set attributes on it).
+    fake_proxy = MagicMock()
+    fake_proxy.shared_token_hash = "old_hash"
+    fake_proxy.is_connected = False
+    fake_result = MagicMock()
+    fake_result.scalar_one_or_none.return_value = fake_proxy
+    mock_session.execute = AsyncMock(return_value=fake_result)
 
     from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
-    railway_button = InlineKeyboardMarkup(
-        [[InlineKeyboardButton("Deploy", url="https://railway.app/template/abc")]]
-    )
+    railway_button = InlineKeyboardMarkup([[InlineKeyboardButton("Deploy", url="https://railway.app/template/abc")]])
     with (
         patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
         patch("src.telegram.handlers.async_session_factory", mock_factory),

@@ -136,9 +136,7 @@ async def test_malformed_json_no_crash():
 @pytest.mark.asyncio
 async def test_malformed_json_logs_warning_not_error(caplog):
     mock_client = AsyncMock()
-    mock_client.messages.create.return_value = _make_haiku_response(
-        "Sure, here are the facts: the user is in Lyon."
-    )
+    mock_client.messages.create.return_value = _make_haiku_response("Sure, here are the facts: the user is in Lyon.")
 
     session = AsyncMock()
 
@@ -151,12 +149,8 @@ async def test_malformed_json_logs_warning_not_error(caplog):
     assert all(r.levelno < logging.ERROR for r in enrichment_records), (
         f"non-JSON Haiku response should not log at ERROR level; got {[r.levelname for r in enrichment_records]}"
     )
-    assert any(r.levelno == logging.WARNING for r in enrichment_records), (
-        "non-JSON Haiku response should log a WARNING"
-    )
-    assert all(r.exc_info is None for r in enrichment_records), (
-        "non-JSON Haiku response should not log a traceback"
-    )
+    assert any(r.levelno == logging.WARNING for r in enrichment_records), "non-JSON Haiku response should log a WARNING"
+    assert all(r.exc_info is None for r in enrichment_records), "non-JSON Haiku response should not log a traceback"
 
 
 @pytest.mark.asyncio

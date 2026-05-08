@@ -72,9 +72,7 @@ async def handle_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
             await context.bot.send_message(
                 chat_id=chat_id,
                 text="Pour commencer, active ton abonnement.",
-                reply_markup=InlineKeyboardMarkup(
-                    [[InlineKeyboardButton("Activer mon abonnement", url=checkout_url)]]
-                ),
+                reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Activer mon abonnement", url=checkout_url)]]),
             )
 
         elif step == "paid":
