@@ -1,73 +1,98 @@
 {% extends "_base.html" %}
 {% block title %}Réglages · Gary{% endblock %}
 {% block header_right %}
-<a href="." class="text-sm text-slate-500 hover:text-slate-900">← Retour au dashboard</a>
+<a href="." class="gary-btn gary-btn-ghost gary-btn-sm">← Retour au dashboard</a>
 {% endblock %}
 {% block content %}
 <div class="max-w-3xl mx-auto space-y-6">
   <div>
-    <h1 class="text-3xl font-semibold">Réglages</h1>
-    <p class="text-slate-600 mt-1">Définis ton objectif de chiffre d'affaires HT pour suivre ta progression sur le dashboard.</p>
+    <p class="gary-eyebrow mb-3">Paramètres</p>
+    <h1 class="font-sans font-extrabold text-ink leading-[0.95] tracking-display"
+        style="font-size: clamp(36px, 4.4vw, 56px);">
+      Réglages
+    </h1>
+    <p class="font-hand text-[24px] text-ink-2 leading-snug mt-2">
+      Définis ton objectif de chiffre d'affaires HT pour suivre ta progression sur le dashboard.
+    </p>
   </div>
 
   {% if saved %}
-    <div class="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-xl px-4 py-3 text-sm">
-      Objectif enregistré.
+    <div class="bg-paper border-stroke border-ink rounded-r-2 px-4 py-3"
+         style="box-shadow: 4px 4px 0 var(--gary-good); transform: rotate(-0.4deg);">
+      <p class="font-sans text-[14px] text-ink flex items-center gap-2">
+        <span class="gary-sticker-good gary-sticker-flat">Enregistré</span>
+        Ton objectif est à jour.
+      </p>
     </div>
   {% endif %}
 
-  <form method="post" action="reglages" class="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 space-y-6">
+  <form method="post" action="reglages" class="gary-card !p-6 space-y-7">
     <fieldset>
-      <legend class="text-sm font-medium mb-2">Mode</legend>
-      <div class="flex gap-2">
-        <label class="flex-1 cursor-pointer">
-          <input type="radio" name="mode" value="annual" class="peer sr-only" {% if mode == "annual" %}checked{% endif %} onchange="toggleMode()">
-          <div class="border border-slate-200 rounded-xl px-4 py-3 peer-checked:border-slate-900 peer-checked:bg-slate-50">
-            <p class="font-medium">Annuel</p>
-            <p class="text-xs text-slate-500 mt-1">Un seul chiffre, divisé automatiquement par 12 sur le graphique.</p>
+      <legend class="gary-eyebrow mb-3">Mode</legend>
+      <div class="flex gap-3 flex-wrap">
+        <label class="flex-1 min-w-[200px] cursor-pointer">
+          <input type="radio" name="mode" value="annual" class="peer sr-only"
+                 {% if mode == "annual" %}checked{% endif %} onchange="toggleMode()">
+          <div class="rounded-r-2 px-4 py-4 bg-paper transition-colors peer-checked:bg-warm-2"
+               style="border: 1.25px solid var(--gary-ink); box-shadow: 3px 3px 0 var(--gary-ink);">
+            <p class="font-sans font-semibold text-ink text-[15px]">Annuel</p>
+            <p class="font-mono text-[11px] text-ink-2 mt-1 leading-relaxed">
+              Un seul chiffre, divisé automatiquement par 12 sur le graphique.
+            </p>
           </div>
         </label>
-        <label class="flex-1 cursor-pointer">
-          <input type="radio" name="mode" value="monthly" class="peer sr-only" {% if mode == "monthly" %}checked{% endif %} onchange="toggleMode()">
-          <div class="border border-slate-200 rounded-xl px-4 py-3 peer-checked:border-slate-900 peer-checked:bg-slate-50">
-            <p class="font-medium">Mensuel</p>
-            <p class="text-xs text-slate-500 mt-1">Un objectif par mois (utile si activité saisonnière).</p>
+        <label class="flex-1 min-w-[200px] cursor-pointer">
+          <input type="radio" name="mode" value="monthly" class="peer sr-only"
+                 {% if mode == "monthly" %}checked{% endif %} onchange="toggleMode()">
+          <div class="rounded-r-2 px-4 py-4 bg-paper transition-colors peer-checked:bg-warm-2"
+               style="border: 1.25px solid var(--gary-ink); box-shadow: 3px 3px 0 var(--gary-ink);">
+            <p class="font-sans font-semibold text-ink text-[15px]">Mensuel</p>
+            <p class="font-mono text-[11px] text-ink-2 mt-1 leading-relaxed">
+              Un objectif par mois (utile si activité saisonnière).
+            </p>
           </div>
         </label>
       </div>
     </fieldset>
 
     <fieldset id="annual-block" class="{% if mode != 'annual' %}hidden{% endif %}">
-      <label for="objective_annual" class="block text-sm font-medium mb-2">Objectif annuel HT (€)</label>
-      <input type="text" inputmode="numeric" id="objective_annual" name="objective_annual"
-             value="{{ annual_value }}"
-             placeholder="80000"
-             class="w-full sm:w-64 border border-slate-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-900">
-      <p class="text-xs text-slate-500 mt-1">Laisse vide pour cacher la comparaison sur le dashboard.</p>
+      <label for="objective_annual" class="gary-eyebrow block mb-2">Objectif annuel HT (€)</label>
+      <div class="relative w-full sm:w-72">
+        <span class="absolute left-4 top-1/2 -translate-y-1/2 font-mono text-[13px] text-ink-2 z-10">€</span>
+        <input type="text" inputmode="numeric" id="objective_annual" name="objective_annual"
+               value="{{ annual_value }}"
+               placeholder="80000"
+               class="gary-input pl-10">
+      </div>
+      <p class="font-mono text-[11px] text-ink-3 mt-2">
+        Laisse vide pour cacher la comparaison sur le dashboard.
+      </p>
     </fieldset>
 
     <fieldset id="monthly-block" class="{% if mode != 'monthly' %}hidden{% endif %}">
-      <legend class="block text-sm font-medium mb-2">Objectif par mois (€ HT)</legend>
+      <legend class="gary-eyebrow block mb-3">Objectif par mois (€ HT)</legend>
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {% set month_labels = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"] %}
         {% for m in range(1, 13) %}
           <label class="block">
-            <span class="text-xs text-slate-500">{{ month_labels[m-1] }}</span>
+            <span class="gary-eyebrow-sm block mb-1">{{ month_labels[m-1] }}</span>
             <input type="text" inputmode="numeric" name="m{{ m }}"
                    value="{{ monthly_values[m-1] }}"
                    placeholder="—"
-                   class="w-full mt-1 border border-slate-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-slate-900">
+                   class="gary-input gary-input-sm">
           </label>
         {% endfor %}
       </div>
-      <p class="text-xs text-slate-500 mt-2">Tu peux laisser certains mois vides (ex : août en pause estivale).</p>
+      <p class="font-mono text-[11px] text-ink-3 mt-3">
+        Tu peux laisser certains mois vides (ex : août en pause estivale).
+      </p>
     </fieldset>
 
-    <div class="flex gap-3 pt-2">
-      <button type="submit" class="bg-slate-900 text-white rounded-md px-5 py-2 text-sm font-medium hover:bg-slate-800">
+    <div class="flex gap-3 pt-2 items-center">
+      <button type="submit" class="gary-btn-primary">
         Enregistrer
       </button>
-      <a href="." class="text-sm text-slate-500 hover:text-slate-900 self-center">Annuler</a>
+      <a href="." class="gary-btn gary-btn-ghost gary-btn-sm">Annuler</a>
     </div>
   </form>
 </div>

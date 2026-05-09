@@ -1,0 +1,16 @@
+{
+  "name": "gary-dashboard-ui",
+  "version": "0.1.0",
+  "description": "Build du CSS du dashboard Gary (Tailwind + PostCSS).",
+  "private": true,
+  "scripts": {
+    "build": "tailwindcss -i ./src/app.css -o ./dist/app.css --minify",
+    "watch": "tailwindcss -i ./src/app.css -o ./dist/app.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/forms": "^0.5.9",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17"
+  }
+}

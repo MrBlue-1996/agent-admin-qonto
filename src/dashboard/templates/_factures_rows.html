@@ -2,51 +2,52 @@
    Inclut aussi à la fin le sentinel qui déclenche le batch suivant. #}
 {% if rows %}
   {% for row in rows %}
-    <tr class="border-t border-slate-100">
-      <td class="px-5 py-2.5 text-slate-700">
+    <tr>
+      <td class="font-mono text-[12px] text-ink-2">
         {{ row.invoice.issue_date.strftime("%d/%m/%Y") if row.invoice.issue_date else "—" }}
       </td>
-      <td class="px-5 py-2.5 font-mono text-xs">
+      <td class="font-mono text-[12px]">
         {% if row.invoice.qonto_number %}
           {% if row.invoice.invoice_url %}
             <a href="{{ row.invoice.invoice_url }}" target="_blank" rel="noopener noreferrer"
-               class="text-slate-700 hover:text-slate-900 hover:underline">
+               class="text-ink hover:text-cool hover:underline">
               {{ row.invoice.qonto_number }}
             </a>
           {% else %}
-            {{ row.invoice.qonto_number }}
+            <span class="text-ink">{{ row.invoice.qonto_number }}</span>
           {% endif %}
         {% else %}
-          —
+          <span class="text-ink-3">—</span>
         {% endif %}
       </td>
-      <td class="px-5 py-2.5 font-mono text-xs text-slate-500">
+      <td class="font-mono text-[12px]">
         {% if row.quote_number %}
           {% if row.quote_url %}
             <a href="{{ row.quote_url }}" target="_blank" rel="noopener noreferrer"
-               class="hover:text-slate-700 hover:underline">
+               class="text-ink-2 hover:text-cool hover:underline">
               {{ row.quote_number }}
             </a>
           {% else %}
-            {{ row.quote_number }}
+            <span class="text-ink-2">{{ row.quote_number }}</span>
           {% endif %}
         {% else %}
-          —
+          <span class="text-ink-3">—</span>
         {% endif %}
       </td>
-      <td class="px-5 py-2.5">{{ row.client_name or "—" }}</td>
-      <td class="px-5 py-2.5 text-right tabular-nums">
+      <td class="font-sans text-[14px] text-ink">{{ row.client_name or "—" }}</td>
+      <td class="text-right gary-num text-ink">
         {{ "{:,.2f}".format(row.invoice.amount_ttc_cents / 100).replace(",", " ") }} €
       </td>
-      <td class="px-5 py-2.5">
+      <td>
+        {% set tilt_cls = "tilt-l" if loop.index0 % 2 == 0 else "tilt-r" %}
         {% if row.is_overdue %}
-          <span class="inline-flex items-center rounded-full bg-rose-50 text-rose-700 px-2 py-0.5 text-xs">Retard</span>
+          <span class="gary-sticker-bad {{ tilt_cls }}">Retard</span>
         {% elif row.invoice.status == "paid" %}
-          <span class="inline-flex items-center rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 text-xs">Payée</span>
+          <span class="gary-sticker-good {{ tilt_cls }}">Payée</span>
         {% elif row.invoice.status == "unpaid" %}
-          <span class="inline-flex items-center rounded-full bg-amber-50 text-amber-700 px-2 py-0.5 text-xs">Envoyée</span>
+          <span class="gary-sticker-yellow {{ tilt_cls }}">Envoyée</span>
         {% else %}
-          <span class="inline-flex items-center rounded-full bg-slate-100 text-slate-600 px-2 py-0.5 text-xs">{{ row.invoice.status }}</span>
+          <span class="gary-sticker gary-sticker-flat">{{ row.invoice.status }}</span>
         {% endif %}
       </td>
     </tr>
@@ -56,13 +57,17 @@
         hx-trigger="revealed"
         hx-swap="outerHTML"
         hx-target="this">
-      <td colspan="6" class="px-5 py-3 text-center text-xs text-slate-400">Chargement…</td>
+      <td colspan="6" class="px-5 py-3 text-center font-mono text-[11px] text-ink-3 uppercase tracking-wider">
+        Chargement…
+      </td>
     </tr>
   {% endif %}
 {% elif is_first_batch %}
   <tr>
-    <td colspan="6" class="px-5 py-12 text-center text-slate-500 text-sm">
-      Aucune facture ne correspond à ces filtres.
+    <td colspan="6" class="px-5 py-12 text-center">
+      <p class="font-hand text-[26px] text-ink-2">
+        Aucune facture ne correspond à ces filtres.
+      </p>
     </td>
   </tr>
 {% endif %}

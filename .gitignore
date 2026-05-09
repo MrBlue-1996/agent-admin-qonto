@@ -35,3 +35,11 @@ htmlcov/
 
 # Docker
 *.log
+
+# Dashboard CSS build artefacts
+dashboard-ui/node_modules/
+dashboard-ui/dist/
+src/dashboard/static/app.css
+
+# Aperçu local du dashboard (dev only)
+.preview/
