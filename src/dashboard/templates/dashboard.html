@@ -90,79 +90,7 @@
     {% endif %}
   </div>
 
-  <!-- Graphique évolution CA -->
-  <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
-    <h2 class="text-lg font-semibold mb-1">Évolution du CA HT — {{ year_n }}</h2>
-    <p class="text-xs text-slate-500 mb-4">
-      Mois en cours en couleur pleine{% if chart_n_minus_1_eur %}, {{ year_n_minus_1 }} en gris{% endif %}{% if chart_objective_eur %}, objectif en pointillés{% endif %}.
-    </p>
-    <div class="relative h-72">
-      <canvas id="caChart"></canvas>
-    </div>
-  </div>
-
-  <!-- Top clients : agrégat par client -->
-  {% if client_stats %}
-    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-      <div class="px-5 py-4 border-b border-slate-200">
-        <h2 class="text-lg font-semibold">Top clients</h2>
-        <p class="text-xs text-slate-500 mt-1">Tri par CA HT décroissant. Δ vs {{ year_n_minus_1 }} et "En attente" en TTC.</p>
-      </div>
-      <table class="w-full text-sm">
-        <thead class="bg-slate-50 text-slate-500 text-left">
-          <tr>
-            <th class="px-5 py-2 font-medium">Client</th>
-            <th class="px-5 py-2 font-medium text-right">CA HT YTD</th>
-            <th class="px-5 py-2 font-medium text-right">Δ vs {{ year_n_minus_1 }}</th>
-            <th class="px-5 py-2 font-medium text-right">Panier moyen</th>
-            <th class="px-5 py-2 font-medium text-right">Nb factures</th>
-            <th class="px-5 py-2 font-medium text-right">En attente TTC</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for s in client_stats %}
-            <tr class="border-t border-slate-100">
-              <td class="px-5 py-2.5">{{ s.name or "—" }}</td>
-              <td class="px-5 py-2.5 text-right tabular-nums">
-                {{ "{:,}".format(s.ca_ytd_ht_cents // 100).replace(",", " ") }} €
-              </td>
-              <td class="px-5 py-2.5 text-right tabular-nums">
-                {% if s.ca_n_minus_1_ht_cents > 0 %}
-                  {% set delta = ((s.ca_ytd_ht_cents - s.ca_n_minus_1_ht_cents) * 100 // s.ca_n_minus_1_ht_cents) %}
-                  {% if delta > 0 %}
-                    <span class="text-emerald-600">↑ {{ delta }}%</span>
-                  {% elif delta < 0 %}
-                    <span class="text-rose-600">↓ {{ -delta }}%</span>
-                  {% else %}
-                    <span class="text-slate-500">= 0%</span>
-                  {% endif %}
-                {% else %}
-                  <span class="text-slate-400">—</span>
-                {% endif %}
-              </td>
-              <td class="px-5 py-2.5 text-right tabular-nums">
-                {% if s.nb_factures_ytd > 0 %}
-                  {{ "{:,}".format(s.panier_moyen_ht_cents // 100).replace(",", " ") }} €
-                {% else %}
-                  <span class="text-slate-400">—</span>
-                {% endif %}
-              </td>
-              <td class="px-5 py-2.5 text-right tabular-nums">{{ s.nb_factures_ytd }}</td>
-              <td class="px-5 py-2.5 text-right tabular-nums">
-                {% if s.en_attente_ttc_cents > 0 %}
-                  {{ "{:,}".format(s.en_attente_ttc_cents // 100).replace(",", " ") }} €
-                {% else %}
-                  <span class="text-slate-400">—</span>
-                {% endif %}
-              </td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
-  {% endif %}
-
-  <!-- Liste des factures -->
+  <!-- Liste des factures (placée juste sous les KPIs : c'est le bloc le plus consulté) -->
   <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
     <div class="px-5 py-4 border-b border-slate-200 space-y-3">
       <div class="flex items-end justify-between flex-wrap gap-3">
@@ -299,6 +227,78 @@
       }
     })();
   </script>
+
+  <!-- Graphique évolution CA -->
+  <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
+    <h2 class="text-lg font-semibold mb-1">Évolution du CA HT — {{ year_n }}</h2>
+    <p class="text-xs text-slate-500 mb-4">
+      Mois en cours en couleur pleine{% if chart_n_minus_1_eur %}, {{ year_n_minus_1 }} en gris{% endif %}{% if chart_objective_eur %}, objectif en pointillés{% endif %}.
+    </p>
+    <div class="relative h-72">
+      <canvas id="caChart"></canvas>
+    </div>
+  </div>
+
+  <!-- Top clients : agrégat par client -->
+  {% if client_stats %}
+    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200">
+        <h2 class="text-lg font-semibold">Top clients</h2>
+        <p class="text-xs text-slate-500 mt-1">Tri par CA HT décroissant. Δ vs {{ year_n_minus_1 }} et "En attente" en TTC.</p>
+      </div>
+      <table class="w-full text-sm">
+        <thead class="bg-slate-50 text-slate-500 text-left">
+          <tr>
+            <th class="px-5 py-2 font-medium">Client</th>
+            <th class="px-5 py-2 font-medium text-right">CA HT YTD</th>
+            <th class="px-5 py-2 font-medium text-right">Δ vs {{ year_n_minus_1 }}</th>
+            <th class="px-5 py-2 font-medium text-right">Panier moyen</th>
+            <th class="px-5 py-2 font-medium text-right">Nb factures</th>
+            <th class="px-5 py-2 font-medium text-right">En attente TTC</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in client_stats %}
+            <tr class="border-t border-slate-100">
+              <td class="px-5 py-2.5">{{ s.name or "—" }}</td>
+              <td class="px-5 py-2.5 text-right tabular-nums">
+                {{ "{:,}".format(s.ca_ytd_ht_cents // 100).replace(",", " ") }} €
+              </td>
+              <td class="px-5 py-2.5 text-right tabular-nums">
+                {% if s.ca_n_minus_1_ht_cents > 0 %}
+                  {% set delta = ((s.ca_ytd_ht_cents - s.ca_n_minus_1_ht_cents) * 100 // s.ca_n_minus_1_ht_cents) %}
+                  {% if delta > 0 %}
+                    <span class="text-emerald-600">↑ {{ delta }}%</span>
+                  {% elif delta < 0 %}
+                    <span class="text-rose-600">↓ {{ -delta }}%</span>
+                  {% else %}
+                    <span class="text-slate-500">= 0%</span>
+                  {% endif %}
+                {% else %}
+                  <span class="text-slate-400">—</span>
+                {% endif %}
+              </td>
+              <td class="px-5 py-2.5 text-right tabular-nums">
+                {% if s.nb_factures_ytd > 0 %}
+                  {{ "{:,}".format(s.panier_moyen_ht_cents // 100).replace(",", " ") }} €
+                {% else %}
+                  <span class="text-slate-400">—</span>
+                {% endif %}
+              </td>
+              <td class="px-5 py-2.5 text-right tabular-nums">{{ s.nb_factures_ytd }}</td>
+              <td class="px-5 py-2.5 text-right tabular-nums">
+                {% if s.en_attente_ttc_cents > 0 %}
+                  {{ "{:,}".format(s.en_attente_ttc_cents // 100).replace(",", " ") }} €
+                {% else %}
+                  <span class="text-slate-400">—</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
