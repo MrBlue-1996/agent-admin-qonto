@@ -54,13 +54,24 @@ from src.models.tenant import Tenant
 logger = logging.getLogger(__name__)
 
 _TEMPLATES_DIR = Path(__file__).parent / "templates"
-_STATIC_DIR = Path(__file__).parent / "static"
-_STATIC_DIR.mkdir(exist_ok=True)
+STATIC_DIR = Path(__file__).parent / "static"
+STATIC_DIR.mkdir(exist_ok=True)
 templates = Jinja2Templates(directory=str(_TEMPLATES_DIR))
 
 router = APIRouter(prefix="/dashboard")
-# CSS compilé (app.css) — généré par dashboard-ui/. Servi sous /dashboard/static/.
-router.mount("/static", StaticFiles(directory=str(_STATIC_DIR)), name="dashboard-static")
+
+
+def mount_static(app) -> None:
+    """Monte le CSS compilé sous /dashboard/static — appelé depuis main.py.
+
+    `APIRouter.mount` ne fonctionne pas comme un préfixe : il faut monter
+    sur l'app principale en utilisant le chemin complet.
+    """
+    app.mount(
+        "/dashboard/static",
+        StaticFiles(directory=str(STATIC_DIR)),
+        name="dashboard-static",
+    )
 
 _INVOICE_TABLE_LIMIT = 50
 
