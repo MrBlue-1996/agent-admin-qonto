@@ -90,7 +90,10 @@ async def ws_connect() -> None:
         logger.error("CENTRAL_WS_URL is not set — proxy cannot connect to central server")
         return
 
-    url = settings.central_ws_url
+    # Strip any trailing slash from the URL: the central server's WS route is
+    # registered as /ws/{tenant_id} (no trailing slash). A trailing slash here
+    # produces a 403 reject loop because Starlette doesn't redirect WS routes.
+    url = settings.central_ws_url.rstrip("/")
     headers = {"Authorization": f"Bearer {settings.shared_token}"}
     backoff = 1
     while True:

@@ -155,3 +155,15 @@ async def websocket_proxy_endpoint(websocket: WebSocket, tenant_id: str) -> None
     from src.websocket.server import websocket_endpoint
 
     await websocket_endpoint(websocket, tenant_id)
+
+
+# Tolerant alias: some proxies end up with a trailing slash in CENTRAL_WS_URL
+# (e.g. when the env var is hand-edited or normalized by the host). Without
+# this alias, FastAPI's exact-match WebSocket router rejects /ws/{uuid}/ with
+# 403 before our auth check ever runs, leading to a silent reconnect loop and
+# the client never seeing the "Connecté !" notification.
+@app.websocket("/ws/{tenant_id}/")
+async def websocket_proxy_endpoint_trailing_slash(websocket: WebSocket, tenant_id: str) -> None:
+    from src.websocket.server import websocket_endpoint
+
+    await websocket_endpoint(websocket, tenant_id)
