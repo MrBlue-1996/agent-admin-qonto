@@ -282,10 +282,12 @@ async def test_proxy_first_connection_activates_tenant(db_session):
 
     await db_session.refresh(tenant)
     assert tenant.onboarding_step == "active"
-    assert mock_bot.send_message.call_count == 2
+    # 3 messages depuis tranche 6 : "Connect" + mention dashboard + profile prompt.
+    assert mock_bot.send_message.call_count == 3
     calls = mock_bot.send_message.call_args_list
     assert "Connect" in calls[0].kwargs["text"]
-    assert "activité" in calls[1].kwargs["text"]
+    assert "dashboard" in calls[1].kwargs["text"].lower()
+    assert "activité" in calls[2].kwargs["text"]
 
 
 @pytest.mark.asyncio
@@ -438,10 +440,12 @@ class TestProfilePromptOnActivation:
 
         await activate_tenant_on_proxy_connect(session, str(FAKE_TENANT_ID), bot)
 
-        assert bot.send_message.call_count == 2
+        # 3 messages depuis tranche 6 : "operationnel" + dashboard + profile prompt.
+        assert bot.send_message.call_count == 3
         calls = bot.send_message.call_args_list
         assert "operationnel" in calls[0].kwargs["text"]
-        assert calls[1].kwargs["text"] == PROFILE_PROMPT
+        assert "dashboard" in calls[1].kwargs["text"].lower()
+        assert calls[2].kwargs["text"] == PROFILE_PROMPT
 
     @pytest.mark.asyncio
     async def test_no_profile_prompt_when_already_prompted(self):
@@ -470,8 +474,12 @@ class TestProfilePromptOnActivation:
 
         await activate_tenant_on_proxy_connect(session, str(FAKE_TENANT_ID), bot)
 
-        assert bot.send_message.call_count == 1
-        assert "operationnel" in bot.send_message.call_args.kwargs["text"]
+        # 2 messages depuis tranche 6 : "operationnel" + dashboard. Pas de
+        # profile prompt car déjà prompté.
+        assert bot.send_message.call_count == 2
+        calls = bot.send_message.call_args_list
+        assert "operationnel" in calls[0].kwargs["text"]
+        assert "dashboard" in calls[1].kwargs["text"].lower()
 
 
 class TestHandleMessageProfileFlow:
