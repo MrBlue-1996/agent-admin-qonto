@@ -5,7 +5,6 @@ Le sender est mocké pour vérifier ce qui aurait été envoyé.
 """
 
 import uuid
-from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -48,7 +47,6 @@ async def _seed_tenant_user_subscription(
         stripe_subscription_id=f"sub_{uuid.uuid4().hex[:8]}",
         plan="solo",
         status="active",
-        current_period_end=datetime.now(UTC),
     )
     db.add_all([user, sub])
     await db.commit()
