@@ -7,6 +7,7 @@ from src.models.dashboard import (
     DashboardSettings,
     DashboardSyncState,
     InvoiceSnapshot,
+    MonthlyRecapSent,
     QuoteSnapshot,
 )
 from src.models.memory import MemoryEmbedding
@@ -26,6 +27,7 @@ __all__ = [
     "DashboardSyncState",
     "InvoiceSnapshot",
     "MemoryEmbedding",
+    "MonthlyRecapSent",
     "ProxyConnection",
     "QuoteSnapshot",
     "Subscription",

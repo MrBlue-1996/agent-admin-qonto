@@ -3,7 +3,18 @@
 import uuid
 from datetime import UTC, date, datetime
 
-from sqlalchemy import JSON, BigInteger, Date, DateTime, ForeignKey, Index, String
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.models.tenant import Base
@@ -150,3 +161,25 @@ class DashboardSettings(Base):
         DateTime(timezone=True),
         default=lambda: datetime.now(UTC),
     )
+
+
+class MonthlyRecapSent(Base):
+    """Trace des récaps mensuels déjà envoyés. Empêche d'envoyer 2 fois le récap
+    de mai 2026, même si la boucle re-passe dans la fenêtre 18h-20h.
+
+    `skipped=True` quand le mois est inactif (zéro CA / zéro devis / zéro
+    facture) — on enregistre quand même pour ne pas recalculer toutes les 30 min.
+    """
+
+    __tablename__ = "monthly_recaps_sent"
+    __table_args__ = (UniqueConstraint("tenant_id", "year", "month", name="uq_monthly_recap_tenant_month"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), index=True)
+    year: Mapped[int] = mapped_column(Integer)
+    month: Mapped[int] = mapped_column(Integer)
+    sent_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+    )
+    skipped: Mapped[bool] = mapped_column(Boolean, default=False)

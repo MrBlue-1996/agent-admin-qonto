@@ -7,11 +7,39 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.dashboard.sync import fire_and_forget_sync_invoice, fire_and_forget_sync_quote
 from src.models.client_context import ClientContext
 from src.websocket.protocol import WSCommand
 from src.websocket.server import ws_manager
 
 logger = logging.getLogger(__name__)
+
+
+def _extract_quote_id(response_data: dict | None) -> str | None:
+    """Extrait l'ID du devis depuis le payload renvoyé par Qonto."""
+    if not response_data:
+        return None
+    quote = response_data.get("quote") if isinstance(response_data, dict) else None
+    if isinstance(quote, dict):
+        quote_id = quote.get("id")
+        if quote_id:
+            return str(quote_id)
+    return None
+
+
+def _extract_invoice_id_from_quote_validation(response_data: dict | None) -> str | None:
+    """qonto_validate_quote renvoie {'invoice': {'client_invoice': {...}}} ou variantes."""
+    if not response_data:
+        return None
+    invoice_payload = response_data.get("invoice") if isinstance(response_data, dict) else None
+    if isinstance(invoice_payload, dict):
+        nested = invoice_payload.get("client_invoice")
+        if isinstance(nested, dict) and nested.get("id"):
+            return str(nested["id"])
+        if invoice_payload.get("id"):
+            return str(invoice_payload["id"])
+    return None
+
 
 _DEDUP_WINDOW = timedelta(minutes=10)
 
@@ -87,6 +115,7 @@ async def qonto_create_quote(
     response = await ws_manager.send_command(tenant_id, command)
     if response.error:
         return {"error": response.error}
+    fire_and_forget_sync_quote(tenant_id, _extract_quote_id(response.data))
     return response.data
 
 
@@ -97,6 +126,7 @@ async def qonto_update_quote(tenant_id: str, quote_id: str, update_data: dict) -
     response = await ws_manager.send_command(tenant_id, command)
     if response.error:
         return {"error": response.error}
+    fire_and_forget_sync_quote(tenant_id, quote_id)
     return response.data
 
 
@@ -116,6 +146,7 @@ async def qonto_send_quote(tenant_id: str, quote_id: str, send_data: dict) -> di
     response = await ws_manager.send_command(tenant_id, command)
     if response.error:
         return {"error": response.error}
+    fire_and_forget_sync_quote(tenant_id, quote_id)
     return response.data
 
 
@@ -149,11 +180,16 @@ async def qonto_validate_quote(tenant_id: str, quote_id: str) -> dict:
     if invoice_response.error:
         return {"error": invoice_response.error}
 
-    return {
+    result = {
         "validated": True,
         "quote_id": quote_id,
         "invoice": invoice_response.data,
     }
+    # Le devis change de statut (validated/converted) et une nouvelle facture est créée :
+    # on synchronise les deux pour que le dashboard reflète l'état immédiatement.
+    fire_and_forget_sync_quote(tenant_id, quote_id)
+    fire_and_forget_sync_invoice(tenant_id, _extract_invoice_id_from_quote_validation(result))
+    return result
 
 
 async def qonto_list_quotes(tenant_id: str, **filters) -> dict:

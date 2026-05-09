@@ -1,24 +1,27 @@
 """Synchronisation Qonto → snapshots locaux.
 
 Le dashboard lit toujours les snapshots, jamais Qonto en direct. On rafraîchit :
-  - à chaque action du bot (push immédiat, à câbler dans une tranche suivante),
+  - à chaque action du bot (push immédiat via `fire_and_forget_sync_invoice`
+    / `fire_and_forget_sync_quote` câblés dans les agent tools),
   - à l'ouverture du dashboard si la dernière synchro est ancienne (background),
-  - tous les jours à 6h via un cron (à câbler dans une tranche suivante),
+  - tous les jours à 6h via un cron (lifespan loop dans src/main.py),
   - à la demande via un bouton "Rafraîchir".
 
 Contrat avec le proxy Railway : on passe par WSCommand, comme tous les autres
-appels Qonto. Si le proxy est déconnecté, la synchro échoue et on garde la
-copie précédente.
+appels Qonto. Si le proxy est déconnecté, la synchro échoue silencieusement
+et on garde la copie précédente — le cron 6h rattrapera.
 """
 
+import asyncio
 import logging
 import uuid
 from datetime import UTC, date, datetime
 from typing import Any
 
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.db import async_session_factory
 from src.models.dashboard import (
     ClientSnapshot,
     DashboardSyncState,
@@ -115,6 +118,43 @@ def _ht_cents_from_invoice(raw: dict[str, Any]) -> int:
     return _amount_to_cents(raw.get("total_amount"))
 
 
+def _currency_from_raw(raw: dict[str, Any]) -> str:
+    total = raw.get("total_amount")
+    if isinstance(total, dict):
+        return total.get("currency", "EUR")
+    return raw.get("currency", "EUR")
+
+
+def _apply_invoice_fields(snapshot: InvoiceSnapshot, raw: dict[str, Any], now: datetime) -> None:
+    """Met à jour tous les champs d'un InvoiceSnapshot depuis le payload Qonto."""
+    snapshot.qonto_number = raw.get("number")
+    snapshot.qonto_quote_id = raw.get("quote_id") or raw.get("source_quote_id")
+    snapshot.client_qonto_id = raw.get("client_id")
+    snapshot.issue_date = _parse_date(raw.get("issue_date"))
+    snapshot.due_date = _parse_date(raw.get("due_date"))
+    snapshot.paid_at = _parse_date(raw.get("paid_at"))
+    snapshot.amount_ht_cents = _ht_cents_from_invoice(raw)
+    snapshot.amount_ttc_cents = _amount_to_cents(raw.get("total_amount"))
+    snapshot.currency = _currency_from_raw(raw)
+    snapshot.status = raw.get("status", "unpaid")
+    snapshot.invoice_url = raw.get("invoice_url") or raw.get("pdf_url")
+    snapshot.synced_at = now
+
+
+def _apply_quote_fields(snapshot: QuoteSnapshot, raw: dict[str, Any], now: datetime) -> None:
+    """Met à jour tous les champs d'un QuoteSnapshot depuis le payload Qonto."""
+    snapshot.qonto_number = raw.get("number")
+    snapshot.client_qonto_id = raw.get("client_id")
+    snapshot.issue_date = _parse_date(raw.get("issue_date"))
+    snapshot.amount_ht_cents = _ht_cents_from_invoice(raw)
+    snapshot.amount_ttc_cents = _amount_to_cents(raw.get("total_amount"))
+    snapshot.currency = _currency_from_raw(raw)
+    snapshot.status = raw.get("status", "pending")
+    snapshot.converted_invoice_qonto_id = raw.get("converted_invoice_id") or raw.get("invoice_id")
+    snapshot.quote_url = raw.get("quote_url") or raw.get("pdf_url")
+    snapshot.synced_at = now
+
+
 async def sync_invoices(tenant_id: str, db: AsyncSession, tenant_uuid: uuid.UUID) -> int | None:
     """Resync les factures du tenant. Retourne le nombre de factures synchronisées,
     ou None en cas d'erreur de communication avec le proxy.
@@ -127,24 +167,8 @@ async def sync_invoices(tenant_id: str, db: AsyncSession, tenant_uuid: uuid.UUID
 
     now = datetime.now(UTC)
     for raw in raw_invoices:
-        snapshot = InvoiceSnapshot(
-            tenant_id=tenant_uuid,
-            qonto_id=str(raw.get("id", "")),
-            qonto_number=raw.get("number"),
-            qonto_quote_id=raw.get("quote_id") or raw.get("source_quote_id"),
-            client_qonto_id=raw.get("client_id"),
-            issue_date=_parse_date(raw.get("issue_date")),
-            due_date=_parse_date(raw.get("due_date")),
-            paid_at=_parse_date(raw.get("paid_at")),
-            amount_ht_cents=_ht_cents_from_invoice(raw),
-            amount_ttc_cents=_amount_to_cents(raw.get("total_amount")),
-            currency=(raw.get("total_amount") or {}).get("currency", "EUR")
-            if isinstance(raw.get("total_amount"), dict)
-            else raw.get("currency", "EUR"),
-            status=raw.get("status", "unpaid"),
-            invoice_url=raw.get("invoice_url") or raw.get("pdf_url"),
-            synced_at=now,
-        )
+        snapshot = InvoiceSnapshot(tenant_id=tenant_uuid, qonto_id=str(raw.get("id", "")))
+        _apply_invoice_fields(snapshot, raw, now)
         db.add(snapshot)
 
     await db.commit()
@@ -195,26 +219,175 @@ async def sync_quotes(tenant_id: str, db: AsyncSession, tenant_uuid: uuid.UUID) 
 
     now = datetime.now(UTC)
     for raw in raw_quotes:
-        snapshot = QuoteSnapshot(
-            tenant_id=tenant_uuid,
-            qonto_id=str(raw.get("id", "")),
-            qonto_number=raw.get("number"),
-            client_qonto_id=raw.get("client_id"),
-            issue_date=_parse_date(raw.get("issue_date")),
-            amount_ht_cents=_ht_cents_from_invoice(raw),
-            amount_ttc_cents=_amount_to_cents(raw.get("total_amount")),
-            currency=(raw.get("total_amount") or {}).get("currency", "EUR")
-            if isinstance(raw.get("total_amount"), dict)
-            else raw.get("currency", "EUR"),
-            status=raw.get("status", "pending"),
-            converted_invoice_qonto_id=raw.get("converted_invoice_id") or raw.get("invoice_id"),
-            quote_url=raw.get("quote_url") or raw.get("pdf_url"),
-            synced_at=now,
-        )
+        snapshot = QuoteSnapshot(tenant_id=tenant_uuid, qonto_id=str(raw.get("id", "")))
+        _apply_quote_fields(snapshot, raw, now)
         db.add(snapshot)
 
     await db.commit()
     return len(raw_quotes)
+
+
+async def sync_one_invoice(
+    tenant_id: str,
+    invoice_qonto_id: str,
+    db: AsyncSession,
+    tenant_uuid: uuid.UUID,
+) -> bool:
+    """Récupère 1 facture chez Qonto (`GET /client_invoices/{id}`) et upsert le snapshot.
+
+    Retourne True si l'opération a abouti (y compris si la facture a été
+    supprimée — on retire alors le snapshot). False sinon.
+    """
+    command = WSCommand(
+        id=str(uuid.uuid4()),
+        method="GET",
+        endpoint=f"/client_invoices/{invoice_qonto_id}",
+    )
+    response = await ws_manager.send_command(tenant_id, command)
+    if response.error:
+        if _is_qonto_not_found(response.error):
+            await db.execute(
+                delete(InvoiceSnapshot).where(
+                    InvoiceSnapshot.tenant_id == tenant_uuid,
+                    InvoiceSnapshot.qonto_id == invoice_qonto_id,
+                )
+            )
+            await db.commit()
+            return True
+        logger.warning(
+            "dashboard sync_one_invoice: error tenant=%s invoice=%s: %s",
+            tenant_id,
+            invoice_qonto_id,
+            response.error,
+        )
+        return False
+
+    raw = (response.data or {}).get("client_invoice") or response.data or {}
+    if not raw or not raw.get("id"):
+        return False
+
+    qonto_id = str(raw["id"])
+    existing = (
+        await db.execute(
+            select(InvoiceSnapshot).where(
+                InvoiceSnapshot.tenant_id == tenant_uuid,
+                InvoiceSnapshot.qonto_id == qonto_id,
+            )
+        )
+    ).scalar_one_or_none()
+
+    if existing is None:
+        existing = InvoiceSnapshot(tenant_id=tenant_uuid, qonto_id=qonto_id)
+        db.add(existing)
+    _apply_invoice_fields(existing, raw, datetime.now(UTC))
+    await db.commit()
+    return True
+
+
+async def sync_one_quote(
+    tenant_id: str,
+    quote_qonto_id: str,
+    db: AsyncSession,
+    tenant_uuid: uuid.UUID,
+) -> bool:
+    """Récupère 1 devis chez Qonto (`GET /quotes/{id}`) et upsert le snapshot."""
+    command = WSCommand(
+        id=str(uuid.uuid4()),
+        method="GET",
+        endpoint=f"/quotes/{quote_qonto_id}",
+    )
+    response = await ws_manager.send_command(tenant_id, command)
+    if response.error:
+        if _is_qonto_not_found(response.error):
+            await db.execute(
+                delete(QuoteSnapshot).where(
+                    QuoteSnapshot.tenant_id == tenant_uuid,
+                    QuoteSnapshot.qonto_id == quote_qonto_id,
+                )
+            )
+            await db.commit()
+            return True
+        logger.warning(
+            "dashboard sync_one_quote: error tenant=%s quote=%s: %s",
+            tenant_id,
+            quote_qonto_id,
+            response.error,
+        )
+        return False
+
+    raw = (response.data or {}).get("quote") or response.data or {}
+    if not raw or not raw.get("id"):
+        return False
+
+    qonto_id = str(raw["id"])
+    existing = (
+        await db.execute(
+            select(QuoteSnapshot).where(
+                QuoteSnapshot.tenant_id == tenant_uuid,
+                QuoteSnapshot.qonto_id == qonto_id,
+            )
+        )
+    ).scalar_one_or_none()
+
+    if existing is None:
+        existing = QuoteSnapshot(tenant_id=tenant_uuid, qonto_id=qonto_id)
+        db.add(existing)
+    _apply_quote_fields(existing, raw, datetime.now(UTC))
+    await db.commit()
+    return True
+
+
+def fire_and_forget_sync_invoice(tenant_id: str, invoice_qonto_id: str | None) -> None:
+    """Lance un sync_one_invoice en tâche de fond. À appeler depuis les agent
+    tools après une action qui modifie une facture, en fire-and-forget.
+
+    Les erreurs sont loguées mais ne remontent jamais à l'appelant — c'est un
+    « best effort », le cron 6h rattrapera si ça échoue.
+    """
+    if not invoice_qonto_id:
+        return
+
+    async def _run() -> None:
+        try:
+            tenant_uuid = uuid.UUID(tenant_id)
+        except (ValueError, AttributeError):
+            logger.warning("fire_and_forget_sync_invoice: invalid tenant_id=%s", tenant_id)
+            return
+        try:
+            async with async_session_factory() as session:
+                await sync_one_invoice(tenant_id, invoice_qonto_id, session, tenant_uuid)
+        except Exception:
+            logger.exception(
+                "fire_and_forget_sync_invoice failed tenant=%s invoice=%s",
+                tenant_id,
+                invoice_qonto_id,
+            )
+
+    asyncio.create_task(_run())
+
+
+def fire_and_forget_sync_quote(tenant_id: str, quote_qonto_id: str | None) -> None:
+    """Idem pour les devis."""
+    if not quote_qonto_id:
+        return
+
+    async def _run() -> None:
+        try:
+            tenant_uuid = uuid.UUID(tenant_id)
+        except (ValueError, AttributeError):
+            logger.warning("fire_and_forget_sync_quote: invalid tenant_id=%s", tenant_id)
+            return
+        try:
+            async with async_session_factory() as session:
+                await sync_one_quote(tenant_id, quote_qonto_id, session, tenant_uuid)
+        except Exception:
+            logger.exception(
+                "fire_and_forget_sync_quote failed tenant=%s quote=%s",
+                tenant_id,
+                quote_qonto_id,
+            )
+
+    asyncio.create_task(_run())
 
 
 async def sync_full(tenant_id: str, db: AsyncSession, tenant_uuid: uuid.UUID) -> dict[str, Any]:
