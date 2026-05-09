@@ -21,11 +21,15 @@
 		reverse_proxy app:8000
 	}
 
-	# Landing page — static files
+	# Landing page + tutos statiques (ex: /setup-railway).
+	# try_files essaie successivement :
+	#   1. le path tel quel (ex: /setup-railway/img/01.png)
+	#   2. {path}/index.html (ex: /setup-railway → /setup-railway/index.html)
+	#   3. fallback /index.html (la landing principale)
 	handle {
 		root * /srv/landing
 		file_server
-		try_files {path} /index.html
+		try_files {path} {path}/index.html /index.html
 	}
 
 	log {
