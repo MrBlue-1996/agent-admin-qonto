@@ -12,6 +12,7 @@ from urllib.parse import quote as url_quote
 
 from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -53,9 +54,13 @@ from src.models.tenant import Tenant
 logger = logging.getLogger(__name__)
 
 _TEMPLATES_DIR = Path(__file__).parent / "templates"
+_STATIC_DIR = Path(__file__).parent / "static"
+_STATIC_DIR.mkdir(exist_ok=True)
 templates = Jinja2Templates(directory=str(_TEMPLATES_DIR))
 
 router = APIRouter(prefix="/dashboard")
+# CSS compilé (app.css) — généré par dashboard-ui/. Servi sous /dashboard/static/.
+router.mount("/static", StaticFiles(directory=str(_STATIC_DIR)), name="dashboard-static")
 
 _INVOICE_TABLE_LIMIT = 50
 

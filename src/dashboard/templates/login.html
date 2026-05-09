@@ -1,42 +1,77 @@
 {% extends "_base.html" %}
 {% block title %}Connexion · Gary{% endblock %}
 {% block content %}
-<div class="max-w-md mx-auto bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
-  <h1 class="text-2xl font-semibold mb-2">Connexion au dashboard</h1>
-  <p class="text-slate-600 mb-6">
-    Pour te connecter, tape <code class="bg-slate-100 px-2 py-0.5 rounded">/dashboard</code>
-    dans Telegram (ou WhatsApp prochainement). Tu recevras un lien sécurisé valable 5 minutes.
-  </p>
+<div class="max-w-md mx-auto pt-6">
 
-  {% if error == "invalid_token" %}
-    <div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-4 py-3 text-sm mb-4">
-      Ce lien n'est plus valide (expiré ou déjà utilisé). Demande un nouveau lien.
-    </div>
-  {% endif %}
+  {# Pebble mascotte au-dessus de la carte #}
+  <div class="flex justify-center mb-6">
+    <span class="gary-pebble" aria-hidden="true">
+      <span class="eye l"></span>
+      <span class="eye r"></span>
+      <span class="smile"></span>
+      <span class="blush l"></span>
+      <span class="blush r"></span>
+    </span>
+  </div>
 
-  {% if sent %}
-    <div class="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-lg px-4 py-3 text-sm mb-4">
-      Si cet email correspond à un compte, un lien de connexion vient d'être envoyé.
-      Vérifie ta boîte (et tes spams). Le lien est valable 5 minutes.
-    </div>
-  {% endif %}
+  <div class="gary-card !p-8" style="box-shadow: 6px 6px 0 var(--gary-ink); transform: rotate(-0.6deg);">
+    <p class="gary-eyebrow mb-2">Accès dashboard</p>
+    <h1 class="font-sans font-bold text-ink leading-[1.05] tracking-display"
+        style="font-size: clamp(28px, 4.2vw, 40px);">
+      Connexion au dashboard
+    </h1>
 
-  <details class="mt-6 border-t border-slate-200 pt-4">
-    <summary class="cursor-pointer text-sm text-slate-600 hover:text-slate-900 select-none">
-      Je n'ai pas accès à mon chat
-    </summary>
-    <form method="post" action="login/email" class="mt-4 space-y-3">
-      <p class="text-xs text-slate-500">
-        Saisis l'email de ton abonnement Stripe — on t'enverra un lien de connexion par email.
-      </p>
-      <input type="email" name="email" required
-             placeholder="ton@email.fr"
-             class="w-full text-sm border border-slate-300 rounded-md px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-slate-400">
-      <button type="submit"
-              class="w-full bg-slate-900 text-white rounded-md px-4 py-2 text-sm hover:bg-slate-800">
-        Recevoir un lien par email
-      </button>
-    </form>
-  </details>
+    <p class="text-ink-2 mt-4 leading-relaxed">
+      Pour te connecter, tape
+      <code class="font-mono text-[13px] bg-warm-2 text-ink border-stroke border-ink rounded-r-1 px-2 py-0.5"
+            style="box-shadow: 2px 2px 0 var(--gary-ink); display: inline-block;">/dashboard</code>
+      dans Telegram (ou WhatsApp prochainement).
+    </p>
+    <p class="font-hand text-[24px] text-ink-2 mt-3 leading-snug">
+      Tu recevras un lien sécurisé valable 5 minutes.
+    </p>
+
+    {% if error == "invalid_token" %}
+      <div class="mt-6 bg-paper border-stroke border-ink rounded-r-2 px-4 py-3"
+           style="box-shadow: 4px 4px 0 var(--gary-warm); transform: rotate(-0.5deg);">
+        <p class="font-sans text-[14px] text-ink flex items-center gap-2">
+          <span class="gary-sticker-warm gary-sticker-flat">Lien invalide</span>
+        </p>
+        <p class="font-sans text-[13px] text-ink-2 mt-2">
+          Ce lien n'est plus valide (expiré ou déjà utilisé). Demande un nouveau lien.
+        </p>
+      </div>
+    {% endif %}
+
+    {% if sent %}
+      <div class="mt-6 bg-paper border-stroke border-ink rounded-r-2 px-4 py-3"
+           style="box-shadow: 4px 4px 0 var(--gary-good); transform: rotate(0.4deg);">
+        <p class="font-sans text-[14px] text-ink flex items-center gap-2">
+          <span class="gary-sticker-good gary-sticker-flat">Envoyé</span>
+        </p>
+        <p class="font-sans text-[13px] text-ink-2 mt-2">
+          Si cet email correspond à un compte, un lien de connexion vient d'être envoyé.
+          Vérifie ta boîte (et tes spams). Le lien est valable 5 minutes.
+        </p>
+      </div>
+    {% endif %}
+
+    <details class="mt-7 pt-5" style="border-top: 1px dashed rgba(13,27,42,0.3);">
+      <summary class="cursor-pointer font-mono text-[11px] uppercase tracking-wider text-ink-2 hover:text-ink select-none">
+        Je n'ai pas accès à mon chat →
+      </summary>
+      <form method="post" action="login/email" class="mt-4 space-y-3">
+        <p class="font-sans text-[13px] text-ink-2">
+          Saisis l'email de ton abonnement Stripe — on t'enverra un lien de connexion par email.
+        </p>
+        <input type="email" name="email" required
+               placeholder="ton@email.fr"
+               class="gary-input">
+        <button type="submit" class="gary-btn-primary w-full justify-center">
+          Recevoir un lien par email
+        </button>
+      </form>
+    </details>
+  </div>
 </div>
 {% endblock %}

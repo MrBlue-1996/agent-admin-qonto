@@ -1,127 +1,138 @@
 {% extends "_base.html" %}
 {% block title %}Mon dashboard · Gary{% endblock %}
 {% block header_right %}
-<div class="flex items-center gap-3">
-  <a href="reglages" class="text-sm text-slate-600 hover:text-slate-900">Réglages</a>
+<div class="flex items-center gap-2">
+  <a href="reglages" class="gary-btn gary-btn-ghost gary-btn-sm">Réglages</a>
   <form method="post" action="refresh">
-    <button type="submit"
-            class="text-sm text-slate-600 hover:text-slate-900 border border-slate-300 rounded-md px-3 py-1.5">
-      Rafraîchir
-    </button>
+    <button type="submit" class="gary-btn gary-btn-sm">Rafraîchir</button>
   </form>
   <form method="get" action="logout">
-    <button type="submit" class="text-sm text-slate-500 hover:text-slate-900">Déconnexion</button>
+    <button type="submit" class="text-[12px] font-mono uppercase tracking-wider text-ink-3 hover:text-ink px-2">
+      Déconnexion
+    </button>
   </form>
 </div>
 {% endblock %}
 {% block content %}
-<div class="space-y-6">
-  <div class="flex items-end justify-between flex-wrap gap-3">
+<div class="space-y-7">
+
+  {# ── Hero / titre ────────────────────────────────────────────── #}
+  <div class="flex items-end justify-between flex-wrap gap-4">
     <div>
-      <h1 class="text-3xl font-semibold">Bonjour {{ tenant_name }}</h1>
-      <p class="text-slate-600 mt-1">Voici une vue d'ensemble de ton activité.</p>
+      <p class="gary-eyebrow mb-3 inline-flex items-center gap-2">
+        <span class="gary-pulse" aria-hidden="true"></span>
+        En écoute · {{ year_n }}
+      </p>
+      <h1 class="font-sans font-extrabold text-ink leading-[0.95] tracking-display"
+          style="font-size: clamp(40px, 4.6vw, 64px);">
+        Bonjour <span class="gary-highlight">{{ tenant_name }}</span>
+      </h1>
+      <p class="font-hand text-[26px] text-ink-2 leading-snug mt-2">
+        Voici une vue d'ensemble de ton activité.
+      </p>
     </div>
     {% if last_synced_at %}
-      <p class="text-xs text-slate-400">
-        Données à jour le {{ last_synced_at.strftime("%d/%m/%Y %H:%M") }}
-      </p>
+      <div class="text-right">
+        <p class="gary-eyebrow-sm">Dernière synchro</p>
+        <p class="font-mono text-[12px] text-ink-2 mt-1">
+          {{ last_synced_at.strftime("%d/%m/%Y %H:%M") }}
+        </p>
+      </div>
     {% endif %}
   </div>
 
+  {# ── Banners sync ────────────────────────────────────────────── #}
   {% if is_initial_sync %}
-    <div class="bg-blue-50 border border-blue-200 text-blue-900 rounded-xl px-4 py-3 text-sm">
-      Import de ton historique Qonto en cours…
-      Recharge la page dans quelques secondes pour voir tes factures apparaître.
+    <div class="bg-warm-2 border-stroke border-ink rounded-r-3 px-5 py-4 text-ink shadow-gary tilt-l">
+      <p class="font-sans font-semibold text-[15px]">Import de ton historique Qonto en cours…</p>
+      <p class="font-mono text-[12px] text-ink-2 mt-1">
+        Recharge la page dans quelques secondes pour voir tes factures apparaître.
+      </p>
     </div>
   {% endif %}
 
   {% if last_sync_error %}
-    <div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-4 py-3 text-sm">
-      Dernier rafraîchissement en erreur : {{ last_sync_error }}.
-      Vérifie que ton proxy Qonto est bien connecté.
+    <div class="bg-paper border-stroke border-ink rounded-r-3 px-5 py-4 text-ink"
+         style="box-shadow: 4px 4px 0 var(--gary-bad, #e23a3a); transform: rotate(-0.6deg);">
+      <p class="font-sans font-semibold text-[15px] flex items-center gap-2">
+        <span class="gary-sticker-bad gary-sticker-flat">Erreur</span>
+        Dernier rafraîchissement en erreur
+      </p>
+      <p class="font-mono text-[12px] text-ink-2 mt-2">{{ last_sync_error }}</p>
+      <p class="font-sans text-[13px] text-ink-2 mt-2">Vérifie que ton proxy Qonto est bien connecté.</p>
     </div>
   {% endif %}
 
-  <!-- KPI cards -->
-  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
-      <p class="text-xs uppercase tracking-wide text-slate-500">CA HT YTD</p>
-      <p class="text-2xl font-semibold mt-2">{{ ca_ytd_label }}</p>
-      <p class="text-xs text-slate-400 mt-1">Année {{ year_n }}, factures envoyées + payées</p>
+  {# ── KPI cards ────────────────────────────────────────────── #}
+  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+    <div class="gary-card">
+      <p class="gary-eyebrow">CA HT YTD</p>
+      <p class="font-sans font-bold text-ink text-[30px] leading-none mt-3 tracking-display">{{ ca_ytd_label }}</p>
+      <p class="font-mono text-[11px] text-ink-3 mt-2">Année {{ year_n }} · envoyées + payées</p>
     </div>
+
     {% if objective_label %}
-      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
-        <p class="text-xs uppercase tracking-wide text-slate-500">CA vs objectif</p>
-        <p class="text-2xl font-semibold mt-2">
-          {{ objective_progress_pct }}<span class="text-base text-slate-400">%</span>
+      <div class="gary-card">
+        <p class="gary-eyebrow">CA vs objectif</p>
+        <p class="font-sans font-bold text-ink text-[30px] leading-none mt-3 tracking-display">
+          {{ objective_progress_pct }}<span class="text-ink-3 text-[20px] font-semibold">%</span>
         </p>
-        <p class="text-xs text-slate-400 mt-1">Objectif {{ year_n }} : {{ objective_label }} HT</p>
+        <p class="font-mono text-[11px] text-ink-3 mt-2">Objectif {{ year_n }} : {{ objective_label }} HT</p>
       </div>
     {% else %}
-      <a href="reglages"
-         class="bg-white border border-dashed border-slate-300 rounded-2xl p-5 text-slate-500 hover:bg-slate-50 transition-colors block">
-        <p class="text-xs uppercase tracking-wide">CA vs objectif</p>
-        <p class="text-sm mt-2">Définis ton objectif annuel pour activer cette vue →</p>
+      <a href="reglages" class="gary-card-dashed block hover:bg-paper transition-colors">
+        <p class="gary-eyebrow">CA vs objectif</p>
+        <p class="font-hand text-[24px] text-cool leading-snug mt-2">Définis ton objectif annuel →</p>
+        <p class="font-mono text-[11px] text-ink-3 mt-2">Pour activer cette vue</p>
       </a>
     {% endif %}
+
     {% if conversion_rate_label %}
-      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
-        <p class="text-xs uppercase tracking-wide text-slate-500">Taux de conversion</p>
-        <p class="text-2xl font-semibold mt-2">{{ conversion_rate_label }}</p>
-        <p class="text-xs text-slate-400 mt-1">Devis envoyés → factures, année {{ year_n }}</p>
+      <div class="gary-card">
+        <p class="gary-eyebrow">Taux de conversion</p>
+        <p class="font-sans font-bold text-ink text-[30px] leading-none mt-3 tracking-display">{{ conversion_rate_label }}</p>
+        <p class="font-mono text-[11px] text-ink-3 mt-2">Devis envoyés → factures · {{ year_n }}</p>
       </div>
     {% else %}
-      <div class="bg-white border border-dashed border-slate-200 rounded-2xl p-5 text-slate-400">
-        <p class="text-xs uppercase tracking-wide">Taux de conversion</p>
-        <p class="text-sm mt-2">Aucun devis envoyé cette année</p>
+      <div class="gary-card-dashed">
+        <p class="gary-eyebrow">Taux de conversion</p>
+        <p class="font-hand text-[22px] text-ink-2 leading-snug mt-2">Aucun devis envoyé cette année</p>
       </div>
     {% endif %}
+
     {% if panier_moyen_label %}
-      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
-        <p class="text-xs uppercase tracking-wide text-slate-500">Panier moyen HT</p>
-        <p class="text-2xl font-semibold mt-2">{{ panier_moyen_label }}</p>
-        <p class="text-xs text-slate-400 mt-1">Moyenne par facture, année {{ year_n }}</p>
+      <div class="gary-card">
+        <p class="gary-eyebrow">Panier moyen HT</p>
+        <p class="font-sans font-bold text-ink text-[30px] leading-none mt-3 tracking-display">{{ panier_moyen_label }}</p>
+        <p class="font-mono text-[11px] text-ink-3 mt-2">Moyenne par facture · {{ year_n }}</p>
       </div>
     {% else %}
-      <div class="bg-white border border-dashed border-slate-200 rounded-2xl p-5 text-slate-400">
-        <p class="text-xs uppercase tracking-wide">Panier moyen HT</p>
-        <p class="text-sm mt-2">Aucune facture cette année</p>
+      <div class="gary-card-dashed">
+        <p class="gary-eyebrow">Panier moyen HT</p>
+        <p class="font-hand text-[22px] text-ink-2 leading-snug mt-2">Aucune facture cette année</p>
       </div>
     {% endif %}
   </div>
 
-  <!-- Liste des factures (placée juste sous les KPIs : c'est le bloc le plus consulté) -->
-  <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-    <div class="px-5 py-4 border-b border-slate-200 space-y-3">
+  {# ── Liste Factures (sous KPIs : bloc le plus consulté) ───── #}
+  <div class="gary-card !p-0 overflow-hidden">
+    <div class="px-5 py-4 space-y-3" style="border-bottom: 1.25px solid var(--gary-ink);">
       <div class="flex items-end justify-between flex-wrap gap-3">
         <div>
-          <h2 class="text-lg font-semibold">Factures</h2>
-          <p class="text-xs text-slate-500 mt-1">
-            Tri par date décroissante. Clic sur le n° facture ou le n° devis ouvre la pièce sur Qonto.
+          <h2 class="font-sans font-bold text-[22px] text-ink tracking-display leading-none">Factures</h2>
+          <p class="font-mono text-[11px] text-ink-3 mt-2 leading-relaxed">
+            Tri par date décroissante · Clic sur le n° de facture ou de devis ouvre la pièce sur Qonto
           </p>
         </div>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <div id="invoice-chips" class="flex items-center gap-1 bg-slate-100 rounded-full p-1">
-          <button type="button" data-status="all"
-                  class="invoice-chip rounded-full px-3 py-1 text-xs font-medium bg-white text-slate-900 shadow-sm">
-            Tous
-          </button>
-          <button type="button" data-status="unpaid"
-                  class="invoice-chip rounded-full px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900">
-            Impayé
-          </button>
-          <button type="button" data-status="paid"
-                  class="invoice-chip rounded-full px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900">
-            Payé
-          </button>
-          <button type="button" data-status="overdue"
-                  class="invoice-chip rounded-full px-3 py-1 text-xs font-medium text-slate-600 hover:text-slate-900">
-            Retard
-          </button>
+      <div class="flex flex-wrap items-center gap-3">
+        <div id="invoice-chips" class="gary-seg" role="tablist" aria-label="Filtrer par statut">
+          <button type="button" data-status="all"   class="invoice-chip gary-seg-btn is-active" aria-selected="true">Tous</button>
+          <button type="button" data-status="unpaid" class="invoice-chip gary-seg-btn" aria-selected="false">Impayé</button>
+          <button type="button" data-status="paid"   class="invoice-chip gary-seg-btn" aria-selected="false">Payé</button>
+          <button type="button" data-status="overdue" class="invoice-chip gary-seg-btn" aria-selected="false">Retard</button>
         </div>
-        <select id="invoice-filter-client"
-                class="text-sm border border-slate-300 rounded-md px-2 py-1.5 bg-white">
+        <select id="invoice-filter-client" class="gary-select gary-input-sm" style="width:auto; min-width:200px;">
           <option value="">Tous les clients</option>
           {% for qonto_id, name in clients_for_filter %}
             <option value="{{ qonto_id }}">{{ name }}</option>
@@ -129,38 +140,42 @@
         </select>
         <input id="invoice-filter-search" type="search"
                placeholder="Rechercher (n° facture, n° devis, client…)"
-               class="text-sm border border-slate-300 rounded-md px-3 py-1.5 bg-white flex-1 min-w-[220px]">
+               class="gary-input gary-input-sm flex-1 min-w-[220px]">
       </div>
     </div>
-    <table class="w-full text-sm">
-      <thead class="bg-slate-50 text-slate-500 text-left">
-        <tr>
-          <th class="px-5 py-2 font-medium">Date</th>
-          <th class="px-5 py-2 font-medium">N° facture</th>
-          <th class="px-5 py-2 font-medium">N° devis</th>
-          <th class="px-5 py-2 font-medium">Client</th>
-          <th class="px-5 py-2 font-medium text-right">Montant TTC</th>
-          <th class="px-5 py-2 font-medium">Statut</th>
-        </tr>
-      </thead>
-      <tbody id="invoice-tbody">
-        {% if invoice_rows %}
-          {% with rows=invoice_rows, next_url=invoice_next_url, is_first_batch=True %}
-            {% include "_factures_rows.html" %}
-          {% endwith %}
-        {% else %}
+    <div class="overflow-x-auto">
+      <table class="gary-table">
+        <thead>
           <tr>
-            <td colspan="6" class="px-5 py-12 text-center text-slate-500 text-sm">
-              {% if is_initial_sync %}
-                L'import est en cours, patience…
-              {% else %}
-                Aucune facture pour le moment.
-              {% endif %}
-            </td>
+            <th>Date</th>
+            <th>N° facture</th>
+            <th>N° devis</th>
+            <th>Client</th>
+            <th class="text-right">Montant TTC</th>
+            <th>Statut</th>
           </tr>
-        {% endif %}
-      </tbody>
-    </table>
+        </thead>
+        <tbody id="invoice-tbody">
+          {% if invoice_rows %}
+            {% with rows=invoice_rows, next_url=invoice_next_url, is_first_batch=True %}
+              {% include "_factures_rows.html" %}
+            {% endwith %}
+          {% else %}
+            <tr>
+              <td colspan="6" class="px-5 py-12 text-center">
+                <p class="font-hand text-[26px] text-ink-2">
+                  {% if is_initial_sync %}
+                    L'import est en cours, patience…
+                  {% else %}
+                    Aucune facture pour le moment.
+                  {% endif %}
+                </p>
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
   </div>
 
   <script>
@@ -184,8 +199,6 @@
       }
 
       function refresh() {
-        // htmx.ajax remplace le contenu du tbody par le fragment HTML renvoyé.
-        // innerHTML inclut le sentinel : le scroll-infini reprend tout seul.
         window.htmx && window.htmx.ajax("GET", buildUrl(), {
           target: "#invoice-tbody",
           swap: "innerHTML",
@@ -195,10 +208,8 @@
       function setActiveChip(status) {
         chips.forEach((b) => {
           const active = b.dataset.status === status;
-          b.classList.toggle("bg-white", active);
-          b.classList.toggle("text-slate-900", active);
-          b.classList.toggle("shadow-sm", active);
-          b.classList.toggle("text-slate-600", !active);
+          b.classList.toggle("is-active", active);
+          b.setAttribute("aria-selected", active ? "true" : "false");
         });
       }
 
@@ -228,81 +239,107 @@
     })();
   </script>
 
-  <!-- Graphique évolution CA -->
-  <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-5">
-    <h2 class="text-lg font-semibold mb-1">Évolution du CA HT — {{ year_n }}</h2>
-    <p class="text-xs text-slate-500 mb-4">
-      Mois en cours en couleur pleine{% if chart_n_minus_1_eur %}, {{ year_n_minus_1 }} en gris{% endif %}{% if chart_objective_eur %}, objectif en pointillés{% endif %}.
-    </p>
+  {# ── Graphique évolution CA ──────────────────────────────── #}
+  <div class="gary-card">
+    <div class="flex items-baseline justify-between flex-wrap gap-2 mb-4">
+      <div>
+        <h2 class="font-sans font-bold text-[22px] text-ink tracking-display leading-none">
+          Évolution du CA HT
+        </h2>
+        <p class="font-mono text-[11px] text-ink-3 mt-2 uppercase tracking-wider">
+          Année {{ year_n }}
+        </p>
+      </div>
+      <p class="font-mono text-[11px] text-ink-3 max-w-sm leading-relaxed">
+        {{ year_n }} en bleu{% if chart_n_minus_1_eur %}, {{ year_n_minus_1 }} en gris{% endif %}{% if chart_objective_eur %}, objectif framboise pointillé{% endif %}.
+      </p>
+    </div>
     <div class="relative h-72">
       <canvas id="caChart"></canvas>
     </div>
   </div>
 
-  <!-- Top clients : agrégat par client -->
+  {# ── Top clients ─────────────────────────────────────────── #}
   {% if client_stats %}
-    <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-      <div class="px-5 py-4 border-b border-slate-200">
-        <h2 class="text-lg font-semibold">Top clients</h2>
-        <p class="text-xs text-slate-500 mt-1">Tri par CA HT décroissant. Δ vs {{ year_n_minus_1 }} et "En attente" en TTC.</p>
+    <div class="gary-card !p-0 overflow-hidden">
+      <div class="px-5 py-4" style="border-bottom: 1.25px solid var(--gary-ink);">
+        <h2 class="font-sans font-bold text-[22px] text-ink tracking-display leading-none">Top clients</h2>
+        <p class="font-mono text-[11px] text-ink-3 mt-2 leading-relaxed">
+          Tri par CA HT décroissant · Δ vs {{ year_n_minus_1 }} et "En attente" en TTC
+        </p>
       </div>
-      <table class="w-full text-sm">
-        <thead class="bg-slate-50 text-slate-500 text-left">
-          <tr>
-            <th class="px-5 py-2 font-medium">Client</th>
-            <th class="px-5 py-2 font-medium text-right">CA HT YTD</th>
-            <th class="px-5 py-2 font-medium text-right">Δ vs {{ year_n_minus_1 }}</th>
-            <th class="px-5 py-2 font-medium text-right">Panier moyen</th>
-            <th class="px-5 py-2 font-medium text-right">Nb factures</th>
-            <th class="px-5 py-2 font-medium text-right">En attente TTC</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for s in client_stats %}
-            <tr class="border-t border-slate-100">
-              <td class="px-5 py-2.5">{{ s.name or "—" }}</td>
-              <td class="px-5 py-2.5 text-right tabular-nums">
-                {{ "{:,}".format(s.ca_ytd_ht_cents // 100).replace(",", " ") }} €
-              </td>
-              <td class="px-5 py-2.5 text-right tabular-nums">
-                {% if s.ca_n_minus_1_ht_cents > 0 %}
-                  {% set delta = ((s.ca_ytd_ht_cents - s.ca_n_minus_1_ht_cents) * 100 // s.ca_n_minus_1_ht_cents) %}
-                  {% if delta > 0 %}
-                    <span class="text-emerald-600">↑ {{ delta }}%</span>
-                  {% elif delta < 0 %}
-                    <span class="text-rose-600">↓ {{ -delta }}%</span>
-                  {% else %}
-                    <span class="text-slate-500">= 0%</span>
-                  {% endif %}
-                {% else %}
-                  <span class="text-slate-400">—</span>
-                {% endif %}
-              </td>
-              <td class="px-5 py-2.5 text-right tabular-nums">
-                {% if s.nb_factures_ytd > 0 %}
-                  {{ "{:,}".format(s.panier_moyen_ht_cents // 100).replace(",", " ") }} €
-                {% else %}
-                  <span class="text-slate-400">—</span>
-                {% endif %}
-              </td>
-              <td class="px-5 py-2.5 text-right tabular-nums">{{ s.nb_factures_ytd }}</td>
-              <td class="px-5 py-2.5 text-right tabular-nums">
-                {% if s.en_attente_ttc_cents > 0 %}
-                  {{ "{:,}".format(s.en_attente_ttc_cents // 100).replace(",", " ") }} €
-                {% else %}
-                  <span class="text-slate-400">—</span>
-                {% endif %}
-              </td>
+      <div class="overflow-x-auto">
+        <table class="gary-table">
+          <thead>
+            <tr>
+              <th>Client</th>
+              <th class="text-right">CA HT YTD</th>
+              <th class="text-right">Δ vs {{ year_n_minus_1 }}</th>
+              <th class="text-right">Panier moyen</th>
+              <th class="text-right">Nb factures</th>
+              <th class="text-right">En attente TTC</th>
             </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {% for s in client_stats %}
+              <tr>
+                <td class="font-sans font-medium text-ink">{{ s.name or "—" }}</td>
+                <td class="text-right gary-num text-ink">
+                  {{ "{:,}".format(s.ca_ytd_ht_cents // 100).replace(",", " ") }} €
+                </td>
+                <td class="text-right gary-num">
+                  {% if s.ca_n_minus_1_ht_cents > 0 %}
+                    {% set delta = ((s.ca_ytd_ht_cents - s.ca_n_minus_1_ht_cents) * 100 // s.ca_n_minus_1_ht_cents) %}
+                    {% if delta > 0 %}
+                      <span class="text-good font-semibold">↑ {{ delta }}%</span>
+                    {% elif delta < 0 %}
+                      <span class="text-bad font-semibold">↓ {{ -delta }}%</span>
+                    {% else %}
+                      <span class="text-ink-3">= 0%</span>
+                    {% endif %}
+                  {% else %}
+                    <span class="text-ink-3">—</span>
+                  {% endif %}
+                </td>
+                <td class="text-right gary-num text-ink-2">
+                  {% if s.nb_factures_ytd > 0 %}
+                    {{ "{:,}".format(s.panier_moyen_ht_cents // 100).replace(",", " ") }} €
+                  {% else %}
+                    <span class="text-ink-3">—</span>
+                  {% endif %}
+                </td>
+                <td class="text-right gary-num text-ink-2">{{ s.nb_factures_ytd }}</td>
+                <td class="text-right gary-num">
+                  {% if s.en_attente_ttc_cents > 0 %}
+                    <span class="text-warm font-semibold">
+                      {{ "{:,}".format(s.en_attente_ttc_cents // 100).replace(",", " ") }} €
+                    </span>
+                  {% else %}
+                    <span class="text-ink-3">—</span>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     </div>
   {% endif %}
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script>
+  // ── Palette Gary pour Chart.js ────────────────────────────
+  const GARY = {
+    ink:   "#0d1b2a",
+    ink2:  "#2c3a4b",
+    ink3:  "#6a7280",
+    cool:  "#2b6cff",
+    warm:  "#e23a72",
+    paper: "#ffffff",
+    bg2:   "#f3f1ea",
+  };
+
   const monthLabels = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Août", "Sep", "Oct", "Nov", "Déc"];
   const dataN = {{ chart_n_eur | tojson }};
   const dataNMinus1 = {{ chart_n_minus_1_eur | tojson }};
@@ -313,27 +350,29 @@
     datasets.push({
       label: "{{ year_n_minus_1 }}",
       data: dataNMinus1,
-      backgroundColor: "rgba(148, 163, 184, 0.35)",
-      borderColor: "rgba(148, 163, 184, 0.5)",
-      borderWidth: 1,
+      backgroundColor: "rgba(106, 114, 128, 0.32)",
+      borderColor: GARY.ink3,
+      borderWidth: 1.25,
       type: "bar",
       order: 2,
+      borderRadius: 2,
     });
   }
   datasets.push({
     label: "{{ year_n }}",
     data: dataN,
-    backgroundColor: "rgba(15, 23, 42, 0.85)",
-    borderColor: "rgba(15, 23, 42, 1)",
-    borderWidth: 1,
+    backgroundColor: "rgba(43, 108, 255, 0.85)",
+    borderColor: GARY.cool,
+    borderWidth: 1.25,
     type: "bar",
     order: 1,
+    borderRadius: 2,
   });
   if (dataObjective) {
     datasets.push({
       label: "Objectif",
       data: dataObjective,
-      borderColor: "rgba(220, 38, 38, 0.9)",
+      borderColor: GARY.warm,
       borderDash: [5, 4],
       borderWidth: 2,
       pointRadius: 0,
@@ -352,16 +391,48 @@
       responsive: true,
       maintainAspectRatio: false,
       plugins: {
-        legend: { position: "bottom", labels: { boxWidth: 12, padding: 16, font: { size: 12 } } },
-        tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label} : ${fmt(ctx.parsed.y)}` } },
+        legend: {
+          position: "bottom",
+          labels: {
+            boxWidth: 12,
+            padding: 16,
+            font: { size: 11, family: "Geist Mono, ui-monospace, monospace" },
+            color: GARY.ink2,
+          },
+        },
+        tooltip: {
+          backgroundColor: GARY.paper,
+          titleColor: GARY.ink,
+          bodyColor: GARY.ink2,
+          borderColor: GARY.ink,
+          borderWidth: 1.25,
+          padding: 10,
+          cornerRadius: 8,
+          displayColors: false,
+          titleFont: { family: "Geist, ui-sans-serif, system-ui", weight: "600", size: 13 },
+          bodyFont: { family: "Geist Mono, ui-monospace, monospace", size: 12 },
+          callbacks: { label: (ctx) => `${ctx.dataset.label} : ${fmt(ctx.parsed.y)}` },
+        },
       },
       scales: {
         y: {
           beginAtZero: true,
-          ticks: { callback: (v) => fmt(v) },
-          grid: { color: "rgba(0,0,0,0.05)" },
+          ticks: {
+            callback: (v) => fmt(v),
+            font: { family: "Geist Mono, ui-monospace, monospace", size: 11 },
+            color: GARY.ink3,
+          },
+          grid: { color: "rgba(13,27,42,0.06)" },
+          border: { color: GARY.ink, width: 1.25 },
         },
-        x: { grid: { display: false } },
+        x: {
+          ticks: {
+            font: { family: "Geist Mono, ui-monospace, monospace", size: 11 },
+            color: GARY.ink3,
+          },
+          grid: { display: false },
+          border: { color: GARY.ink, width: 1.25 },
+        },
       },
     },
   });
