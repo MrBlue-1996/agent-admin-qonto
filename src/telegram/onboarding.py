@@ -107,6 +107,19 @@ async def activate_tenant_on_proxy_connect(session: AsyncSession, tenant_id_str:
         text="Connecte ! Ton proxy Qonto est operationnel. Envoie-moi ton premier vocal.",
     )
 
+    # Mention du dashboard dès l'activation : on présente l'outil maintenant
+    # plutôt que d'attendre que le user le découvre tout seul.
+    dashboard_url = settings.dashboard_base_url or "https://dashboard.bot.yannick.tech"
+    await bot.send_message(
+        chat_id=user.telegram_user_id,
+        text=(
+            "Astuce : tu peux aussi consulter ton dashboard analytique sur "
+            f"{dashboard_url}\n"
+            "Tape /dashboard pour recevoir un lien de connexion sécurisé "
+            "(valable 5 minutes)."
+        ),
+    )
+
     if await should_prompt_profile(session, tenant_uuid):
         await bot.send_message(chat_id=user.telegram_user_id, text=PROFILE_PROMPT)
 

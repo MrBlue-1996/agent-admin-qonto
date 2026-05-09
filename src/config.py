@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     webhook_base_url: str = ""
     railway_template_url: str = ""
     dashboard_base_url: str = ""
+    # Email — utilisé pour le fallback magic link sur la page login dashboard.
+    # Si non configuré, le sender retombe en mode "log-only" : le lien est juste
+    # logué côté serveur, pas envoyé. Pratique en dev et avant de finaliser le
+    # setup DNS du sender en prod.
+    resend_api_key: str = ""
+    email_from_address: str = ""
 
 
 settings = Settings()

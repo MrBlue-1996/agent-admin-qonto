@@ -7,10 +7,36 @@
     Pour te connecter, tape <code class="bg-slate-100 px-2 py-0.5 rounded">/dashboard</code>
     dans Telegram (ou WhatsApp prochainement). Tu recevras un lien sécurisé valable 5 minutes.
   </p>
+
   {% if error == "invalid_token" %}
-    <div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-4 py-3 text-sm">
-      Ce lien n'est plus valide (expiré ou déjà utilisé). Demande un nouveau lien dans Telegram.
+    <div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-lg px-4 py-3 text-sm mb-4">
+      Ce lien n'est plus valide (expiré ou déjà utilisé). Demande un nouveau lien.
     </div>
   {% endif %}
+
+  {% if sent %}
+    <div class="bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-lg px-4 py-3 text-sm mb-4">
+      Si cet email correspond à un compte, un lien de connexion vient d'être envoyé.
+      Vérifie ta boîte (et tes spams). Le lien est valable 5 minutes.
+    </div>
+  {% endif %}
+
+  <details class="mt-6 border-t border-slate-200 pt-4">
+    <summary class="cursor-pointer text-sm text-slate-600 hover:text-slate-900 select-none">
+      Je n'ai pas accès à mon chat
+    </summary>
+    <form method="post" action="login/email" class="mt-4 space-y-3">
+      <p class="text-xs text-slate-500">
+        Saisis l'email de ton abonnement Stripe — on t'enverra un lien de connexion par email.
+      </p>
+      <input type="email" name="email" required
+             placeholder="ton@email.fr"
+             class="w-full text-sm border border-slate-300 rounded-md px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-slate-400">
+      <button type="submit"
+              class="w-full bg-slate-900 text-white rounded-md px-4 py-2 text-sm hover:bg-slate-800">
+        Recevoir un lien par email
+      </button>
+    </form>
+  </details>
 </div>
 {% endblock %}
