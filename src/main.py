@@ -19,13 +19,15 @@ logger = logging.getLogger(__name__)
 
 bot_app = None
 _health_check_task = None
+_dashboard_resync_task = None
+_monthly_recap_task = None
 
 limiter = Limiter(key_func=get_remote_address)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    global bot_app, _health_check_task
+    global bot_app, _health_check_task, _dashboard_resync_task, _monthly_recap_task
 
     logging.basicConfig(
         level=settings.log_level.upper(),
@@ -44,14 +46,20 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     _health_check_task = asyncio.create_task(health_check_loop())
 
+    from src.dashboard.cron import daily_full_resync_loop, monthly_recap_loop
+
+    _dashboard_resync_task = asyncio.create_task(daily_full_resync_loop())
+    _monthly_recap_task = asyncio.create_task(monthly_recap_loop())
+
     yield
 
-    if _health_check_task is not None:
-        _health_check_task.cancel()
-        try:
-            await _health_check_task
-        except asyncio.CancelledError:
-            pass
+    for task in (_health_check_task, _dashboard_resync_task, _monthly_recap_task):
+        if task is not None:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
 
     if bot_app is not None:
         await bot_app.shutdown()

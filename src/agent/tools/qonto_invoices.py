@@ -7,11 +7,27 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.dashboard.sync import fire_and_forget_sync_invoice
 from src.models.client_context import ClientContext
 from src.websocket.protocol import WSCommand
 from src.websocket.server import ws_manager
 
 logger = logging.getLogger(__name__)
+
+
+def _extract_invoice_id(response_data: dict | None) -> str | None:
+    """Extrait l'ID de la facture depuis le payload renvoyé par Qonto.
+    Qonto wrappe la facture dans `client_invoice` pour les créations/mises à jour.
+    """
+    if not response_data:
+        return None
+    invoice = response_data.get("client_invoice") if isinstance(response_data, dict) else None
+    if isinstance(invoice, dict):
+        invoice_id = invoice.get("id")
+        if invoice_id:
+            return str(invoice_id)
+    return None
+
 
 _DEDUP_WINDOW = timedelta(minutes=10)
 
@@ -88,6 +104,7 @@ async def qonto_create_invoice(
     response = await ws_manager.send_command(tenant_id, command)
     if response.error:
         return {"error": response.error}
+    fire_and_forget_sync_invoice(tenant_id, _extract_invoice_id(response.data))
     return response.data
 
 
@@ -105,6 +122,7 @@ async def qonto_update_invoice(tenant_id: str, invoice_id: str, update_data: dic
     response = await ws_manager.send_command(tenant_id, command)
     if response.error:
         return {"error": response.error}
+    fire_and_forget_sync_invoice(tenant_id, invoice_id)
     return response.data
 
 
@@ -121,6 +139,7 @@ async def qonto_finalize_invoice(tenant_id: str, invoice_id: str) -> dict:
     response = await ws_manager.send_command(tenant_id, command)
     if response.error:
         return {"error": response.error}
+    fire_and_forget_sync_invoice(tenant_id, invoice_id)
     return response.data
 
 
@@ -146,6 +165,7 @@ async def qonto_send_invoice(tenant_id: str, invoice_id: str, send_data: dict) -
     response = await ws_manager.send_command(tenant_id, command)
     if response.error:
         return {"error": response.error}
+    fire_and_forget_sync_invoice(tenant_id, invoice_id)
     return response.data
 
 
@@ -172,6 +192,7 @@ async def qonto_mark_invoice_paid(tenant_id: str, invoice_id: str) -> dict:
     response = await ws_manager.send_command(tenant_id, command)
     if response.error:
         return {"error": response.error}
+    fire_and_forget_sync_invoice(tenant_id, invoice_id)
     return response.data
 
 
@@ -189,4 +210,5 @@ async def qonto_cancel_invoice(tenant_id: str, invoice_id: str) -> dict:
     response = await ws_manager.send_command(tenant_id, command)
     if response.error:
         return {"error": response.error}
+    fire_and_forget_sync_invoice(tenant_id, invoice_id)
     return response.data
