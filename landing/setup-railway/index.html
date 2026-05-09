@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Configurer ton proxy Qonto sur Railway — Gary</title>
-<meta name="description" content="Guide pas-à-pas pour déployer ton proxy Qonto sur Railway en 5 minutes. Aucune compétence technique requise." />
+<title>Configurer votre proxy Qonto sur Railway — Gary</title>
+<meta name="description" content="Guide pas-à-pas pour déployer votre proxy Qonto sur Railway en 5 minutes. Aucune compétence technique requise." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&family=Caveat:wght@500;700&display=swap" rel="stylesheet" />
@@ -333,15 +333,15 @@ footer a:hover{ color: var(--ink); }
 
 <header class="hero">
   <div class="eyebrow">Guide pas-à-pas</div>
-  <h1>Configurer ton <span class="accent">proxy Qonto</span> sur Railway</h1>
+  <h1>Configurer votre <span class="accent">proxy Qonto</span> sur Railway</h1>
   <p class="hero-sub">
-    Ton proxy, c'est le petit programme qui parle à Qonto pour toi sans jamais que tes identifiants quittent ton compte.
-    Tu vas le déployer sur Railway, une plateforme web. Compte 5 à 7 minutes, du clic sur le lien Telegram à la confirmation que tout marche.
+    Votre proxy, c'est le petit programme qui parle à Qonto pour vous sans jamais que vos identifiants quittent votre compte.
+    Vous allez le déployer sur Railway, une plateforme web. Comptez 5 à 7 minutes, du clic sur le lien Telegram à la confirmation que tout marche.
   </p>
   <div class="meta-row">
     <div class="meta-pill"><span class="dot"></span>5–7 min</div>
     <div class="meta-pill cool"><span class="dot"></span>aucune compétence technique</div>
-    <div class="meta-pill warn"><span class="dot"></span>tes clés Qonto restent à toi</div>
+    <div class="meta-pill warn"><span class="dot"></span>vos clés Qonto restent chez vous</div>
   </div>
 </header>
 
@@ -349,8 +349,8 @@ footer a:hover{ color: var(--ink); }
   <div class="callout-card">
     <div class="pebble"><div class="eye l"></div><div class="eye r"></div><div class="smile"></div></div>
     <div>
-      <p><strong>Avant de commencer, prépare 2 infos depuis Qonto :</strong></p>
-      <p>Va dans <strong>Qonto → Paramètres → Intégrations & API</strong>. Tu auras besoin de ton <strong>slug d'organisation</strong> (visible en haut, format <code>nom-de-boite-1234</code>) et d'une <strong>clé API secrète</strong> (clique « Générer une clé », elle ne s'affiche qu'une fois — copie-la quelque part).</p>
+      <p><strong>Avant de commencer, préparez 2 infos depuis Qonto :</strong></p>
+      <p>Allez dans <strong>Qonto → Paramètres → Intégrations & API</strong>. Vous aurez besoin de votre <strong>slug d'organisation</strong> (visible en haut, format <code>nom-de-boite-1234</code>) et d'une <strong>clé API secrète</strong> (cliquez « Générer une clé », elle ne s'affiche qu'une fois — copiez-la quelque part).</p>
     </div>
   </div>
 </section>
@@ -362,19 +362,19 @@ footer a:hover{ color: var(--ink); }
     <div class="step-head">
       <div class="step-num">01</div>
       <div class="step-title">
-        <h2>Clique sur le lien dans Telegram</h2>
+        <h2>Cliquez sur le lien dans Telegram</h2>
         <div class="estimated">~30 sec</div>
       </div>
     </div>
     <div class="step-body">
       <div class="step-text">
-        <p>Après ton paiement, le bot t'a envoyé un message Telegram avec un bouton <strong>« Déployer mon proxy Qonto »</strong>. Clique dessus.</p>
-        <p>Tu arrives sur Railway, sur une page qui s'appelle <strong>Deploy Virtuous-Patience</strong> (c'est juste le nom interne du template, ne t'en fais pas).</p>
+        <p>Après votre paiement, le bot vous a envoyé un message Telegram avec un bouton <strong>« Déployer mon proxy Qonto »</strong>. Cliquez dessus.</p>
+        <p>Vous arrivez sur Railway, sur une page qui s'appelle <strong>Deploy Virtuous-Patience</strong> (c'est juste le nom interne du template, ne vous en faites pas).</p>
       </div>
       <div class="shots">
         <figure class="shot">
           <img src="/setup-railway/img/02-deploy-public.png" alt="Page d'accueil du template Railway avec bouton Deploy Now" />
-          <figcaption class="shot-cap">La page d'arrivée — clique « Deploy Now » en haut à droite.</figcaption>
+          <figcaption class="shot-cap">La page d'arrivée — cliquez « Deploy Now » en haut à droite.</figcaption>
         </figure>
       </div>
     </div>
@@ -385,18 +385,18 @@ footer a:hover{ color: var(--ink); }
     <div class="step-head">
       <div class="step-num">02</div>
       <div class="step-title">
-        <h2>Connecte-toi à Railway</h2>
+        <h2>Connectez-vous à Railway</h2>
         <div class="estimated">~1 min</div>
       </div>
     </div>
     <div class="step-body">
       <div class="step-text">
-        <p>Une fenêtre s'ouvre pour te demander de te connecter. Tu as deux choix :</p>
+        <p>Une fenêtre s'ouvre pour vous demander de vous connecter. Vous avez deux choix :</p>
         <ul>
-          <li><strong>Continue with GitHub</strong> — le plus rapide si tu as déjà un compte GitHub</li>
-          <li><strong>Log in using email</strong> — sinon, clique le petit lien en bas pour utiliser ton email ou Google</li>
+          <li><strong>Continue with GitHub</strong> — le plus rapide si vous avez déjà un compte GitHub</li>
+          <li><strong>Log in using email</strong> — sinon, cliquez le petit lien en bas pour utiliser votre email ou Google</li>
         </ul>
-        <p>Si tu n'as jamais utilisé Railway, ton compte sera créé automatiquement à la première connexion. Tu obtiens 30 jours d'essai gratuit (~5 €).</p>
+        <p>Si vous n'avez jamais utilisé Railway, votre compte sera créé automatiquement à la première connexion. Vous obtenez 30 jours d'essai gratuit (~5 €).</p>
       </div>
       <div class="shots">
         <figure class="shot">
@@ -410,8 +410,8 @@ footer a:hover{ color: var(--ink); }
       </div>
       <div class="tip">
         <div>
-          <strong>Si tu n'as pas de GitHub</strong>
-          Pas grave, l'email marche aussi bien. Railway ne te demandera pas de carte bancaire pour l'essai.
+          <strong>Si vous n'avez pas de GitHub</strong>
+          Pas grave, l'email marche aussi bien. Railway ne vous demandera pas de carte bancaire pour l'essai.
         </div>
       </div>
     </div>
@@ -422,14 +422,14 @@ footer a:hover{ color: var(--ink); }
     <div class="step-head">
       <div class="step-num">03</div>
       <div class="step-title">
-        <h2>Accepte les conditions de Railway</h2>
+        <h2>Acceptez les conditions de Railway</h2>
         <div class="estimated">~30 sec</div>
       </div>
     </div>
     <div class="step-body">
       <div class="step-text">
-        <p>Première étape : <strong>Privacy and Data Policy</strong>. C'est la politique de confidentialité standard. Lis si tu veux, puis clique <strong>« I agree with Railway's Terms of Service »</strong> en bas.</p>
-        <p>Deuxième étape : <strong>Fair Use Policy</strong>. C'est la liste des choses interdites sur Railway (cryptominage, spam, etc.). Tu n'es pas concerné, clique <strong>« I will not deploy any of that »</strong> (ça veut dire « je ne ferai aucune de ces choses »).</p>
+        <p>Première étape : <strong>Privacy and Data Policy</strong>. C'est la politique de confidentialité standard. Lisez si vous voulez, puis cliquez <strong>« I agree with Railway's Terms of Service »</strong> en bas.</p>
+        <p>Deuxième étape : <strong>Fair Use Policy</strong>. C'est la liste des choses interdites sur Railway (cryptominage, spam, etc.). Vous n'êtes pas concerné, cliquez <strong>« I will not deploy any of that »</strong> (ça veut dire « je ne ferai aucune de ces choses »).</p>
       </div>
       <div class="shots">
         <figure class="shot">
@@ -449,40 +449,40 @@ footer a:hover{ color: var(--ink); }
     <div class="step-head">
       <div class="step-num">04</div>
       <div class="step-title">
-        <h2>Saisis tes identifiants Qonto</h2>
+        <h2>Saisissez vos identifiants Qonto</h2>
         <div class="estimated">~2 min</div>
       </div>
     </div>
     <div class="step-body">
       <div class="step-text">
-        <p>Tu reviens sur la page <strong>Deploy Virtuous-Patience</strong>, mais cette fois connecté. Tu vois un service <code>agent-admin-qonto</code> avec un bouton <strong>« Configure »</strong>.</p>
-        <p>Clique <strong>« Configure »</strong>. Une modale s'ouvre avec 4 champs :</p>
+        <p>Vous revenez sur la page <strong>Deploy Virtuous-Patience</strong>, mais cette fois connecté. Vous voyez un service <code>agent-admin-qonto</code> avec un bouton <strong>« Configure »</strong>.</p>
+        <p>Cliquez <strong>« Configure »</strong>. Une modale s'ouvre avec 4 champs :</p>
         <ul>
-          <li><code>SHARED_TOKEN</code> — <strong>déjà rempli</strong>, ne touche pas. C'est le mot de passe entre Gary et ton proxy.</li>
-          <li><code>CENTRAL_WS_URL</code> — <strong>déjà rempli</strong>, ne touche pas. C'est l'adresse de Gary.</li>
-          <li><code>QONTO_SECRET_KEY</code> — <strong>à toi de remplir</strong>. Colle ta clé API secrète Qonto.</li>
-          <li><code>QONTO_ORGANIZATION_SLUG</code> — <strong>à toi de remplir</strong>. Colle ton slug d'organisation.</li>
+          <li><code>SHARED_TOKEN</code> — <strong>déjà rempli</strong>, ne touchez pas. C'est le mot de passe entre Gary et votre proxy.</li>
+          <li><code>CENTRAL_WS_URL</code> — <strong>déjà rempli</strong>, ne touchez pas. C'est l'adresse de Gary.</li>
+          <li><code>QONTO_SECRET_KEY</code> — <strong>à vous de remplir</strong>. Collez votre clé API secrète Qonto.</li>
+          <li><code>QONTO_ORGANIZATION_SLUG</code> — <strong>à vous de remplir</strong>. Collez votre slug d'organisation.</li>
         </ul>
-        <p>Une fois les 2 champs Qonto remplis, le bouton <strong>« Save Config »</strong> en bas devient cliquable. Clique-le.</p>
+        <p>Une fois les 2 champs Qonto remplis, le bouton <strong>« Save Config »</strong> en bas devient cliquable. Cliquez-le.</p>
       </div>
       <div class="shots">
         <figure class="shot">
           <img src="/setup-railway/img/07-deploy-form.png" alt="Page de déploiement avec service à configurer" />
-          <figcaption class="shot-cap">Le service est listé — clique « Configure » à droite.</figcaption>
+          <figcaption class="shot-cap">Le service est listé — cliquez « Configure » à droite.</figcaption>
         </figure>
         <figure class="shot">
           <img src="/setup-railway/img/08-configure-empty.png" alt="Modale Configure avec les 2 premiers champs pré-remplis" />
-          <figcaption class="shot-cap">SHARED_TOKEN et CENTRAL_WS_URL sont déjà là. Les 2 champs Qonto sont à toi.</figcaption>
+          <figcaption class="shot-cap">SHARED_TOKEN et CENTRAL_WS_URL sont déjà là. Les 2 champs Qonto sont à vous.</figcaption>
         </figure>
         <figure class="shot">
           <img src="/setup-railway/img/09-configure-filled.png" alt="Modale Configure avec les 4 champs remplis et statut Ready" />
-          <figcaption class="shot-cap">Une fois tout rempli, statut « Ready to be deployed ». Clique Save Config.</figcaption>
+          <figcaption class="shot-cap">Une fois tout rempli, statut « Ready to be deployed ». Cliquez Save Config.</figcaption>
         </figure>
       </div>
       <div class="tip warn">
         <div>
-          <strong>Tes clés ne sortent pas de Railway</strong>
-          Gary ne voit jamais ta clé API Qonto — elle reste dans ton service Railway. C'est tout l'intérêt du proxy.
+          <strong>Vos clés ne sortent pas de Railway</strong>
+          Gary ne voit jamais votre clé API Qonto — elle reste dans votre service Railway. C'est tout l'intérêt du proxy.
         </div>
       </div>
     </div>
@@ -493,24 +493,24 @@ footer a:hover{ color: var(--ink); }
     <div class="step-head">
       <div class="step-num">05</div>
       <div class="step-title">
-        <h2>Lance le déploiement</h2>
+        <h2>Lancez le déploiement</h2>
         <div class="estimated">~2 min de patience</div>
       </div>
     </div>
     <div class="step-body">
       <div class="step-text">
         <p>Le bouton <strong>« Configure »</strong> est passé en <strong>« Ready to be deployed »</strong> avec une coche verte. Le grand bouton violet <strong>« Deploy »</strong> en bas devient cliquable.</p>
-        <p>Clique <strong>« Deploy »</strong>. Railway commence à construire ton proxy (statut <em>Building</em>). Patiente 1 à 2 minutes, le temps que la machine soit prête.</p>
-        <p>Quand c'est fini, tu verras <strong>« Deployment successful »</strong> et le statut passe à <strong>« Active »</strong> en vert.</p>
+        <p>Cliquez <strong>« Deploy »</strong>. Railway commence à construire votre proxy (statut <em>Building</em>). Patientez 1 à 2 minutes, le temps que la machine soit prête.</p>
+        <p>Quand c'est fini, vous verrez <strong>« Deployment successful »</strong> et le statut passe à <strong>« Active »</strong> en vert.</p>
       </div>
       <div class="shots">
         <figure class="shot">
           <img src="/setup-railway/img/10-ready-to-deploy.png" alt="Service prêt à être déployé, bouton Deploy actif" />
-          <figcaption class="shot-cap">« Ready to be deployed » — clique le grand bouton Deploy.</figcaption>
+          <figcaption class="shot-cap">« Ready to be deployed » — cliquez le grand bouton Deploy.</figcaption>
         </figure>
         <figure class="shot">
           <img src="/setup-railway/img/11-building.png" alt="Build Railway en cours, status Building" />
-          <figcaption class="shot-cap">Pendant le build (~1–2 min) — tu peux laisser cette page ouverte ou la fermer.</figcaption>
+          <figcaption class="shot-cap">Pendant le build (~1–2 min) — vous pouvez laisser cette page ouverte ou la fermer.</figcaption>
         </figure>
         <figure class="shot">
           <img src="/setup-railway/img/12-deployed-success.png" alt="Déploiement Railway terminé avec succès, status Active" />
@@ -525,15 +525,15 @@ footer a:hover{ color: var(--ink); }
     <div class="step-head">
       <div class="step-num">06</div>
       <div class="step-title">
-        <h2>Vérifie sur Telegram</h2>
+        <h2>Vérifiez sur Telegram</h2>
         <div class="estimated">~10 sec</div>
       </div>
     </div>
     <div class="step-body">
       <div class="step-text">
-        <p>Dès que ton proxy est en ligne, Gary le détecte automatiquement et t'envoie un message Telegram :</p>
+        <p>Dès que votre proxy est en ligne, Gary le détecte automatiquement et vous envoie un message Telegram :</p>
         <p style="font-family: var(--hand); font-size: 22px; color: var(--cool); margin: 14px 0;">« Connecté ! Ton proxy Qonto est opérationnel. Envoie-moi ton premier vocal. »</p>
-        <p>Tu peux maintenant lui envoyer un vocal du genre <em>« crée un devis de 300 € pour Maison Kira »</em>. Il s'occupera du reste.</p>
+        <p>Vous pouvez maintenant lui envoyer un vocal du genre <em>« crée un devis de 300 € pour Maison Kira »</em>. Il s'occupera du reste.</p>
       </div>
       <div class="shots">
         <figure class="shot">
@@ -552,23 +552,23 @@ footer a:hover{ color: var(--ink); }
   <div class="faq-list">
     <div class="faq">
       <h3>Le bot ne m'envoie pas « Connecté ! »</h3>
-      <p>Dans 9 cas sur 10, c'est tes credentials Qonto qui sont erronés. Retourne dans ton service Railway → onglet <strong>Variables</strong>, vérifie <code>QONTO_ORGANIZATION_SLUG</code> et <code>QONTO_SECRET_KEY</code>. Ensuite, onglet <strong>Deployments</strong> → clique <em>Redeploy</em> sur le dernier déploiement.</p>
+      <p>Dans 9 cas sur 10, ce sont vos credentials Qonto qui sont erronés. Retournez dans votre service Railway → onglet <strong>Variables</strong>, vérifiez <code>QONTO_ORGANIZATION_SLUG</code> et <code>QONTO_SECRET_KEY</code>. Ensuite, onglet <strong>Deployments</strong> → cliquez <em>Redeploy</em> sur le dernier déploiement.</p>
     </div>
     <div class="faq">
       <h3>Comment retrouver mon slug Qonto ?</h3>
-      <p>Connecte-toi à Qonto → <strong>Paramètres → Intégrations & API</strong>. Le slug est en haut de la page, format <code>nom-de-ta-boite-1234</code>. Pas d'espace, pas de majuscule.</p>
+      <p>Connectez-vous à Qonto → <strong>Paramètres → Intégrations & API</strong>. Le slug est en haut de la page, format <code>nom-de-votre-boite-1234</code>. Pas d'espace, pas de majuscule.</p>
     </div>
     <div class="faq">
       <h3>J'ai perdu ma clé API secrète Qonto</h3>
-      <p>Pas grave. Dans Qonto → Paramètres → Intégrations & API, supprime l'ancienne et génère-en une nouvelle. Mets-la à jour dans Railway (onglet Variables) et redéploie.</p>
+      <p>Pas grave. Dans Qonto → Paramètres → Intégrations & API, supprimez l'ancienne et générez-en une nouvelle. Mettez-la à jour dans Railway (onglet Variables) et redéployez.</p>
     </div>
     <div class="faq">
       <h3>Railway me parle de carte bancaire au bout de 30 jours</h3>
-      <p>Normal — l'essai gratuit dure 30 jours. Tu paieras Railway directement (~5 €/mois pour le proxy). Cet hébergement est à toi, pas à Gary.</p>
+      <p>Normal — l'essai gratuit dure 30 jours. Vous paierez Railway directement (~5 €/mois pour le proxy). Cet hébergement est à vous, pas à Gary.</p>
     </div>
     <div class="faq">
       <h3>Je préfère qu'on m'aide en direct</h3>
-      <p>Écris au bot Telegram avec ton blocage exact (par exemple : « je suis bloqué à l'étape 4 »). Quelqu'un te répondra rapidement.</p>
+      <p>Écrivez au bot Telegram avec votre blocage exact (par exemple : « je suis bloqué à l'étape 4 »). Quelqu'un vous répondra rapidement.</p>
     </div>
   </div>
 </section>
@@ -576,8 +576,8 @@ footer a:hover{ color: var(--ink); }
 <section class="outro">
   <div class="outro-card">
     <div>
-      <h2>Tu es prêt à utiliser Gary 🎉</h2>
-      <p>Envoie-lui ton premier vocal sur Telegram pour créer un devis ou consulter ton solde.</p>
+      <h2>Vous êtes prêt à utiliser Gary 🎉</h2>
+      <p>Envoyez-lui votre premier vocal sur Telegram pour créer un devis ou consulter votre solde.</p>
     </div>
     <a href="https://t.me/mon_agent_qonto_bot" class="btn">Ouvrir Telegram</a>
   </div>
