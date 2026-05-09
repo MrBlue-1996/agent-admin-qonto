@@ -24,6 +24,7 @@ from src.dashboard.auth import (
     delete_session,
     verify_session,
 )
+from src.dashboard.email_login import send_magic_link_via_email
 from src.dashboard.invoices import (
     ALLOWED_STATUS_FILTERS,
     list_clients_for_filter,
@@ -41,6 +42,7 @@ from src.dashboard.kpis import (
 )
 from src.dashboard.sync import sync_full
 from src.db import async_session_factory, get_db
+from src.email.sender import get_email_sender
 from src.models.dashboard import (
     DashboardSettings,
     DashboardSyncState,
@@ -416,16 +418,37 @@ async def dashboard_reglages_save(
 
 
 @router.get("/login", response_class=HTMLResponse)
-async def dashboard_login(request: Request, error: str | None = None) -> Response:
-    """Page de login. Tranche 1a : juste un message expliquant comment se connecter.
+async def dashboard_login(
+    request: Request,
+    error: str | None = None,
+    sent: int | None = None,
+) -> Response:
+    """Page de login. Affiche le canal Telegram principal + le fallback email.
 
-    Le fallback email magique sera ajouté en tranche 6.
+    `?sent=1` après un POST /login/email réussi → on affiche le message
+    « si l'email correspond à un compte, un lien vient d'être envoyé ».
     """
     return templates.TemplateResponse(
         request,
         "login.html",
-        {"error": error},
+        {"error": error, "sent": bool(sent)},
     )
+
+
+@router.post("/login/email")
+async def dashboard_login_email(
+    email: str = Form(...),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Envoie un magic link à l'email saisi (s'il correspond à un compte Stripe).
+
+    Anti-énumération : on redirige toujours vers `/login?sent=1`, qu'on ait
+    trouvé un compte ou pas. Pas de leak « cet email existe ».
+    """
+    sender = get_email_sender()
+    sent_count = await send_magic_link_via_email(db, email, sender)
+    logger.info("dashboard_login_email: sent=%d for email=%s", sent_count, email)
+    return RedirectResponse(url="login?sent=1", status_code=303)
 
 
 @router.get("/logout")
