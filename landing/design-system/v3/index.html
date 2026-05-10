@@ -1,0 +1,1429 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Gary — Design System v3</title>
+<meta name="description" content="Source de vérité visuelle pour Gary, l'assistant Qonto sur Telegram." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800;900&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="icon" type="image/svg+xml" href="mark-gary.svg" />
+
+<!-- ── Tokens (inline copy of tokens.css for standalone preview) ── -->
+<style>
+:root {
+  --bg:        oklch(98.5% 0.004 95);
+  --bg-2:      oklch(96% 0.006 95);
+  --paper:     oklch(99.5% 0.002 95);
+  --ink:       oklch(22% 0.025 265);
+  --ink-2:     oklch(45% 0.015 265);
+  --ink-3:     oklch(62% 0.012 265);
+  --ink-4:     oklch(78% 0.008 265);
+  --line:      oklch(92% 0.006 200);
+  --line-2:    oklch(88% 0.008 200);
+  --mint:      oklch(60% 0.16 165);
+  --mint-deep: oklch(48% 0.15 165);
+  --mint-soft: oklch(72% 0.13 165);
+  --mint-tint: oklch(95% 0.04 165);
+  --mint-ink:  oklch(28% 0.08 165);
+  --indigo:      oklch(38% 0.12 265);
+  --indigo-deep: oklch(28% 0.10 265);
+  --indigo-tint: oklch(94% 0.03 265);
+  --good:      var(--mint);
+  --good-tint: var(--mint-tint);
+  --warn:      oklch(72% 0.14 75);
+  --warn-tint: oklch(95% 0.05 75);
+  --bad:       oklch(58% 0.19 25);
+  --bad-tint:  oklch(95% 0.04 25);
+  --info:      oklch(60% 0.14 230);
+  --info-tint: oklch(95% 0.04 230);
+  --selection-bg: oklch(85% 0.10 165);
+  --selection-fg: var(--ink);
+  --focus-ring:   oklch(60% 0.16 165 / 0.35);
+  --font-sans:    "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono:    "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --t-xs: 12px; --t-sm: 14px; --t-body: 16px; --t-lead: 19px;
+  --t-h4: 19px; --t-h3: 24px; --t-h2: 30px; --t-h1: 38px;
+  --t-display-m: 48px; --t-display-l: 60px; --t-display-xl: 76px;
+  --track-display: -0.04em; --track-h: -0.025em; --track-h-sub: -0.015em;
+  --track-body: 0; --track-mono-up: 0.06em;
+  --lh-display: 1.05; --lh-h: 1.15; --lh-h-sub: 1.25;
+  --lh-lead: 1.5; --lh-body: 1.55; --lh-tight: 1.3;
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px;
+  --s-6: 32px; --s-7: 48px; --s-8: 64px; --s-9: 96px; --s-10: 128px;
+  --r-1: 6px; --r-2: 10px; --r-3: 16px; --r-4: 24px; --r-pill: 999px;
+  --elev-1: 0 1px 2px oklch(22% 0.025 265 / 0.05), 0 1px 1px oklch(22% 0.025 265 / 0.03);
+  --elev-2: 0 4px 8px -2px oklch(22% 0.025 265 / 0.06), 0 1px 2px oklch(22% 0.025 265 / 0.04);
+  --elev-3: 0 12px 24px -8px oklch(22% 0.025 265 / 0.08), 0 4px 8px -4px oklch(22% 0.025 265 / 0.04);
+  --elev-4: 0 32px 64px -16px oklch(22% 0.025 265 / 0.12), 0 8px 16px -8px oklch(22% 0.025 265 / 0.06);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in:  cubic-bezier(0.64, 0, 0.78, 0);
+  --dur-1: 120ms; --dur-2: 200ms; --dur-3: 400ms;
+  --container: 1240px; --container-prose: 68ch;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-1: 0ms; --dur-2: 0ms; --dur-3: 0ms; }
+}
+</style>
+
+<!-- ── Components (inline copy of components.css) ── -->
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-feature-settings: "ss01", "cv11"; font-size: var(--t-body); line-height: var(--lh-body); }
+::selection { background: var(--selection-bg); color: var(--selection-fg); }
+a { color: inherit; text-decoration: none; }
+img, svg, video { display: block; max-width: 100%; }
+
+.g-display-xl { font-family: var(--font-sans); font-size: var(--t-display-xl); line-height: var(--lh-display); letter-spacing: var(--track-display); font-weight: 800; }
+.g-display-l  { font-family: var(--font-sans); font-size: var(--t-display-l);  line-height: var(--lh-display); letter-spacing: var(--track-display); font-weight: 800; }
+.g-display-m  { font-family: var(--font-sans); font-size: var(--t-display-m);  line-height: 1.08; letter-spacing: var(--track-display); font-weight: 700; }
+.g-h1 { font-size: var(--t-h1); line-height: var(--lh-h); letter-spacing: var(--track-h); font-weight: 700; margin: 0; }
+.g-h2 { font-size: var(--t-h2); line-height: 1.2; letter-spacing: var(--track-h); font-weight: 700; margin: 0; }
+.g-h3 { font-size: var(--t-h3); line-height: var(--lh-h-sub); letter-spacing: var(--track-h-sub); font-weight: 600; margin: 0; }
+.g-h4 { font-size: var(--t-h4); line-height: var(--lh-tight); letter-spacing: var(--track-h-sub); font-weight: 600; margin: 0; }
+.g-lead { font-size: var(--t-lead); line-height: var(--lh-lead); color: var(--ink-2); max-width: 60ch; }
+.g-body { font-size: var(--t-body); line-height: var(--lh-body); color: var(--ink-2); max-width: 70ch; }
+.g-sm { font-size: var(--t-sm); line-height: 1.5; }
+.g-xs { font-size: var(--t-xs); line-height: 1.5; color: var(--ink-3); }
+.g-mono { font-family: var(--font-mono); font-feature-settings: "ss01"; }
+.g-label { font-family: var(--font-mono); font-size: 11px; letter-spacing: var(--track-mono-up); text-transform: uppercase; color: var(--ink-3); font-weight: 500; }
+.g-prose { max-width: var(--container-prose); }
+.g-prose p + p { margin-top: var(--s-3); }
+.g-em { font-style: italic; font-weight: 500; color: var(--ink); }
+
+.g-container { max-width: var(--container); margin: 0 auto; padding-inline: var(--s-5); }
+@media (min-width: 720px) { .g-container { padding-inline: var(--s-6); } }
+@media (min-width: 1024px) { .g-container { padding-inline: var(--s-7); } }
+.g-section { padding-block: var(--s-9); }
+.g-divider { height: 1px; background: var(--line); border: none; margin: 0; }
+.g-stack-1 > * + * { margin-top: var(--s-1); }
+.g-stack-2 > * + * { margin-top: var(--s-2); }
+.g-stack-3 > * + * { margin-top: var(--s-3); }
+.g-stack-4 > * + * { margin-top: var(--s-4); }
+.g-stack-5 > * + * { margin-top: var(--s-5); }
+.g-stack-6 > * + * { margin-top: var(--s-6); }
+.g-row { display: flex; gap: var(--s-3); flex-wrap: wrap; align-items: center; }
+
+.g-btn {
+  --bg-c: var(--paper); --bd-c: var(--line-2); --fg-c: var(--ink); --shadow: var(--elev-1);
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+  font-family: var(--font-sans); font-size: var(--t-sm); font-weight: 600;
+  line-height: 1; letter-spacing: -0.01em;
+  padding: 11px 16px; border-radius: var(--r-2);
+  border: 1px solid var(--bd-c); background: var(--bg-c); color: var(--fg-c);
+  box-shadow: var(--shadow); cursor: pointer;
+  transition: background var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out), transform var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+  white-space: nowrap;
+}
+.g-btn:hover { transform: translateY(-0.5px); box-shadow: var(--elev-2); }
+.g-btn:active { transform: translateY(0.5px); box-shadow: var(--elev-1); }
+.g-btn:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.g-btn:disabled, .g-btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; transform: none; }
+.g-btn--sm { padding: 8px 12px; font-size: 13px; border-radius: var(--r-1); }
+.g-btn--lg { padding: 14px 20px; font-size: var(--t-body); }
+.g-btn--primary { --bg-c: var(--mint); --bd-c: var(--mint); --fg-c: oklch(99% 0.01 165); --shadow: 0 1px 2px oklch(48% 0.15 165 / 0.20), inset 0 1px 0 oklch(72% 0.13 165 / 0.4); }
+.g-btn--primary:hover { --bg-c: var(--mint-deep); --bd-c: var(--mint-deep); box-shadow: 0 4px 12px -2px oklch(48% 0.15 165 / 0.30), inset 0 1px 0 oklch(72% 0.13 165 / 0.4); }
+.g-btn--secondary:hover { --bd-c: var(--ink-3); --bg-c: var(--bg); }
+.g-btn--tertiary { --bg-c: transparent; --bd-c: transparent; --fg-c: var(--ink); --shadow: none; padding-inline: 4px; }
+.g-btn--tertiary:hover { --fg-c: var(--mint-deep); transform: none; box-shadow: none; }
+.g-btn--destructive { --bg-c: var(--paper); --bd-c: var(--bad); --fg-c: var(--bad); }
+.g-btn--destructive:hover { --bg-c: var(--bad-tint); }
+.g-btn[data-loading="true"] { color: transparent; pointer-events: none; position: relative; }
+.g-btn[data-loading="true"]::after { content: ""; position: absolute; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: g-spin 0.7s linear infinite; color: var(--ink-2); }
+.g-btn--primary[data-loading="true"]::after { color: oklch(99% 0.01 165); }
+.g-btn .g-arrow { transition: transform var(--dur-2) var(--ease-out); }
+.g-btn:hover .g-arrow { transform: translateX(3px); }
+
+.g-input, .g-textarea, .g-select { display: block; width: 100%; font-family: var(--font-sans); font-size: var(--t-body); line-height: 1.5; color: var(--ink); background: var(--paper); border: 1px solid var(--line-2); border-radius: var(--r-2); padding: 10px 14px; box-shadow: var(--elev-1); transition: border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out); }
+.g-input::placeholder, .g-textarea::placeholder { color: var(--ink-4); }
+.g-input:hover, .g-textarea:hover, .g-select:hover { border-color: var(--ink-3); }
+.g-input:focus, .g-textarea:focus, .g-select:focus { outline: none; border-color: var(--mint); box-shadow: 0 0 0 3px var(--focus-ring); }
+.g-input[aria-invalid="true"], .g-textarea[aria-invalid="true"] { border-color: var(--bad); }
+.g-input[aria-invalid="true"]:focus, .g-textarea[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px oklch(58% 0.19 25 / 0.25); }
+.g-textarea { resize: vertical; min-height: 96px; line-height: var(--lh-body); }
+.g-field { display: flex; flex-direction: column; gap: var(--s-2); }
+.g-field-label { font-size: var(--t-sm); color: var(--ink); font-weight: 500; }
+.g-field-help { font-size: var(--t-xs); color: var(--ink-3); }
+.g-field-error { font-size: var(--t-xs); color: var(--bad); display: flex; align-items: center; gap: var(--s-1); }
+.g-input-group { display: flex; align-items: stretch; background: var(--paper); border: 1px solid var(--line-2); border-radius: var(--r-2); box-shadow: var(--elev-1); overflow: hidden; transition: border-color var(--dur-1) var(--ease-out), box-shadow var(--dur-1) var(--ease-out); }
+.g-input-group:hover { border-color: var(--ink-3); }
+.g-input-group:focus-within { border-color: var(--mint); box-shadow: 0 0 0 3px var(--focus-ring); }
+.g-input-group .g-input { border: none; box-shadow: none; background: transparent; }
+.g-input-group__addon { display: flex; align-items: center; padding: 0 12px; color: var(--ink-3); font-size: var(--t-sm); background: var(--bg-2); }
+.g-select { appearance: none; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none'><path d='M3 5.5L7 9.5L11 5.5' stroke='%2362708A' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/></svg>"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 36px; }
+
+.g-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-3); padding: var(--s-5); box-shadow: var(--elev-1); transition: box-shadow var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out); }
+.g-card--raised { box-shadow: var(--elev-2); }
+.g-card__title { font-size: var(--t-h4); font-weight: 600; letter-spacing: var(--track-h-sub); }
+.g-stat { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-3); padding: var(--s-5); display: flex; flex-direction: column; gap: var(--s-2); }
+.g-stat__context { font-size: var(--t-sm); color: var(--ink-2); }
+.g-stat__value { font-family: var(--font-mono); font-size: var(--t-h2); color: var(--ink); letter-spacing: -0.02em; line-height: 1.1; }
+.g-stat__delta { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-xs); }
+.g-stat__delta--up { color: var(--good); }
+.g-stat__delta--down { color: var(--bad); }
+.g-stat__delta--flat { color: var(--ink-3); }
+.g-list-item { display: flex; align-items: flex-start; gap: var(--s-3); padding: var(--s-4); border-bottom: 1px solid var(--line); background: var(--paper); transition: background var(--dur-1) var(--ease-out); }
+.g-list-item:hover { background: var(--bg-2); }
+.g-list-item:last-child { border-bottom: none; }
+.g-list-item__avatar { flex-shrink: 0; width: 36px; height: 36px; border-radius: var(--r-pill); background: var(--mint-tint); color: var(--mint-deep); display: flex; align-items: center; justify-content: center; }
+.g-list-item__body { flex: 1; min-width: 0; }
+.g-list-item__title { font-size: var(--t-sm); font-weight: 600; color: var(--ink); }
+.g-list-item__sub { font-size: var(--t-sm); color: var(--ink-3); margin-top: 2px; }
+.g-callout { border: 1px solid var(--line); border-radius: var(--r-3); padding: var(--s-4); background: var(--paper); display: flex; gap: var(--s-3); align-items: flex-start; }
+.g-callout__icon { flex-shrink: 0; width: 24px; height: 24px; border-radius: var(--r-pill); display: flex; align-items: center; justify-content: center; }
+.g-callout__title { font-size: var(--t-sm); font-weight: 600; color: var(--ink); margin-bottom: 2px; }
+.g-callout__body { font-size: var(--t-sm); color: var(--ink-2); line-height: 1.5; }
+.g-callout--info { background: var(--info-tint); border-color: oklch(85% 0.06 230); }
+.g-callout--info .g-callout__icon { background: var(--info); color: var(--paper); }
+.g-callout--good { background: var(--good-tint); border-color: oklch(85% 0.08 165); }
+.g-callout--good .g-callout__icon { background: var(--good); color: var(--paper); }
+.g-callout--warn { background: var(--warn-tint); border-color: oklch(86% 0.10 75); }
+.g-callout--warn .g-callout__icon { background: var(--warn); color: var(--paper); }
+.g-callout--bad { background: var(--bad-tint); border-color: oklch(85% 0.10 25); }
+.g-callout--bad .g-callout__icon { background: var(--bad); color: var(--paper); }
+
+.g-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; border-radius: var(--r-pill); font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: var(--track-mono-up); text-transform: uppercase; background: var(--bg-2); color: var(--ink-2); border: 1px solid var(--line); white-space: nowrap; }
+.g-pill__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+.g-pill--good { background: var(--good-tint); color: var(--mint-ink); border-color: oklch(85% 0.08 165); }
+.g-pill--good .g-pill__dot { background: var(--good); }
+.g-pill--info { background: var(--info-tint); color: oklch(35% 0.10 230); border-color: oklch(85% 0.06 230); }
+.g-pill--info .g-pill__dot { background: var(--info); }
+.g-pill--warn { background: var(--warn-tint); color: oklch(38% 0.12 75); border-color: oklch(86% 0.10 75); }
+.g-pill--warn .g-pill__dot { background: var(--warn); }
+.g-pill--bad { background: var(--bad-tint); color: oklch(38% 0.15 25); border-color: oklch(85% 0.10 25); }
+.g-pill--bad .g-pill__dot { background: var(--bad); }
+.g-pill--ink { background: var(--ink); color: oklch(98% 0.005 95); border-color: var(--ink); }
+.g-pill--ink .g-pill__dot { background: var(--mint-soft); }
+.g-tag { display: inline-flex; align-items: center; padding: 3px 8px; border-radius: var(--r-1); font-size: 12px; font-weight: 500; background: var(--bg-2); color: var(--ink-2); border: 1px solid var(--line); }
+.g-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-pill); font-family: var(--font-mono); font-size: 11px; font-weight: 500; background: var(--mint); color: oklch(99% 0.01 165); }
+
+.g-toast { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-3) var(--s-4); background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-3); box-shadow: var(--elev-3); max-width: 420px; }
+.g-toast__icon { flex-shrink: 0; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; }
+.g-toast__title { font-size: var(--t-sm); font-weight: 600; color: var(--ink); }
+.g-toast__body { font-size: var(--t-sm); color: var(--ink-2); margin-top: 2px; }
+.g-banner { display: flex; gap: var(--s-3); align-items: center; padding: var(--s-3) var(--s-4); border-radius: var(--r-2); font-size: var(--t-sm); border: 1px solid var(--line); background: var(--bg-2); color: var(--ink-2); }
+.g-banner--good { background: var(--good-tint); color: var(--mint-ink); border-color: oklch(85% 0.08 165); }
+.g-banner--info { background: var(--info-tint); color: oklch(35% 0.10 230); border-color: oklch(85% 0.06 230); }
+.g-banner--warn { background: var(--warn-tint); color: oklch(38% 0.12 75); border-color: oklch(86% 0.10 75); }
+.g-banner--bad { background: var(--bad-tint); color: oklch(38% 0.15 25); border-color: oklch(85% 0.10 25); }
+
+.g-topnav { display: flex; align-items: center; justify-content: space-between; padding-block: var(--s-4); gap: var(--s-5); }
+.g-topnav__brand { display: flex; align-items: center; gap: var(--s-3); }
+.g-topnav__links { display: flex; gap: var(--s-5); align-items: center; }
+.g-topnav__links a { font-size: var(--t-sm); color: var(--ink-2); transition: color var(--dur-1) var(--ease-out); }
+.g-topnav__links a:hover { color: var(--ink); }
+.g-breadcrumb { display: flex; align-items: center; gap: var(--s-2); font-family: var(--font-mono); font-size: 11px; letter-spacing: var(--track-mono-up); text-transform: uppercase; color: var(--ink-3); }
+.g-breadcrumb a { color: var(--ink-3); }
+.g-breadcrumb a:hover { color: var(--ink); }
+.g-breadcrumb__sep { color: var(--ink-4); }
+.g-breadcrumb [aria-current="page"] { color: var(--ink); }
+.g-sidebar { display: flex; flex-direction: column; gap: var(--s-1); padding: var(--s-4); border-right: 1px solid var(--line); background: var(--paper); min-width: 240px; }
+.g-sidebar__group-label { padding: var(--s-3) var(--s-3) var(--s-1); }
+.g-sidebar__item { display: flex; align-items: center; gap: var(--s-2); padding: 8px 12px; border-radius: var(--r-2); font-size: var(--t-sm); color: var(--ink-2); cursor: pointer; transition: background var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
+.g-sidebar__item:hover { background: var(--bg-2); color: var(--ink); }
+.g-sidebar__item[aria-current="page"] { background: var(--mint-tint); color: var(--mint-ink); font-weight: 500; }
+.g-sidebar__item .g-count { margin-left: auto; }
+
+.g-spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--line-2); border-top-color: var(--mint); border-radius: 50%; animation: g-spin 0.7s linear infinite; }
+.g-spinner--lg { width: 28px; height: 28px; border-width: 3px; }
+@keyframes g-spin { to { transform: rotate(360deg); } }
+.g-skeleton { background: linear-gradient(90deg, var(--bg-2) 0%, var(--line) 50%, var(--bg-2) 100%); background-size: 200% 100%; border-radius: var(--r-1); animation: g-shimmer 1.4s ease-in-out infinite; }
+.g-skeleton--text { height: 0.85em; border-radius: var(--r-1); margin-block: 4px; }
+.g-skeleton--circle { border-radius: 50%; }
+@keyframes g-shimmer { 0% { background-position: 100% 50%; } 100% { background-position: -100% 50%; } }
+.g-progress { width: 100%; height: 4px; background: var(--line); border-radius: var(--r-pill); overflow: hidden; }
+.g-progress__bar { height: 100%; background: var(--mint); border-radius: var(--r-pill); transition: width var(--dur-3) var(--ease-out); }
+
+.g-chat { display: flex; flex-direction: column; gap: var(--s-3); background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--r-4); padding: var(--s-5); max-width: 480px; }
+.g-chat__bubble { display: flex; gap: var(--s-2); align-items: flex-start; }
+.g-chat__bubble--me { flex-direction: row-reverse; }
+.g-chat__msg { background: var(--paper); border: 1px solid var(--line); border-radius: 16px 16px 16px 4px; padding: 10px 14px; font-size: var(--t-sm); line-height: 1.45; max-width: 80%; box-shadow: var(--elev-1); color: var(--ink); }
+.g-chat__msg--me { background: var(--mint); color: oklch(99% 0.01 165); border-color: var(--mint); border-radius: 16px 16px 4px 16px; }
+.g-chat__avatar { flex-shrink: 0; width: 32px; height: 32px; border-radius: var(--r-pill); background: var(--paper); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; color: var(--mint); }
+.g-chat__time { font-family: var(--font-mono); font-size: 10px; letter-spacing: var(--track-mono-up); text-transform: uppercase; color: var(--ink-3); margin-top: 4px; }
+.g-voicememo { display: flex; align-items: center; gap: var(--s-3); background: var(--mint); color: oklch(99% 0.01 165); border-radius: 16px 16px 4px 16px; padding: 10px 14px; max-width: 80%; box-shadow: var(--elev-2); }
+.g-voicememo__btn { width: 28px; height: 28px; border-radius: var(--r-pill); background: oklch(99% 0.01 165); color: var(--mint-deep); display: flex; align-items: center; justify-content: center; }
+.g-voicememo__wave { flex: 1; height: 22px; background-image: linear-gradient(to right, oklch(99% 0.01 165 / 0.7) 1px, transparent 1px); background-size: 5px 100%; background-position: center; background-repeat: repeat-x; -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 100%); mask-image: radial-gradient(ellipse at center, black 30%, transparent 100%); }
+.g-voicememo__time { font-family: var(--font-mono); font-size: 11px; }
+
+.g-text-mint { color: var(--mint-deep); }
+.g-text-ink-2 { color: var(--ink-2); }
+.g-text-ink-3 { color: var(--ink-3); }
+.g-bg-paper { background: var(--paper); }
+.g-bg-2 { background: var(--bg-2); }
+.g-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-4); }
+.g-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-4); }
+.g-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-4); }
+@media (max-width: 720px) { .g-grid-2, .g-grid-3, .g-grid-4 { grid-template-columns: 1fr; } }
+
+/* Helper for inline mark display (replaces <img src="mark-X.svg">) */
+.gm { display: inline-block; vertical-align: middle; color: var(--mint); }
+.gm svg { display: block; width: 100%; height: 100%; }
+</style>
+<style>
+  /* ── Showroom-specific layout ─────────────────────────── */
+  .ds-page-nav {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: oklch(98.5% 0.004 95 / 0.85);
+    backdrop-filter: saturate(180%) blur(8px);
+    -webkit-backdrop-filter: saturate(180%) blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .ds-page-nav__inner {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-block: 14px;
+  }
+  .ds-page-nav__brand { display: flex; align-items: center; gap: 12px; }
+  .ds-page-nav__brand img { width: 28px; height: 28px; }
+  .ds-page-nav__brand-name { font-weight: 700; font-size: 15px; letter-spacing: -0.02em; }
+  .ds-page-nav__brand-tag {
+    font-family: var(--font-mono); font-size: 10px;
+    color: var(--ink-3);
+    letter-spacing: var(--track-mono-up); text-transform: uppercase;
+    padding: 2px 6px; border: 1px solid var(--line); border-radius: var(--r-1);
+  }
+  .ds-jump { display: none; gap: var(--s-4); }
+  @media (min-width: 880px) { .ds-jump { display: flex; } }
+  .ds-jump a {
+    font-family: var(--font-mono); font-size: 11px;
+    text-transform: uppercase; letter-spacing: var(--track-mono-up);
+    color: var(--ink-3); transition: color var(--dur-1) var(--ease-out);
+  }
+  .ds-jump a:hover { color: var(--ink); }
+
+  /* Hero */
+  .ds-hero {
+    padding-block: 96px 64px;
+    border-bottom: 1px solid var(--line);
+    background:
+      radial-gradient(ellipse 800px 400px at 80% 0%, var(--mint-tint), transparent 60%),
+      radial-gradient(ellipse 600px 300px at 0% 100%, var(--indigo-tint), transparent 60%),
+      var(--bg);
+  }
+  .ds-hero__eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-pill);
+    background: var(--paper);
+    box-shadow: var(--elev-1);
+    font-family: var(--font-mono); font-size: 11px;
+    letter-spacing: var(--track-mono-up); text-transform: uppercase;
+    color: var(--ink-2);
+    margin-bottom: var(--s-5);
+  }
+  .ds-hero__eyebrow .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--mint);
+    box-shadow: 0 0 0 4px oklch(60% 0.16 165 / 0.15);
+  }
+  .ds-hero h1 {
+    font-family: var(--font-sans);
+    font-size: clamp(48px, 8vw, 88px);
+    line-height: 1.02;
+    letter-spacing: -0.045em;
+    font-weight: 800;
+    margin: 0;
+    color: var(--ink);
+    max-width: 14ch;
+  }
+  .ds-hero h1 .accent {
+    color: var(--ink-3);
+    font-weight: 800;
+  }
+  .ds-hero p {
+    font-size: 19px;
+    line-height: 1.55;
+    color: var(--ink-2);
+    max-width: 56ch;
+    margin-top: var(--s-5);
+  }
+  .ds-hero__meta {
+    display: flex; gap: var(--s-7); flex-wrap: wrap;
+    margin-top: var(--s-7);
+    padding-top: var(--s-5);
+    border-top: 1px solid var(--line);
+  }
+  .ds-hero__meta-item .label {
+    font-family: var(--font-mono); font-size: 10px;
+    letter-spacing: var(--track-mono-up); text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  .ds-hero__meta-item .value {
+    font-size: var(--t-sm); color: var(--ink); margin-top: 4px;
+  }
+
+  /* Section heading */
+  .ds-section { padding-block: 96px; border-bottom: 1px solid var(--line); }
+  .ds-section:last-of-type { border-bottom: none; }
+  .ds-section__head {
+    display: grid; grid-template-columns: 1fr; gap: var(--s-3);
+    margin-bottom: var(--s-7);
+    align-items: end;
+  }
+  @media (min-width: 880px) {
+    .ds-section__head {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+      gap: var(--s-7);
+    }
+  }
+  .ds-section__num {
+    font-family: var(--font-mono); font-size: 11px;
+    letter-spacing: var(--track-mono-up); text-transform: uppercase;
+    color: var(--mint-deep);
+    margin-bottom: var(--s-2);
+  }
+  .ds-section__title {
+    font-family: var(--font-sans); font-size: clamp(32px, 5vw, 48px);
+    line-height: 1.05; letter-spacing: -0.045em; font-weight: 800;
+    color: var(--ink); margin: 0; max-width: 12ch;
+  }
+  .ds-section__lede { font-size: var(--t-lead); line-height: 1.5; color: var(--ink-2); max-width: 56ch; margin: 0; }
+
+  /* Brand grid */
+  .ds-brand-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--s-4);
+  }
+  @media (min-width: 720px) { .ds-brand-grid { grid-template-columns: 1.1fr 1fr 1fr; } }
+  .ds-brand-card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--r-3);
+    padding: var(--s-5);
+    display: flex; flex-direction: column; gap: var(--s-4);
+    min-height: 220px;
+  }
+  .ds-brand-card--mint { background: var(--mint-tint); border-color: oklch(85% 0.08 165); }
+  .ds-brand-card--ink { background: var(--ink); border-color: var(--ink); }
+  .ds-brand-card__display { flex: 1; display: flex; align-items: center; justify-content: center; padding: var(--s-4); }
+  .ds-brand-card__display img { width: 72px; height: 72px; }
+  .ds-brand-card--ink .ds-brand-card__display { color: oklch(98% 0.005 95); }
+  .ds-brand-card__caption { display: flex; justify-content: space-between; align-items: center; font-family: var(--font-mono); font-size: 11px; letter-spacing: var(--track-mono-up); text-transform: uppercase; color: var(--ink-3); }
+  .ds-brand-card--ink .ds-brand-card__caption { color: oklch(75% 0.008 95); }
+
+  .ds-mark-tile {
+    display: flex; align-items: center; gap: var(--s-3);
+    padding: var(--s-3); background: var(--paper);
+    border: 1px solid var(--line); border-radius: var(--r-2);
+  }
+  .ds-mark-tile img { width: 32px; height: 32px; }
+
+  /* Palette */
+  .ds-swatch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--s-3); }
+  .ds-swatch {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--r-2);
+    padding: var(--s-3);
+    display: flex; flex-direction: column; gap: var(--s-2);
+  }
+  .ds-swatch__chip { height: 56px; border-radius: var(--r-1); border: 1px solid oklch(0% 0 0 / 0.05); }
+  .ds-swatch__name { font-size: var(--t-sm); font-weight: 500; color: var(--ink); }
+  .ds-swatch__token { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); }
+
+  /* Type scale */
+  .ds-typo-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--s-2);
+    padding-block: var(--s-4);
+    border-bottom: 1px solid var(--line);
+    align-items: baseline;
+  }
+  @media (min-width: 720px) {
+    .ds-typo-row { grid-template-columns: 100px 80px 1fr; gap: var(--s-5); }
+  }
+  .ds-typo-row:last-child { border-bottom: none; }
+  .ds-typo-row .meta { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); letter-spacing: var(--track-mono-up); text-transform: uppercase; }
+  .ds-typo-row .sample { color: var(--ink); }
+
+  /* Spacing visual */
+  .ds-space-row {
+    display: grid;
+    grid-template-columns: 60px 80px 1fr;
+    align-items: center;
+    padding-block: var(--s-3);
+    border-bottom: 1px solid var(--line);
+    gap: var(--s-4);
+  }
+  .ds-space-row__token { font-family: var(--font-mono); font-size: var(--t-sm); color: var(--ink-2); }
+  .ds-space-row__value { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); letter-spacing: var(--track-mono-up); text-transform: uppercase; }
+  .ds-space-row__bar { height: 8px; background: var(--mint); border-radius: 2px; }
+
+  /* Radius visual */
+  .ds-radius-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--s-3); }
+  @media (max-width: 720px) { .ds-radius-grid { grid-template-columns: repeat(2, 1fr); } }
+  .ds-radius-tile {
+    aspect-ratio: 1;
+    background: var(--mint-tint);
+    border: 1px solid oklch(85% 0.08 165);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: var(--s-1);
+  }
+  .ds-radius-tile .name { font-family: var(--font-mono); font-size: 11px; color: var(--mint-ink); letter-spacing: var(--track-mono-up); text-transform: uppercase; }
+  .ds-radius-tile .val { font-family: var(--font-mono); font-size: 13px; color: var(--ink); }
+
+  /* Elevation row */
+  .ds-elev-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-5); }
+  @media (max-width: 720px) { .ds-elev-grid { grid-template-columns: repeat(2, 1fr); } }
+  .ds-elev-tile {
+    aspect-ratio: 1.4;
+    background: var(--paper);
+    border-radius: var(--r-3);
+    display: flex; align-items: end; padding: var(--s-3);
+  }
+  .ds-elev-tile.e1 { box-shadow: var(--elev-1); }
+  .ds-elev-tile.e2 { box-shadow: var(--elev-2); }
+  .ds-elev-tile.e3 { box-shadow: var(--elev-3); }
+  .ds-elev-tile.e4 { box-shadow: var(--elev-4); }
+  .ds-elev-tile span { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); letter-spacing: var(--track-mono-up); text-transform: uppercase; }
+
+  /* Component demos */
+  .ds-demo {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--r-3);
+    padding: var(--s-5);
+    margin-top: var(--s-3);
+  }
+  .ds-demo__head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding-bottom: var(--s-3);
+    margin-bottom: var(--s-4);
+    border-bottom: 1px dashed var(--line);
+  }
+  .ds-demo__title { font-size: var(--t-h4); font-weight: 600; }
+  .ds-demo__meta { font-family: var(--font-mono); font-size: 11px; color: var(--ink-3); letter-spacing: var(--track-mono-up); text-transform: uppercase; }
+  .ds-demo__cluster { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; }
+  .ds-demo__row + .ds-demo__row { margin-top: var(--s-5); padding-top: var(--s-5); border-top: 1px dashed var(--line); }
+
+  /* Anti-patterns */
+  .ds-anti {
+    display: grid; grid-template-columns: 1fr; gap: var(--s-5);
+  }
+  @media (min-width: 720px) { .ds-anti { grid-template-columns: 1fr 1fr; } }
+  .ds-anti__case {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--r-3);
+    padding: var(--s-5);
+    position: relative;
+  }
+  .ds-anti__tag {
+    position: absolute; top: 12px; right: 12px;
+    font-family: var(--font-mono); font-size: 10px;
+    letter-spacing: var(--track-mono-up); text-transform: uppercase;
+    padding: 4px 8px; border-radius: var(--r-1);
+  }
+  .ds-anti__tag--no { background: var(--bad-tint); color: oklch(38% 0.15 25); border: 1px solid oklch(85% 0.10 25); }
+  .ds-anti__tag--yes { background: var(--good-tint); color: var(--mint-ink); border: 1px solid oklch(85% 0.08 165); }
+  .ds-anti__caption { font-size: var(--t-sm); color: var(--ink-2); margin-top: var(--s-4); }
+
+  /* The "bad" demos — purposeful violations to show what NOT to do */
+  .bad-side-stripe {
+    border-left: 4px solid var(--bad);
+    padding: 12px 16px;
+    background: var(--paper);
+    border-radius: 0;
+    font-size: var(--t-sm);
+    color: var(--ink);
+  }
+  .bad-gradient-text {
+    background: linear-gradient(90deg, oklch(60% 0.20 25), oklch(60% 0.20 280));
+    -webkit-background-clip: text;
+            background-clip: text;
+    -webkit-text-fill-color: transparent;
+            color: transparent;
+    font-size: 28px; font-weight: 700;
+  }
+  .bad-glass {
+    background: oklch(70% 0.10 230 / 0.3);
+    backdrop-filter: blur(20px);
+    border: 1px solid oklch(0% 0 0 / 0.1);
+    border-radius: var(--r-3);
+    padding: var(--s-4);
+    color: var(--ink);
+  }
+  .bad-hero-metric {
+    text-align: center; padding: var(--s-5);
+    border: 1px solid var(--line); border-radius: var(--r-3);
+    background: linear-gradient(180deg, var(--paper), var(--bg-2));
+  }
+  .bad-hero-metric .num { font-size: 56px; font-weight: 800; color: var(--info); }
+  .bad-hero-metric .lab { font-size: 12px; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.1em; }
+
+  /* Footer */
+  .ds-foot {
+    padding-block: var(--s-7);
+    text-align: center;
+    color: var(--ink-3);
+  }
+  .ds-foot a { color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 4px; }
+  .ds-foot a:hover { text-decoration-color: var(--mint); color: var(--ink); }
+
+  /* Reset table styles for OKLCH grid */
+  .ds-tokens-table {
+    width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 13px;
+  }
+  .ds-tokens-table th, .ds-tokens-table td {
+    text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line);
+  }
+  .ds-tokens-table th { font-size: 11px; letter-spacing: var(--track-mono-up); text-transform: uppercase; color: var(--ink-3); font-weight: 500; }
+  .ds-tokens-table td.value { color: var(--ink-2); }
+</style>
+</head>
+<body>
+
+<!-- ── SVG sprite (mark final : onde sonore) ───────────── -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 64 64">
+    <rect x="9"  y="26" width="6" height="12" rx="3" fill="currentColor"/>
+    <rect x="19" y="20" width="6" height="24" rx="3" fill="currentColor"/>
+    <rect x="29" y="14" width="6" height="36" rx="3" fill="currentColor"/>
+    <rect x="39" y="22" width="6" height="20" rx="3" fill="currentColor"/>
+    <rect x="49" y="28" width="6" height="8"  rx="3" fill="currentColor"/>
+  </symbol>
+</svg>
+
+<!-- ── PAGE NAV ─────────────────────────────────────────── -->
+<nav class="ds-page-nav">
+  <div class="g-container ds-page-nav__inner">
+    <div class="ds-page-nav__brand">
+      <svg width="28" height="28" style="color: var(--mint);" aria-label="Gary"><use href="#mark"/></svg>
+      <span class="ds-page-nav__brand-name">Gary</span>
+      <span class="ds-page-nav__brand-tag">DS v3</span>
+    </div>
+    <div class="ds-jump">
+      <a href="#brand">Marque</a>
+      <a href="#palette">Palette</a>
+      <a href="#type">Typo</a>
+      <a href="#space">Espace</a>
+      <a href="#elev">Élévation</a>
+      <a href="#components">Composants</a>
+      <a href="#patterns">Patterns</a>
+      <a href="#anti">Anti</a>
+    </div>
+  </div>
+</nav>
+
+<!-- ── HERO ─────────────────────────────────────────────── -->
+<header class="ds-hero">
+  <div class="g-container">
+    <div class="ds-hero__eyebrow">
+      <span class="dot"></span>
+      Design System v3 · mai 2026
+    </div>
+    <h1>Pensé pour la<br/><span class="accent">précision.</span></h1>
+    <p>
+      Gary touche à l'argent du freelance. Devis, factures, validations Qonto.
+      Cette identité dit la rigueur, la clarté et la modernité, sans devenir froide ni geek.
+      Tout part de cette page.
+    </p>
+    <div class="ds-hero__meta">
+      <div class="ds-hero__meta-item">
+        <div class="label">Vibe</div>
+        <div class="value">Raycast / Cron / Arc</div>
+      </div>
+      <div class="ds-hero__meta-item">
+        <div class="label">Theme</div>
+        <div class="value">Light, neutres warm tintés</div>
+      </div>
+      <div class="ds-hero__meta-item">
+        <div class="label">Signature</div>
+        <div class="value">Gary Mint <code class="g-mono">oklch(60% 0.16 165)</code></div>
+      </div>
+      <div class="ds-hero__meta-item">
+        <div class="label">Sources</div>
+        <div class="value"><a href="../../../DESIGN.md" class="g-text-mint">DESIGN.md</a> · <a href="../../../PRODUCT.md" class="g-text-mint">PRODUCT.md</a></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ── BRAND ────────────────────────────────────────────── -->
+<section id="brand" class="ds-section">
+  <div class="g-container">
+    <div class="ds-section__head">
+      <div>
+        <div class="ds-section__num">01 · Marque</div>
+        <h2 class="ds-section__title">L'onde, parce qu'il écoute.</h2>
+      </div>
+      <p class="ds-section__lede">
+        Cinq barres rythmées en mint signature. Le mark dit littéralement la promesse de Gary : tu dictes, il écoute, il exécute.
+        Voice-first, assumé. Le pebble dessiné de la v1 part en archive, deux pistes ont été comparées (cercle, lettre G), l'onde l'emporte.
+      </p>
+    </div>
+
+    <div class="ds-brand-grid">
+      <div class="ds-brand-card ds-brand-card--mint">
+        <div class="ds-brand-card__display">
+          <svg width="72" height="72" style="color: var(--mint);" aria-label="Mark Gary, version mint"><use href="#mark"/></svg>
+        </div>
+        <div class="ds-brand-card__caption">
+          <span>Mark · Mint signature</span>
+          <span>1:1 · 64px</span>
+        </div>
+      </div>
+      <div class="ds-brand-card">
+        <div class="ds-brand-card__display">
+          <div style="display: inline-flex; align-items: center; gap: 14px;">
+            <svg width="60" height="60" style="color: var(--mint);" aria-hidden="true"><use href="#mark"/></svg>
+            <span style="font-weight: 800; font-size: 48px; letter-spacing: -0.04em; color: var(--ink); line-height: 1;">Gary</span>
+          </div>
+        </div>
+        <div class="ds-brand-card__caption">
+          <span>Lockup · mark + wordmark</span>
+          <span>240×64</span>
+        </div>
+      </div>
+      <div class="ds-brand-card ds-brand-card--ink">
+        <div class="ds-brand-card__display">
+          <svg width="72" height="72" style="color: oklch(98% 0.005 95);" aria-label="Mark Gary monochrome sur fond ink"><use href="#mark"/></svg>
+        </div>
+        <div class="ds-brand-card__caption">
+          <span>Mono · sur fond sombre</span>
+          <span>currentColor</span>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top: var(--s-5); display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--s-3);">
+      <div class="ds-mark-tile"><svg width="32" height="32" style="color: var(--mint);" aria-hidden="true"><use href="#mark"/></svg><div class="g-stack-1"><div class="g-sm" style="font-weight:500">Favicon</div><div class="g-xs">32 / 16 px</div></div></div>
+      <div class="ds-mark-tile"><svg width="24" height="24" style="color: var(--mint);" aria-hidden="true"><use href="#mark"/></svg><div class="g-stack-1"><div class="g-sm" style="font-weight:500">App icon</div><div class="g-xs">avatar bot</div></div></div>
+      <div class="ds-mark-tile"><svg width="48" height="48" style="color: var(--mint);" aria-hidden="true"><use href="#mark"/></svg><div class="g-stack-1"><div class="g-sm" style="font-weight:500">Hero stamp</div><div class="g-xs">en-tête landing</div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── PALETTE ──────────────────────────────────────────── -->
+<section id="palette" class="ds-section" style="background: var(--bg-2);">
+  <div class="g-container">
+    <div class="ds-section__head">
+      <div>
+        <div class="ds-section__num">02 · Palette</div>
+        <h2 class="ds-section__title">OKLCH, pas de hex.</h2>
+      </div>
+      <p class="ds-section__lede">
+        Tous les neutres sont tintés vers la marque (chroma 0.004 à 0.025). Aucun
+        <code class="g-mono">#fff</code> ni <code class="g-mono">#000</code>.
+        Le mint signe les actions de Gary. L'indigo apparaît rarement, sur des montants ou des moments d'autorité.
+      </p>
+    </div>
+
+    <h3 class="g-h4" style="margin-bottom: var(--s-3);">Surfaces & encre</h3>
+    <div class="ds-swatch-grid">
+      <div class="ds-swatch"><div class="ds-swatch__chip" style="background: var(--bg);"></div><div class="ds-swatch__name">Fond</div><div class="ds-swatch__token">--bg · oklch(98.5% 0.004 95)</div></div>
+      <div class="ds-swatch"><div class="ds-swatch__chip" style="background: var(--bg-2);"></div><div class="ds-swatch__name">Fond secondaire</div><div class="ds-swatch__token">--bg-2 · oklch(96% 0.006 95)</div></div>
+      <div class="ds-swatch"><div class="ds-swatch__chip" style="background: var(--paper);"></div><div class="ds-swatch__name">Paper</div><div class="ds-swatch__token">--paper · oklch(99.5% 0.002 95)</div></div>
+      <div class="ds-swatch"><div class="ds-swatch__chip" style="background: var(--ink);"></div><div class="ds-swatch__name">Ink</div><div class="ds-swatch__token">--ink · oklch(22% 0.025 265)</div></div>
+      <div class="ds-swatch"><div class="ds-swatch__chip" style="background: var(--ink-2);"></div><div class="ds-swatch__name">Ink-2</div><div class="ds-swatch__token">--ink-2 · oklch(45% 0.015 265)</div></div>
+      <div class="ds-swatch"><div class="ds-swatch__chip" style="background: var(--ink-3);"></div><div class="ds-swatch__name">Ink-3</div><div class="ds-swatch__token">--ink-3 · oklch(62% 0.012 265)</div></div>
+      <div class="ds-swatch"><div class="ds-swatch__chip" style="background: var(--line);"></div><div class="ds-swatch__name">Hairline</div><div class="ds-swatch__token">--line · oklch(92% 0.006 200)</div></div>
+    </div>
+
+    <h3 class="g-h4" style="margin: var(--s-7) 0 var(--s-3);">Accent : Gary Mint</h3>
+    <div class="ds-swatch-grid">
+      <div class="ds-swatch"><div class="ds-swatch__chip" style="background: var(--mint);"></div><div class="ds-swatch__name">Mint signature</div><div class="ds-swatch__token">--mint · oklch(60% 0.16 165)</div></div>
+      <div class="ds-swatch"><div class="ds-swatch__chip" style="background: var(--mint-deep);"></div><div class="ds-swatch__name">Mint deep (hover)</div><div class="ds-swatch__token">--mint-deep · oklch(48% 0.15 165)</div></div>
+      <div class="ds-swatch"><div class="ds-swatch__chip" style="background: var(--mint-soft);"></div><div class="ds-swatch__name">Mint soft</div><div class="ds-swatch__token">--mint-soft · oklch(72% 0.13 165)</div></div>
+      <div class="ds-swatch"><div class="ds-swatch__chip" style="background: var(--mint-tint);"></div><div class="ds-swatch__name">Mint tint (success bg)</div><div class="ds-swatch__token">--mint-tint · oklch(95% 0.04 165)</div></div>
+    </div>
+
+    <h3 class="g-h4" style="margin: var(--s-7) 0 var(--s-3);">Indigo & sémantique</h3>
+    <div class="ds-swatch-grid">
+      <div class="ds-swatch"><div class="ds-swatch__chip" style="background: var(--indigo);"></div><div class="ds-swatch__name">Indigo (autorité)</div><div class="ds-swatch__token">--indigo · oklch(38% 0.12 265)</div></div>
+      <div class="ds-swatch"><div class="ds-swatch__chip" style="background: var(--info);"></div><div class="ds-swatch__name">Info</div><div class="ds-swatch__token">--info · oklch(60% 0.14 230)</div></div>
+      <div class="ds-swatch"><div class="ds-swatch__chip" style="background: var(--warn);"></div><div class="ds-swatch__name">Warn</div><div class="ds-swatch__token">--warn · oklch(72% 0.14 75)</div></div>
+      <div class="ds-swatch"><div class="ds-swatch__chip" style="background: var(--bad);"></div><div class="ds-swatch__name">Bad</div><div class="ds-swatch__token">--bad · oklch(58% 0.19 25)</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── TYPE ─────────────────────────────────────────────── -->
+<section id="type" class="ds-section">
+  <div class="g-container">
+    <div class="ds-section__head">
+      <div>
+        <div class="ds-section__num">03 · Typographie</div>
+        <h2 class="ds-section__title">Une famille, deux rôles.</h2>
+      </div>
+      <p class="ds-section__lede">
+        <strong>Geist</strong> porte tout : du body dense au display 76 px. La hiérarchie tient sur le poids et le tracking, pas sur une seconde famille.
+        <code class="g-mono">Geist Mono</code> ponctue : montants, métadonnées, labels uppercase.
+      </p>
+    </div>
+
+    <div>
+      <div class="ds-typo-row">
+        <div class="meta">Display XL · 800</div>
+        <div class="meta">76 / 1.05</div>
+        <div class="sample g-display-xl">3 200 €</div>
+      </div>
+      <div class="ds-typo-row">
+        <div class="meta">Display L · 800</div>
+        <div class="meta">60 / 1.08</div>
+        <div class="sample g-display-l">Pensé pour la précision.</div>
+      </div>
+      <div class="ds-typo-row">
+        <div class="meta">Display M · 700</div>
+        <div class="meta">48 / 1.1</div>
+        <div class="sample g-display-m">Tu dictes, c'est fait.</div>
+      </div>
+      <div class="ds-typo-row">
+        <div class="meta">H1</div>
+        <div class="meta">38 / 1.15</div>
+        <div class="sample g-h1">Devis envoyé à ACME</div>
+      </div>
+      <div class="ds-typo-row">
+        <div class="meta">H2</div>
+        <div class="meta">30 / 1.2</div>
+        <div class="sample g-h2">Tes 30 derniers jours</div>
+      </div>
+      <div class="ds-typo-row">
+        <div class="meta">H3</div>
+        <div class="meta">24 / 1.25</div>
+        <div class="sample g-h3">Paiements en attente</div>
+      </div>
+      <div class="ds-typo-row">
+        <div class="meta">H4</div>
+        <div class="meta">19 / 1.3</div>
+        <div class="sample g-h4">Conversation du 8 mai</div>
+      </div>
+      <div class="ds-typo-row">
+        <div class="meta">Lead</div>
+        <div class="meta">19 / 1.5</div>
+        <div class="sample g-lead">Gary ne s'impose pas. Il agit quand on lui parle, sinon il reste là.</div>
+      </div>
+      <div class="ds-typo-row">
+        <div class="meta">Body</div>
+        <div class="meta">16 / 1.55</div>
+        <div class="sample g-body">Envoie un mémo vocal, l'agent transcrit et exécute. Confirmation explicite avant chaque écriture Qonto. Mémoire business par client.</div>
+      </div>
+      <div class="ds-typo-row">
+        <div class="meta">SM</div>
+        <div class="meta">14 / 1.5</div>
+        <div class="sample g-sm">Note · RDV KADO / Polobi, 3j tournage + 2j montage, livraison fin mai.</div>
+      </div>
+      <div class="ds-typo-row">
+        <div class="meta">Mono / Label</div>
+        <div class="meta">11 / 1.5</div>
+        <div class="sample g-label">Reçu · 14:32 · Gary</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── SPACING ──────────────────────────────────────────── -->
+<section id="space" class="ds-section" style="background: var(--bg-2);">
+  <div class="g-container">
+    <div class="ds-section__head">
+      <div>
+        <div class="ds-section__num">04 · Espacement</div>
+        <h2 class="ds-section__title">Base 4, rythmes variés.</h2>
+      </div>
+      <p class="ds-section__lede">
+        Pas de padding uniforme. Un hero respire, une row de table est dense. Le multiplicateur de 4 px tient l'alignement; la variation tient la lisibilité.
+      </p>
+    </div>
+
+    <div class="g-grid-2" style="gap: var(--s-7); align-items: start;">
+      <div>
+        <div class="g-label" style="margin-bottom: var(--s-3);">Échelle</div>
+        <div class="ds-space-row"><div class="ds-space-row__token">--s-1</div><div class="ds-space-row__value">4 px</div><div><div class="ds-space-row__bar" style="width: 4px;"></div></div></div>
+        <div class="ds-space-row"><div class="ds-space-row__token">--s-2</div><div class="ds-space-row__value">8 px</div><div><div class="ds-space-row__bar" style="width: 8px;"></div></div></div>
+        <div class="ds-space-row"><div class="ds-space-row__token">--s-3</div><div class="ds-space-row__value">12 px</div><div><div class="ds-space-row__bar" style="width: 12px;"></div></div></div>
+        <div class="ds-space-row"><div class="ds-space-row__token">--s-4</div><div class="ds-space-row__value">16 px</div><div><div class="ds-space-row__bar" style="width: 16px;"></div></div></div>
+        <div class="ds-space-row"><div class="ds-space-row__token">--s-5</div><div class="ds-space-row__value">24 px</div><div><div class="ds-space-row__bar" style="width: 24px;"></div></div></div>
+        <div class="ds-space-row"><div class="ds-space-row__token">--s-6</div><div class="ds-space-row__value">32 px</div><div><div class="ds-space-row__bar" style="width: 32px;"></div></div></div>
+        <div class="ds-space-row"><div class="ds-space-row__token">--s-7</div><div class="ds-space-row__value">48 px</div><div><div class="ds-space-row__bar" style="width: 48px;"></div></div></div>
+        <div class="ds-space-row"><div class="ds-space-row__token">--s-8</div><div class="ds-space-row__value">64 px</div><div><div class="ds-space-row__bar" style="width: 64px;"></div></div></div>
+        <div class="ds-space-row"><div class="ds-space-row__token">--s-9</div><div class="ds-space-row__value">96 px</div><div><div class="ds-space-row__bar" style="width: 96px;"></div></div></div>
+        <div class="ds-space-row" style="border-bottom: none;"><div class="ds-space-row__token">--s-10</div><div class="ds-space-row__value">128 px</div><div><div class="ds-space-row__bar" style="width: 128px;"></div></div></div>
+      </div>
+
+      <div>
+        <div class="g-label" style="margin-bottom: var(--s-3);">Radius</div>
+        <div class="ds-radius-grid">
+          <div class="ds-radius-tile" style="border-radius: var(--r-1);"><span class="name">--r-1</span><span class="val">6</span></div>
+          <div class="ds-radius-tile" style="border-radius: var(--r-2);"><span class="name">--r-2</span><span class="val">10</span></div>
+          <div class="ds-radius-tile" style="border-radius: var(--r-3);"><span class="name">--r-3</span><span class="val">16</span></div>
+          <div class="ds-radius-tile" style="border-radius: var(--r-4);"><span class="name">--r-4</span><span class="val">24</span></div>
+          <div class="ds-radius-tile" style="border-radius: var(--r-pill);"><span class="name">--r-pill</span><span class="val">999</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── ELEVATION ────────────────────────────────────────── -->
+<section id="elev" class="ds-section">
+  <div class="g-container">
+    <div class="ds-section__head">
+      <div>
+        <div class="ds-section__num">05 · Élévation</div>
+        <h2 class="ds-section__title">Quatre étages, jamais durs.</h2>
+      </div>
+      <p class="ds-section__lede">
+        Adieu les ombres flat noires de la v1. On passe sur des ombres soft, légèrement teintées indigo, qui collent aux objets sans hurler. La hiérarchie principale tient sur les hairlines.
+      </p>
+    </div>
+
+    <div class="ds-elev-grid">
+      <div class="ds-elev-tile e1"><span>elev-1 · base</span></div>
+      <div class="ds-elev-tile e2"><span>elev-2 · hover</span></div>
+      <div class="ds-elev-tile e3"><span>elev-3 · floating</span></div>
+      <div class="ds-elev-tile e4"><span>elev-4 · sheet</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── COMPONENTS ───────────────────────────────────────── -->
+<section id="components" class="ds-section" style="background: var(--bg-2);">
+  <div class="g-container">
+    <div class="ds-section__head">
+      <div>
+        <div class="ds-section__num">06 · Composants</div>
+        <h2 class="ds-section__title">Les pièces, en clair.</h2>
+      </div>
+      <p class="ds-section__lede">
+        Boutons, champs, cards, callouts, pills, toasts, navigation, loading. Tout en classes <code class="g-mono">.g-*</code>, prêt à être copié dans n'importe quelle surface.
+      </p>
+    </div>
+
+    <!-- Buttons -->
+    <div class="ds-demo">
+      <div class="ds-demo__head"><div class="ds-demo__title">Boutons</div><div class="ds-demo__meta">.g-btn · variants & sizes</div></div>
+      <div class="ds-demo__row">
+        <div class="g-label" style="margin-bottom: var(--s-3);">Variants</div>
+        <div class="ds-demo__cluster">
+          <button class="g-btn g-btn--primary">Envoyer la facture <span class="g-arrow">→</span></button>
+          <button class="g-btn g-btn--secondary">Annuler</button>
+          <button class="g-btn g-btn--tertiary">Voir le devis <span class="g-arrow">→</span></button>
+          <button class="g-btn g-btn--destructive">Supprimer le brouillon</button>
+        </div>
+      </div>
+      <div class="ds-demo__row">
+        <div class="g-label" style="margin-bottom: var(--s-3);">Tailles</div>
+        <div class="ds-demo__cluster">
+          <button class="g-btn g-btn--primary g-btn--sm">SM</button>
+          <button class="g-btn g-btn--primary">MD (default)</button>
+          <button class="g-btn g-btn--primary g-btn--lg">Large CTA</button>
+        </div>
+      </div>
+      <div class="ds-demo__row">
+        <div class="g-label" style="margin-bottom: var(--s-3);">États</div>
+        <div class="ds-demo__cluster">
+          <button class="g-btn g-btn--primary" disabled>Disabled</button>
+          <button class="g-btn g-btn--primary" data-loading="true">Loading</button>
+          <button class="g-btn g-btn--secondary">Focusable (Tab pour voir)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Inputs -->
+    <div class="ds-demo">
+      <div class="ds-demo__head"><div class="ds-demo__title">Champs</div><div class="ds-demo__meta">.g-input · .g-textarea · .g-select</div></div>
+      <div class="ds-demo__row">
+        <div class="g-grid-2">
+          <div class="g-field">
+            <label class="g-field-label" for="d-email">Email du client</label>
+            <input id="d-email" class="g-input" type="email" placeholder="jean@acme.fr" />
+            <div class="g-field-help">Pas de CC / BCC, l'API Qonto envoie au seul destinataire.</div>
+          </div>
+          <div class="g-field">
+            <label class="g-field-label" for="d-amt">Montant HT</label>
+            <div class="g-input-group">
+              <input id="d-amt" class="g-input" type="text" placeholder="1500.00" />
+              <div class="g-input-group__addon">€</div>
+            </div>
+            <div class="g-field-help">Toujours en string, format Qonto.</div>
+          </div>
+        </div>
+      </div>
+      <div class="ds-demo__row">
+        <div class="g-grid-2">
+          <div class="g-field">
+            <label class="g-field-label" for="d-tva">TVA</label>
+            <select id="d-tva" class="g-select">
+              <option>0.085 — 8.5% (DOM)</option>
+              <option>0.2 — 20%</option>
+              <option>0 — Exonéré</option>
+            </select>
+          </div>
+          <div class="g-field">
+            <label class="g-field-label" for="d-bad">Référence projet</label>
+            <input id="d-bad" class="g-input" type="text" value="REF-MAUVAIS-FORMAT" aria-invalid="true" />
+            <div class="g-field-error">⚠ Format invalide. Doit commencer par PROJ-.</div>
+          </div>
+        </div>
+      </div>
+      <div class="ds-demo__row">
+        <div class="g-field">
+          <label class="g-field-label" for="d-memo">Mémo vocal transcrit</label>
+          <textarea id="d-memo" class="g-textarea" rows="3">Note pour KADO : 3 jours tournage Polobi + 2 jours montage, budget 5 000 € HT, livraison fin mai.</textarea>
+          <div class="g-field-help">Indexé dans la mémoire business du tenant.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pills / Status -->
+    <div class="ds-demo">
+      <div class="ds-demo__head"><div class="ds-demo__title">Pills, tags, statuts</div><div class="ds-demo__meta">.g-pill · .g-tag · .g-count</div></div>
+      <div class="ds-demo__row">
+        <div class="ds-demo__cluster">
+          <span class="g-pill g-pill--good"><span class="g-pill__dot"></span> Validée</span>
+          <span class="g-pill g-pill--info"><span class="g-pill__dot"></span> Envoyée</span>
+          <span class="g-pill g-pill--warn"><span class="g-pill__dot"></span> En attente</span>
+          <span class="g-pill g-pill--bad"><span class="g-pill__dot"></span> Refusée</span>
+          <span class="g-pill"><span class="g-pill__dot"></span> Brouillon</span>
+          <span class="g-pill g-pill--ink"><span class="g-pill__dot"></span> En direct</span>
+        </div>
+      </div>
+      <div class="ds-demo__row">
+        <div class="ds-demo__cluster">
+          <span class="g-tag">Récurrent</span>
+          <span class="g-tag">Acompte 30%</span>
+          <span class="g-tag">DOM</span>
+          <span class="g-tag">8.5% TVA</span>
+        </div>
+      </div>
+      <div class="ds-demo__row">
+        <div class="ds-demo__cluster" style="gap: var(--s-5);">
+          <div style="display: flex; align-items: center; gap: 8px;"><span class="g-sm">Notifications</span><span class="g-count">3</span></div>
+          <div style="display: flex; align-items: center; gap: 8px;"><span class="g-sm">Impayés</span><span class="g-count">12</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Callouts -->
+    <div class="ds-demo">
+      <div class="ds-demo__head"><div class="ds-demo__title">Callouts</div><div class="ds-demo__meta">.g-callout · sans side-stripe</div></div>
+      <div class="ds-demo__row">
+        <div class="g-stack-3">
+          <div class="g-callout g-callout--good">
+            <div class="g-callout__icon">✓</div>
+            <div>
+              <div class="g-callout__title">Facture envoyée à Jean Dupont (ACME)</div>
+              <div class="g-callout__body">3 200,00 € HT — TVA 20%. Tu seras notifié quand elle sera marquée payée.</div>
+            </div>
+          </div>
+          <div class="g-callout g-callout--info">
+            <div class="g-callout__icon">i</div>
+            <div>
+              <div class="g-callout__title">Onboarding Railway en cours</div>
+              <div class="g-callout__body">Ton proxy est en train de se déployer. Compte 2 minutes. La clé API Qonto reste chez toi.</div>
+            </div>
+          </div>
+          <div class="g-callout g-callout--warn">
+            <div class="g-callout__icon">!</div>
+            <div>
+              <div class="g-callout__title">Le proxy ne répond pas depuis 6h</div>
+              <div class="g-callout__body">Vérifie que ton instance Railway tourne. Au bout de 7 jours sans réponse, l'abonnement se met en pause.</div>
+            </div>
+          </div>
+          <div class="g-callout g-callout--bad">
+            <div class="g-callout__icon">✗</div>
+            <div>
+              <div class="g-callout__title">Qonto a refusé l'écriture</div>
+              <div class="g-callout__body">Le taux de TVA n'est pas reconnu. Format attendu : 0.085, 0.2, ou 0.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cards (varied, NOT identical grid) -->
+    <div class="ds-demo">
+      <div class="ds-demo__head"><div class="ds-demo__title">Cards</div><div class="ds-demo__meta">.g-card · variation obligatoire</div></div>
+      <div class="ds-demo__row">
+        <div style="display: grid; grid-template-columns: 1fr; gap: var(--s-4);">
+          <div class="g-card g-card--raised" style="display: grid; grid-template-columns: 1fr auto; gap: var(--s-5); align-items: center;">
+            <div>
+              <div class="g-label">Conversation · 8 mai 14:32</div>
+              <div class="g-card__title" style="margin-top: 4px;">"Crée un devis pour ACME, 3j tournage Polobi à 800 €/jour."</div>
+              <p class="g-body" style="margin-top: 12px;">Devis prêt. Total : 2 400 € HT, TVA 20% : 480 €. Total TTC : 2 880 €. Je l'envoie ?</p>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: var(--s-2);">
+              <button class="g-btn g-btn--primary g-btn--sm">Envoyer</button>
+              <button class="g-btn g-btn--secondary g-btn--sm">Modifier</button>
+            </div>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr; gap: var(--s-4);" class="g-grid-3">
+            <div class="g-stat">
+              <div class="g-stat__context">Devis envoyés</div>
+              <div class="g-stat__value">12</div>
+              <div class="g-stat__delta g-stat__delta--up">↗ +3 vs mois dernier</div>
+            </div>
+            <div class="g-stat">
+              <div class="g-stat__context">Encaissé ce mois</div>
+              <div class="g-stat__value">8 420 €</div>
+              <div class="g-stat__delta g-stat__delta--down">↘ −1 200 € vs mai</div>
+            </div>
+            <div class="g-stat">
+              <div class="g-stat__context">En attente</div>
+              <div class="g-stat__value">3 200 €</div>
+              <div class="g-stat__delta g-stat__delta--flat">→ inchangé</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ds-demo__row">
+        <div class="g-card" style="padding: 0; overflow: hidden;">
+          <div class="g-list-item">
+            <div class="g-list-item__avatar"><svg width="22" height="22" style="color: currentColor;" aria-hidden="true"><use href="#mark"/></svg></div>
+            <div class="g-list-item__body">
+              <div class="g-list-item__title">Devis DEV-042 envoyé à ACME</div>
+              <div class="g-list-item__sub">2 400 € HT · 8 mai, 14:35</div>
+            </div>
+            <span class="g-pill g-pill--good"><span class="g-pill__dot"></span> Envoyé</span>
+          </div>
+          <div class="g-list-item">
+            <div class="g-list-item__avatar"><svg width="22" height="22" style="color: currentColor;" aria-hidden="true"><use href="#mark"/></svg></div>
+            <div class="g-list-item__body">
+              <div class="g-list-item__title">Facture FAC-118 — KSA Production</div>
+              <div class="g-list-item__sub">5 760 € TTC · 6 mai, 10:12</div>
+            </div>
+            <span class="g-pill g-pill--warn"><span class="g-pill__dot"></span> Impayée</span>
+          </div>
+          <div class="g-list-item">
+            <div class="g-list-item__avatar"><svg width="22" height="22" style="color: currentColor;" aria-hidden="true"><use href="#mark"/></svg></div>
+            <div class="g-list-item__body">
+              <div class="g-list-item__title">Mémo vocal indexé · client KADO</div>
+              <div class="g-list-item__sub">Tournage Polobi, livraison fin mai · 5 mai, 18:04</div>
+            </div>
+            <span class="g-pill"><span class="g-pill__dot"></span> RAG</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toasts & banners -->
+    <div class="ds-demo">
+      <div class="ds-demo__head"><div class="ds-demo__title">Toasts &amp; banners</div><div class="ds-demo__meta">.g-toast · .g-banner</div></div>
+      <div class="ds-demo__row">
+        <div class="g-grid-2">
+          <div class="g-toast">
+            <div class="g-toast__icon" style="color: var(--mint-deep);">✓</div>
+            <div>
+              <div class="g-toast__title">Devis envoyé</div>
+              <div class="g-toast__body">DEV-042 expédié à jean@acme.fr.</div>
+            </div>
+          </div>
+          <div class="g-toast">
+            <div class="g-toast__icon" style="color: var(--info);">i</div>
+            <div>
+              <div class="g-toast__title">Mémo indexé</div>
+              <div class="g-toast__body">5 entités détectées, 1 nouveau projet.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="ds-demo__row">
+        <div class="g-stack-3">
+          <div class="g-banner g-banner--good">Tous tes devis du mois sont confirmés.</div>
+          <div class="g-banner g-banner--info">Tu utilises 38 / 50 actions Qonto ce mois.</div>
+          <div class="g-banner g-banner--warn">Le proxy Railway n'a pas répondu depuis 12 h.</div>
+          <div class="g-banner g-banner--bad">Token Stripe expiré. Renouvelle ton abonnement.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Navigation -->
+    <div class="ds-demo">
+      <div class="ds-demo__head"><div class="ds-demo__title">Navigation</div><div class="ds-demo__meta">.g-topnav · .g-breadcrumb · .g-sidebar</div></div>
+      <div class="ds-demo__row">
+        <div class="g-card" style="padding: 0;">
+          <div class="g-topnav" style="padding-inline: var(--s-5); border-bottom: 1px solid var(--line);">
+            <div class="g-topnav__brand">
+              <svg width="24" height="24" style="color: var(--mint);" aria-hidden="true"><use href="#mark"/></svg>
+              <span style="font-weight: 700; font-size: 15px; letter-spacing: -0.02em;">Gary</span>
+            </div>
+            <div class="g-topnav__links">
+              <a href="#">Comment ça marche</a>
+              <a href="#">Tarifs</a>
+              <a href="#">FAQ</a>
+              <button class="g-btn g-btn--primary g-btn--sm">Démarrer sur Telegram <span class="g-arrow">→</span></button>
+            </div>
+          </div>
+          <div style="padding: var(--s-4) var(--s-5);">
+            <div class="g-breadcrumb">
+              <a href="#">Tableau de bord</a>
+              <span class="g-breadcrumb__sep">/</span>
+              <a href="#">Devis</a>
+              <span class="g-breadcrumb__sep">/</span>
+              <span aria-current="page">DEV-042</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="ds-demo__row">
+        <div class="g-grid-2" style="gap: var(--s-4); align-items: stretch;">
+          <div class="g-sidebar">
+            <div class="g-sidebar__group-label g-label">Pilotage</div>
+            <div class="g-sidebar__item" aria-current="page">Tableau de bord</div>
+            <div class="g-sidebar__item">Devis <span class="g-count">2</span></div>
+            <div class="g-sidebar__item">Factures</div>
+            <div class="g-sidebar__item">Clients</div>
+            <div class="g-sidebar__group-label g-label">Mémoire</div>
+            <div class="g-sidebar__item">Conversations</div>
+            <div class="g-sidebar__item">Notes RAG</div>
+            <div class="g-sidebar__group-label g-label">Compte</div>
+            <div class="g-sidebar__item">Abonnement</div>
+            <div class="g-sidebar__item">Proxy Railway</div>
+          </div>
+          <div class="g-card" style="display: flex; align-items: center; justify-content: center; min-height: 320px; color: var(--ink-3); font-family: var(--font-mono); font-size: 12px; letter-spacing: var(--track-mono-up); text-transform: uppercase;">
+            zone de contenu
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div class="ds-demo">
+      <div class="ds-demo__head"><div class="ds-demo__title">Loading</div><div class="ds-demo__meta">.g-spinner · .g-skeleton · .g-progress</div></div>
+      <div class="ds-demo__row">
+        <div class="ds-demo__cluster" style="gap: var(--s-5); align-items: center;">
+          <div class="g-spinner"></div>
+          <div class="g-spinner g-spinner--lg"></div>
+          <div style="font-size: var(--t-sm); color: var(--ink-2);">Connexion au proxy Railway...</div>
+        </div>
+      </div>
+      <div class="ds-demo__row">
+        <div class="g-card" style="padding: var(--s-4); display: flex; gap: var(--s-3); align-items: center;">
+          <div class="g-skeleton g-skeleton--circle" style="width: 36px; height: 36px;"></div>
+          <div style="flex: 1;">
+            <div class="g-skeleton g-skeleton--text" style="width: 60%;"></div>
+            <div class="g-skeleton g-skeleton--text" style="width: 40%;"></div>
+          </div>
+        </div>
+      </div>
+      <div class="ds-demo__row">
+        <div class="g-stack-3">
+          <div class="g-stack-1">
+            <div style="display: flex; justify-content: space-between; font-size: var(--t-xs); color: var(--ink-3);"><span>Actions ce mois</span><span class="g-mono">38 / 50</span></div>
+            <div class="g-progress"><div class="g-progress__bar" style="width: 76%;"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ── PATTERNS ─────────────────────────────────────────── -->
+<section id="patterns" class="ds-section">
+  <div class="g-container">
+    <div class="ds-section__head">
+      <div>
+        <div class="ds-section__num">07 · Patterns</div>
+        <h2 class="ds-section__title">Comment Gary parle.</h2>
+      </div>
+      <p class="ds-section__lede">
+        Trois moments produits, mis en page avec les composants ci-dessus. Voilà la voix de Gary, en image.
+      </p>
+    </div>
+
+    <div class="g-grid-2" style="gap: var(--s-5); align-items: start;">
+      <div class="g-card g-card--raised" style="padding: 0; overflow: hidden;">
+        <div style="background: var(--ink); color: oklch(98% 0.005 95); padding: var(--s-4) var(--s-5); display: flex; align-items: center; gap: var(--s-3);">
+          <svg width="24" height="24" style="color: var(--mint);" aria-hidden="true"><use href="#mark"/></svg>
+          <div>
+            <div style="font-weight: 600; font-size: 14px;">Gary</div>
+            <div class="g-mono" style="font-size: 10px; color: oklch(75% 0.008 95); letter-spacing: var(--track-mono-up); text-transform: uppercase;">En ligne</div>
+          </div>
+        </div>
+        <div style="padding: var(--s-5); background: var(--bg-2);">
+          <div class="g-chat" style="background: transparent; border: none; padding: 0; gap: var(--s-3);">
+            <div class="g-chat__bubble g-chat__bubble--me">
+              <div>
+                <div class="g-voicememo">
+                  <div class="g-voicememo__btn">▶</div>
+                  <div class="g-voicememo__wave"></div>
+                  <div class="g-voicememo__time">0:14</div>
+                </div>
+                <div class="g-chat__time" style="text-align: right;">14:32 · transcrit</div>
+              </div>
+            </div>
+            <div class="g-chat__bubble">
+              <div class="g-chat__avatar"><svg width="18" height="18" style="color: currentColor;" aria-hidden="true"><use href="#mark"/></svg></div>
+              <div>
+                <div class="g-chat__msg">
+                  <strong>Devis prêt pour ACME.</strong><br/>
+                  3j tournage Polobi à 800 € · 2 400 € HT · TVA 20% · 2 880 € TTC.<br/>
+                  Je l'envoie à jean@acme.fr ?
+                </div>
+                <div class="g-chat__time">14:33</div>
+              </div>
+            </div>
+            <div class="g-chat__bubble g-chat__bubble--me">
+              <div>
+                <div class="g-chat__msg g-chat__msg--me">Oui, envoie.</div>
+                <div class="g-chat__time" style="text-align: right;">14:33</div>
+              </div>
+            </div>
+            <div class="g-chat__bubble">
+              <div class="g-chat__avatar"><svg width="18" height="18" style="color: currentColor;" aria-hidden="true"><use href="#mark"/></svg></div>
+              <div>
+                <div class="g-callout g-callout--good" style="max-width: 280px;">
+                  <div class="g-callout__icon">✓</div>
+                  <div>
+                    <div class="g-callout__title">Envoyé.</div>
+                    <div class="g-callout__body">Tu seras notifié quand ACME aura accusé réception.</div>
+                  </div>
+                </div>
+                <div class="g-chat__time">14:33</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="g-stack-5">
+        <div class="g-card g-card--raised">
+          <div class="g-label">Stamp · landing hero</div>
+          <h3 class="g-h2" style="margin-top: var(--s-3); font-weight: 800; letter-spacing: -0.045em;">
+            <span style="display: inline-flex; align-items: center; gap: 12px; vertical-align: middle;">
+              <svg width="32" height="32" style="color: var(--mint);" aria-hidden="true"><use href="#mark"/></svg> Gary,
+            </span><br/>
+            ton bras droit Qonto.
+          </h3>
+          <p class="g-body" style="margin-top: var(--s-3);">
+            Dicte ton mémo, il crée la facture. La clé Qonto reste chez toi, sur ton propre proxy.
+          </p>
+          <div class="g-row" style="margin-top: var(--s-4);">
+            <button class="g-btn g-btn--primary">Démarrer sur Telegram <span class="g-arrow">→</span></button>
+            <button class="g-btn g-btn--tertiary">Voir comment ça marche</button>
+          </div>
+        </div>
+        <div class="g-card">
+          <div class="g-label">Status sécurité</div>
+          <div class="g-stack-3" style="margin-top: var(--s-3);">
+            <div class="g-row" style="justify-content: space-between;">
+              <span class="g-sm">Clé API Qonto</span>
+              <span class="g-pill g-pill--good"><span class="g-pill__dot"></span> Chez toi</span>
+            </div>
+            <div class="g-row" style="justify-content: space-between;">
+              <span class="g-sm">Proxy Railway</span>
+              <span class="g-pill g-pill--ink"><span class="g-pill__dot"></span> En direct</span>
+            </div>
+            <div class="g-row" style="justify-content: space-between;">
+              <span class="g-sm">Dernier health check</span>
+              <span class="g-mono g-text-ink-3" style="font-size: 12px;">il y a 4 min</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── ANTI-PATTERNS ────────────────────────────────────── -->
+<section id="anti" class="ds-section" style="background: var(--bg-2);">
+  <div class="g-container">
+    <div class="ds-section__head">
+      <div>
+        <div class="ds-section__num">08 · Anti-patterns</div>
+        <h2 class="ds-section__title">Ce qu'on ne fait jamais.</h2>
+      </div>
+      <p class="ds-section__lede">
+        Les bans du système. À côté, le bon réflexe. Ces exemples sont vivants : si tu te surprends à recoder un de ces motifs, refais le calcul et reviens vers le composant approprié.
+      </p>
+    </div>
+
+    <div class="ds-anti">
+      <div class="ds-anti__case">
+        <span class="ds-anti__tag ds-anti__tag--no">Jamais</span>
+        <div class="g-label" style="margin-bottom: var(--s-3);">Side-stripe border</div>
+        <div class="bad-side-stripe">Erreur · le taux de TVA est invalide.</div>
+        <p class="ds-anti__caption">Bordure colorée à gauche : motif SaaS générique sans intention de design. Refusé partout.</p>
+      </div>
+      <div class="ds-anti__case">
+        <span class="ds-anti__tag ds-anti__tag--yes">À la place</span>
+        <div class="g-label" style="margin-bottom: var(--s-3);">Callout avec icône leading</div>
+        <div class="g-callout g-callout--bad">
+          <div class="g-callout__icon">✗</div>
+          <div>
+            <div class="g-callout__title">Le taux de TVA est invalide.</div>
+            <div class="g-callout__body">Format attendu : 0.085, 0.2, ou 0.</div>
+          </div>
+        </div>
+        <p class="ds-anti__caption">Background tinté plein, icône leading, full bordure. Lisible et signalétique.</p>
+      </div>
+
+      <div class="ds-anti__case">
+        <span class="ds-anti__tag ds-anti__tag--no">Jamais</span>
+        <div class="g-label" style="margin-bottom: var(--s-3);">Gradient text</div>
+        <div class="bad-gradient-text">Empower your freelance journey</div>
+        <p class="ds-anti__caption">Décoratif, vide de sens. Aussi : phrase en anglais corporate, double faute.</p>
+      </div>
+      <div class="ds-anti__case">
+        <span class="ds-anti__tag ds-anti__tag--yes">À la place</span>
+        <div class="g-label" style="margin-bottom: var(--s-3);">Hiérarchie par poids et famille</div>
+        <h3 class="g-h2" style="font-weight: 800; letter-spacing: -0.045em;">Ton bras droit Qonto.</h3>
+        <p class="ds-anti__caption">Une couleur, un display sans-serif lourd, du tracking serré. La hiérarchie tient sur le poids, pas sur une seconde famille.</p>
+      </div>
+
+      <div class="ds-anti__case">
+        <span class="ds-anti__tag ds-anti__tag--no">Jamais</span>
+        <div class="g-label" style="margin-bottom: var(--s-3);">Hero-metric template</div>
+        <div class="bad-hero-metric">
+          <div class="num">1 247</div>
+          <div class="lab">freelances actifs</div>
+        </div>
+        <p class="ds-anti__caption">Énorme nombre + label + gradient subtil : le cliché SaaS de 2018 à 2024.</p>
+      </div>
+      <div class="ds-anti__case">
+        <span class="ds-anti__tag ds-anti__tag--yes">À la place</span>
+        <div class="g-label" style="margin-bottom: var(--s-3);">Stat ancrée dans un contexte</div>
+        <div class="g-stat">
+          <div class="g-stat__context">Encaissé en mai 2026</div>
+          <div class="g-stat__value">8 420 €</div>
+          <div class="g-stat__delta g-stat__delta--up">↗ +12% vs avril</div>
+        </div>
+        <p class="ds-anti__caption">Le contexte vient avant. Le chiffre est en mono. La variation parle.</p>
+      </div>
+
+      <div class="ds-anti__case">
+        <span class="ds-anti__tag ds-anti__tag--no">Jamais</span>
+        <div class="g-label" style="margin-bottom: var(--s-3);">Glassmorphism décoratif</div>
+        <div style="background: linear-gradient(135deg, oklch(70% 0.20 280), oklch(65% 0.18 230)); padding: var(--s-5); border-radius: var(--r-3); position: relative;">
+          <div class="bad-glass">Carte qui flotte sans raison sur un fond saturé. Lisibilité approximative.</div>
+        </div>
+        <p class="ds-anti__caption">Backdrop-blur sans intention. Joli en screenshot, illisible en usage.</p>
+      </div>
+      <div class="ds-anti__case">
+        <span class="ds-anti__tag ds-anti__tag--yes">À la place</span>
+        <div class="g-label" style="margin-bottom: var(--s-3);">Surface paper sur fond neutre</div>
+        <div class="g-card g-card--raised">
+          <div class="g-card__title">Confirmation avant écriture Qonto</div>
+          <p class="g-body" style="margin-top: var(--s-2);">Aucune action n'est exécutée sans validation explicite. Toujours.</p>
+        </div>
+        <p class="ds-anti__caption">Hairline + ombre soft. Lisible, fiable, sans effet.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── FOOTER ───────────────────────────────────────────── -->
+<footer class="ds-foot g-container">
+  <div class="g-stack-3">
+    <div style="display: flex; align-items: center; justify-content: center; gap: 12px;">
+      <svg width="20" height="20" style="color: var(--ink-3);" aria-hidden="true"><use href="#mark"/></svg>
+      <span class="g-mono" style="font-size: 12px; letter-spacing: var(--track-mono-up); text-transform: uppercase; color: var(--ink-3);">Gary · Design System v3 · mai 2026</span>
+    </div>
+    <p class="g-xs" style="margin: 0;">
+      Source : <a href="../../../DESIGN.md">DESIGN.md</a> · Brief : <a href="../../../PRODUCT.md">PRODUCT.md</a> · Archive v2 : <a href="../_archive-v2/">_archive-v2/</a>
+    </p>
+  </div>
+</footer>
+
+</body>
+</html>
