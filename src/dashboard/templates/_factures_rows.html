@@ -10,7 +10,7 @@
         {% if row.invoice.qonto_number %}
           {% if row.invoice.invoice_url %}
             <a href="{{ row.invoice.invoice_url }}" target="_blank" rel="noopener noreferrer"
-               class="text-ink hover:text-cool hover:underline">
+               class="text-ink hover:text-mint-deep hover:underline">
               {{ row.invoice.qonto_number }}
             </a>
           {% else %}
@@ -24,7 +24,7 @@
         {% if row.quote_number %}
           {% if row.quote_url %}
             <a href="{{ row.quote_url }}" target="_blank" rel="noopener noreferrer"
-               class="text-ink-2 hover:text-cool hover:underline">
+               class="text-ink-2 hover:text-mint-deep hover:underline">
               {{ row.quote_number }}
             </a>
           {% else %}
@@ -39,15 +39,14 @@
         {{ "{:,.2f}".format(row.invoice.amount_ttc_cents / 100).replace(",", " ") }} €
       </td>
       <td>
-        {% set tilt_cls = "tilt-l" if loop.index0 % 2 == 0 else "tilt-r" %}
         {% if row.is_overdue %}
-          <span class="gary-sticker-bad {{ tilt_cls }}">Retard</span>
+          <span class="gary-sticker-bad">Retard</span>
         {% elif row.invoice.status == "paid" %}
-          <span class="gary-sticker-good {{ tilt_cls }}">Payée</span>
+          <span class="gary-sticker-good">Payée</span>
         {% elif row.invoice.status == "unpaid" %}
-          <span class="gary-sticker-yellow {{ tilt_cls }}">Envoyée</span>
+          <span class="gary-sticker-yellow">Envoyée</span>
         {% else %}
-          <span class="gary-sticker gary-sticker-flat">{{ row.invoice.status }}</span>
+          <span class="gary-sticker">{{ row.invoice.status }}</span>
         {% endif %}
       </td>
     </tr>
@@ -57,7 +56,7 @@
         hx-trigger="revealed"
         hx-swap="outerHTML"
         hx-target="this">
-      <td colspan="6" class="px-5 py-3 text-center font-mono text-[11px] text-ink-3 uppercase tracking-wider">
+      <td colspan="6" class="px-5 py-3 text-center font-mono text-[11px] text-ink-3 uppercase tracking-mono-up">
         Chargement…
       </td>
     </tr>
@@ -65,7 +64,7 @@
 {% elif is_first_batch %}
   <tr>
     <td colspan="6" class="px-5 py-12 text-center">
-      <p class="font-hand text-[26px] text-ink-2">
+      <p class="text-lead text-ink-3">
         Aucune facture ne correspond à ces filtres.
       </p>
     </td>

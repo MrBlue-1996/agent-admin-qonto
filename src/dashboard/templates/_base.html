@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Dashboard Gary{% endblock %}</title>
 
-  {# Polices Gary : Geist (display + UI), Geist Mono (eyebrows + numéros), Caveat (accents manuscrits) #}
+  {# Polices Gary v3 : Geist (UI + display) + Geist Mono (data, labels uppercase) #}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&family=Caveat:wght@500;700&display=swap">
+        href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&display=swap">
 
-  {# CSS compilé via dashboard-ui/ (Tailwind + tokens Gary) #}
+  {# CSS compilé via dashboard-ui/ (Tailwind + tokens v3) #}
   <link rel="stylesheet" href="static/app.css">
 
   {# HTMX pour le scroll infini des factures #}
@@ -23,15 +23,9 @@
   <header class="gary-app-header">
     <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
       <a href="/dashboard/" class="flex items-center gap-3 group">
-        <span class="gary-pebble sm" aria-hidden="true">
-          <span class="eye l"></span>
-          <span class="eye r"></span>
-          <span class="smile"></span>
-          <span class="blush l"></span>
-          <span class="blush r"></span>
-        </span>
-        <span class="font-sans font-bold text-[20px] tracking-display leading-none">
-          Gary <span class="text-ink-3 font-medium">·</span> <span class="font-mono text-[12px] tracking-wider uppercase text-ink-2 align-middle">Dashboard</span>
+        <span class="gary-pebble" aria-hidden="true" style="width:28px;height:28px"></span>
+        <span class="font-sans font-bold text-[18px] tracking-h leading-none">
+          Gary <span class="text-ink-3 font-medium">·</span> <span class="font-mono text-[11px] tracking-mono-up uppercase text-ink-2 align-middle">Dashboard</span>
         </span>
       </a>
       {% block header_right %}{% endblock %}
