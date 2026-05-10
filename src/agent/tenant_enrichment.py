@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import uuid
@@ -9,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.agent._haiku_json import format_conversation_for_extraction, parse_haiku_json
 from src.config import settings
 from src.models.tenant_profile import TenantProfile
+from src.observability.llm_usage import record_anthropic
 
 logger = logging.getLogger(__name__)
 
@@ -39,8 +41,9 @@ async def enrich_tenant_profile(
             system += f"\n\nProfil actuel (n'extraire que ce qui est nouveau): {profile_json}"
 
         transcript = format_conversation_for_extraction(last_exchange)
+        model = "claude-haiku-4-5-20251001"
         response = await client.messages.create(
-            model="claude-haiku-4-5-20251001",
+            model=model,
             max_tokens=512,
             system=system,
             messages=[
@@ -49,6 +52,11 @@ async def enrich_tenant_profile(
                     "content": f"Échange à analyser:\n\n{transcript}\n\nExtrais le JSON.",
                 }
             ],
+        )
+        asyncio.create_task(
+            record_anthropic(
+                response, tenant_id=tenant_id, model=model, context="tenant_enrichment"
+            )
         )
 
         raw = response.content[0].text if response.content else ""

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -10,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.agent._haiku_json import format_conversation_for_extraction, parse_haiku_json
 from src.config import settings
 from src.models.client_context import ClientContext
+from src.observability.llm_usage import record_anthropic
 
 logger = logging.getLogger(__name__)
 
@@ -56,8 +58,9 @@ async def enrich_client_context_from_conversation(
     try:
         client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
         transcript = format_conversation_for_extraction(last_exchange)
+        model = "claude-haiku-4-5-20251001"
         response = await client.messages.create(
-            model="claude-haiku-4-5-20251001",
+            model=model,
             max_tokens=256,
             system=EXTRACTION_PROMPT,
             messages=[
@@ -66,6 +69,11 @@ async def enrich_client_context_from_conversation(
                     "content": f"Échange à analyser:\n\n{transcript}\n\nExtrais le JSON.",
                 }
             ],
+        )
+        asyncio.create_task(
+            record_anthropic(
+                response, tenant_id=tenant_id, model=model, context="client_enrichment"
+            )
         )
         raw = response.content[0].text if response.content else ""
     except Exception:

@@ -1,11 +1,14 @@
 """LLM metadata extractor — fused summary + entity extraction in a single Haiku call."""
 
+import asyncio
 import json
 import logging
+import uuid
 
 import anthropic
 
 from src.config import settings
+from src.observability.llm_usage import record_anthropic
 
 logger = logging.getLogger(__name__)
 
@@ -34,17 +37,27 @@ def _fallback(text: str) -> dict:
     }
 
 
-async def extract_metadata_with_summary(text: str) -> dict:
+async def extract_metadata_with_summary(
+    text: str,
+    *,
+    tenant_id: uuid.UUID | None = None,
+) -> dict:
     """Call Haiku once to produce both a French summary and structured metadata.
 
     Used as fallback when regex extraction found nothing but should_index() is True.
     """
     try:
         client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
+        model = "claude-haiku-4-5-20251001"
         response = await client.messages.create(
-            model="claude-haiku-4-5-20251001",
+            model=model,
             max_tokens=300,
             messages=[{"role": "user", "content": EXTRACTION_PROMPT.format(text=text)}],
+        )
+        asyncio.create_task(
+            record_anthropic(
+                response, tenant_id=tenant_id, model=model, context="metadata_extractor"
+            )
         )
         raw = response.content[0].text
         data = json.loads(raw)

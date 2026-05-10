@@ -14,6 +14,7 @@ from src.config import settings
 from src.models.proxy import ProxyConnection
 from src.models.tenant import Tenant, User
 from src.models.tenant_profile import TenantProfile
+from src.observability.llm_usage import record_anthropic
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup
 
 logger = logging.getLogger(__name__)
@@ -171,7 +172,11 @@ async def should_prompt_profile(session: AsyncSession, tenant_id: uuid.UUID) -> 
     return not profile.profile_prompted
 
 
-async def extract_profile(description: str) -> dict | None:
+async def extract_profile(
+    description: str,
+    *,
+    tenant_id: uuid.UUID | None = None,
+) -> dict | None:
     """Extract structured profile data from a free-form description.
 
     Returns None if the model's reply is not valid JSON (e.g. when the user
@@ -179,11 +184,17 @@ async def extract_profile(description: str) -> dict | None:
     must treat None as "no profile captured" rather than crashing.
     """
     client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
+    model = "claude-haiku-4-5-20251001"
     response = await client.messages.create(
-        model="claude-haiku-4-5-20251001",
+        model=model,
         max_tokens=512,
         system=EXTRACTION_SYSTEM,
         messages=[{"role": "user", "content": description}],
+    )
+    asyncio.create_task(
+        record_anthropic(
+            response, tenant_id=tenant_id, model=model, context="onboarding_profile"
+        )
     )
     try:
         text = response.content[0].text if response.content else ""

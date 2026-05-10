@@ -1,3 +1,4 @@
+from src.models.admin_session import AdminSession
 from src.models.client_context import ClientContext
 from src.models.conversation import ConversationMessage
 from src.models.dashboard import (
@@ -10,6 +11,7 @@ from src.models.dashboard import (
     MonthlyRecapSent,
     QuoteSnapshot,
 )
+from src.models.llm_usage import LLMUsageLog
 from src.models.memory import MemoryEmbedding
 from src.models.proxy import ProxyConnection
 from src.models.subscription import Subscription
@@ -17,6 +19,7 @@ from src.models.tenant import Base, Tenant, User
 from src.models.tenant_profile import TenantProfile
 
 __all__ = [
+    "AdminSession",
     "Base",
     "ClientContext",
     "ClientSnapshot",
@@ -26,6 +29,7 @@ __all__ = [
     "DashboardSettings",
     "DashboardSyncState",
     "InvoiceSnapshot",
+    "LLMUsageLog",
     "MemoryEmbedding",
     "MonthlyRecapSent",
     "ProxyConnection",

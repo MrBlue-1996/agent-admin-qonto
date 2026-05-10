@@ -1,0 +1,369 @@
+"""Agrégats SQL pour la page admin /dashboard/admin/tokens.
+
+Toutes les requêtes ramènent du SUM/GROUP BY directement en DB. Le coût est
+stocké en USD ; on convertit en EUR via `settings.eur_usd_rate` au moment
+de la réponse, pour rester cohérent quand on fera évoluer le taux.
+"""
+
+from __future__ import annotations
+
+import calendar
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.config import settings
+from src.models.llm_usage import LLMUsageLog
+from src.models.tenant import Tenant
+
+
+def usd_to_eur(usd: Decimal | float | int | None) -> Decimal:
+    if usd is None:
+        return Decimal("0")
+    return (Decimal(str(usd)) * Decimal(str(settings.eur_usd_rate))).quantize(Decimal("0.01"))
+
+
+def _month_bounds(year: int, month: int) -> tuple[datetime, datetime]:
+    """Retourne (debut_mois_inclus, debut_mois_suivant_exclu) en UTC."""
+    start = datetime(year, month, 1, tzinfo=UTC)
+    next_month = month + 1
+    next_year = year
+    if next_month == 13:
+        next_month = 1
+        next_year += 1
+    end = datetime(next_year, next_month, 1, tzinfo=UTC)
+    return start, end
+
+
+@dataclass
+class TenantCostRow:
+    tenant_id: uuid.UUID | None
+    tenant_name: str
+    cost_eur: Decimal
+    total_tokens: int
+    calls: int
+
+
+@dataclass
+class MonthCell:
+    year: int
+    month: int
+    total_tokens: int
+    cost_eur: Decimal
+
+
+@dataclass
+class DailyCostRow:
+    day: date
+    cost_eur: Decimal
+    total_tokens: int
+
+
+def _total_tokens_expr():
+    return (
+        func.coalesce(func.sum(LLMUsageLog.input_tokens), 0)
+        + func.coalesce(func.sum(LLMUsageLog.output_tokens), 0)
+        + func.coalesce(func.sum(LLMUsageLog.cache_creation_input_tokens), 0)
+        + func.coalesce(func.sum(LLMUsageLog.cache_read_input_tokens), 0)
+    )
+
+
+async def total_cost_eur_for_month(db: AsyncSession, year: int, month: int) -> Decimal:
+    start, end = _month_bounds(year, month)
+    stmt = select(func.coalesce(func.sum(LLMUsageLog.cost_usd), 0)).where(
+        LLMUsageLog.created_at >= start,
+        LLMUsageLog.created_at < end,
+    )
+    total_usd = (await db.execute(stmt)).scalar_one()
+    return usd_to_eur(total_usd)
+
+
+async def total_cost_eur_for_month_for_tenant(
+    db: AsyncSession, tenant_id: uuid.UUID, year: int, month: int
+) -> Decimal:
+    start, end = _month_bounds(year, month)
+    stmt = select(func.coalesce(func.sum(LLMUsageLog.cost_usd), 0)).where(
+        LLMUsageLog.tenant_id == tenant_id,
+        LLMUsageLog.created_at >= start,
+        LLMUsageLog.created_at < end,
+    )
+    total_usd = (await db.execute(stmt)).scalar_one()
+    return usd_to_eur(total_usd)
+
+
+async def monthly_costs(db: AsyncSession, n_months: int = 12) -> list[MonthCell]:
+    """Renvoie n_months derniers mois (mois courant inclus), du plus ancien au plus récent.
+
+    Les mois sans données apparaissent à 0 (utile pour le graphique).
+    """
+    today = datetime.now(UTC).date()
+    cur_year = today.year
+    cur_month = today.month
+
+    pairs: list[tuple[int, int]] = []
+    y, m = cur_year, cur_month
+    for _ in range(n_months):
+        pairs.append((y, m))
+        m -= 1
+        if m == 0:
+            m = 12
+            y -= 1
+    pairs.reverse()
+
+    earliest_year, earliest_month = pairs[0]
+    start, _ = _month_bounds(earliest_year, earliest_month)
+
+    year_expr = func.extract("year", LLMUsageLog.created_at)
+    month_expr = func.extract("month", LLMUsageLog.created_at)
+
+    stmt = (
+        select(
+            year_expr.label("y"),
+            month_expr.label("m"),
+            _total_tokens_expr().label("tokens"),
+            func.coalesce(func.sum(LLMUsageLog.cost_usd), 0).label("usd"),
+        )
+        .where(LLMUsageLog.created_at >= start)
+        .group_by(year_expr, month_expr)
+    )
+    rows = (await db.execute(stmt)).all()
+    by_pair = {(int(r.y), int(r.m)): (int(r.tokens), Decimal(str(r.usd))) for r in rows}
+
+    return [
+        MonthCell(
+            year=y,
+            month=m,
+            total_tokens=by_pair.get((y, m), (0, Decimal("0")))[0],
+            cost_eur=usd_to_eur(by_pair.get((y, m), (0, Decimal("0")))[1]),
+        )
+        for y, m in pairs
+    ]
+
+
+async def cost_per_tenant_for_month(
+    db: AsyncSession, year: int, month: int
+) -> list[TenantCostRow]:
+    """Liste des tenants ayant consommé sur le mois donné, triée par coût décroissant.
+
+    Inclut les lignes sans tenant_id (système) sous le label « (système) ».
+    """
+    start, end = _month_bounds(year, month)
+
+    tokens_expr = _total_tokens_expr().label("tokens")
+    cost_expr = func.coalesce(func.sum(LLMUsageLog.cost_usd), 0).label("usd")
+    calls_expr = func.count(LLMUsageLog.id).label("calls")
+
+    stmt = (
+        select(
+            LLMUsageLog.tenant_id,
+            Tenant.name,
+            tokens_expr,
+            cost_expr,
+            calls_expr,
+        )
+        .join(Tenant, Tenant.id == LLMUsageLog.tenant_id, isouter=True)
+        .where(
+            LLMUsageLog.created_at >= start,
+            LLMUsageLog.created_at < end,
+        )
+        .group_by(LLMUsageLog.tenant_id, Tenant.name)
+        .order_by(cost_expr.desc())
+    )
+    rows = (await db.execute(stmt)).all()
+
+    return [
+        TenantCostRow(
+            tenant_id=r.tenant_id,
+            tenant_name=r.name or "(système)",
+            cost_eur=usd_to_eur(r.usd),
+            total_tokens=int(r.tokens or 0),
+            calls=int(r.calls or 0),
+        )
+        for r in rows
+    ]
+
+
+async def daily_costs_for_tenant(
+    db: AsyncSession,
+    tenant_id: uuid.UUID,
+    year: int,
+    month: int,
+) -> list[DailyCostRow]:
+    """Détail jour par jour pour un tenant donné, sur un mois.
+
+    Les jours sans données du mois sont remplis à 0.
+    """
+    start, end = _month_bounds(year, month)
+
+    day_expr = func.date_trunc("day", LLMUsageLog.created_at).label("day")
+    stmt = (
+        select(
+            day_expr,
+            _total_tokens_expr().label("tokens"),
+            func.coalesce(func.sum(LLMUsageLog.cost_usd), 0).label("usd"),
+        )
+        .where(
+            LLMUsageLog.tenant_id == tenant_id,
+            LLMUsageLog.created_at >= start,
+            LLMUsageLog.created_at < end,
+        )
+        .group_by(day_expr)
+        .order_by(day_expr)
+    )
+    rows = (await db.execute(stmt)).all()
+    by_day: dict[date, tuple[int, Decimal]] = {}
+    for r in rows:
+        d = r.day.date() if isinstance(r.day, datetime) else r.day
+        by_day[d] = (int(r.tokens or 0), Decimal(str(r.usd or 0)))
+
+    days_in_month = calendar.monthrange(year, month)[1]
+    out: list[DailyCostRow] = []
+    for d in range(1, days_in_month + 1):
+        day = date(year, month, d)
+        tokens, usd = by_day.get(day, (0, Decimal("0")))
+        out.append(DailyCostRow(day=day, cost_eur=usd_to_eur(usd), total_tokens=tokens))
+    return out
+
+
+async def monthly_costs_for_tenant(
+    db: AsyncSession,
+    tenant_id: uuid.UUID,
+    n_months: int = 12,
+) -> list[MonthCell]:
+    """Coût mensuel pour un tenant sur les n_months derniers mois (du plus ancien au plus récent)."""
+    today = datetime.now(UTC).date()
+    pairs: list[tuple[int, int]] = []
+    y, m = today.year, today.month
+    for _ in range(n_months):
+        pairs.append((y, m))
+        m -= 1
+        if m == 0:
+            m = 12
+            y -= 1
+    pairs.reverse()
+
+    earliest_year, earliest_month = pairs[0]
+    start, _ = _month_bounds(earliest_year, earliest_month)
+
+    year_expr = func.extract("year", LLMUsageLog.created_at)
+    month_expr = func.extract("month", LLMUsageLog.created_at)
+
+    stmt = (
+        select(
+            year_expr.label("y"),
+            month_expr.label("m"),
+            _total_tokens_expr().label("tokens"),
+            func.coalesce(func.sum(LLMUsageLog.cost_usd), 0).label("usd"),
+        )
+        .where(
+            LLMUsageLog.tenant_id == tenant_id,
+            LLMUsageLog.created_at >= start,
+        )
+        .group_by(year_expr, month_expr)
+    )
+    rows = (await db.execute(stmt)).all()
+    by_pair = {(int(r.y), int(r.m)): (int(r.tokens or 0), Decimal(str(r.usd or 0))) for r in rows}
+
+    return [
+        MonthCell(
+            year=y,
+            month=m,
+            total_tokens=by_pair.get((y, m), (0, Decimal("0")))[0],
+            cost_eur=usd_to_eur(by_pair.get((y, m), (0, Decimal("0")))[1]),
+        )
+        for y, m in pairs
+    ]
+
+
+def previous_month(year: int, month: int) -> tuple[int, int]:
+    if month == 1:
+        return year - 1, 12
+    return year, month - 1
+
+
+# Helpers used directly by the routes.
+
+def current_month() -> tuple[int, int]:
+    today = datetime.now(UTC).date()
+    return today.year, today.month
+
+
+_FR_MONTHS = [
+    "",
+    "janvier",
+    "février",
+    "mars",
+    "avril",
+    "mai",
+    "juin",
+    "juillet",
+    "août",
+    "septembre",
+    "octobre",
+    "novembre",
+    "décembre",
+]
+
+
+def fr_month_label(year: int, month: int) -> str:
+    return f"{_FR_MONTHS[month]} {year}"
+
+
+def fr_eur(amount: Decimal | float | int) -> str:
+    """Format `amount` (en €) avec 2 décimales, séparateur français."""
+    d = Decimal(str(amount or 0)).quantize(Decimal("0.01"))
+    sign = "-" if d < 0 else ""
+    abs_str = f"{abs(d):,.2f}"
+    # 1,234.56 -> 1 234,56
+    int_part, frac = abs_str.split(".")
+    int_part = int_part.replace(",", " ")
+    return f"{sign}{int_part},{frac} €"
+
+
+def humanize_tokens(n: int) -> str:
+    """Format des chiffres de tokens : 12_345 → '12 345', 1_234_567 → '1,23 M'."""
+    if n >= 1_000_000:
+        return f"{n / 1_000_000:.2f} M".replace(".", ",")
+    if n >= 10_000:
+        return f"{n // 1000} k"
+    s = f"{n:,}".replace(",", " ")
+    return s
+
+
+def variation_label(current: Decimal, previous: Decimal) -> str | None:
+    """Retourne un label genre '+12,4 %' ou '-3,1 %', ou None si previous=0."""
+    if previous == 0:
+        return None
+    delta = ((current - previous) / previous) * Decimal("100")
+    sign = "+" if delta >= 0 else ""
+    return f"{sign}{delta:.1f} %".replace(".", ",")
+
+
+# Exposed alias kept for API symmetry — date arithmetic helper.
+__all__ = [
+    "DailyCostRow",
+    "MonthCell",
+    "TenantCostRow",
+    "cost_per_tenant_for_month",
+    "current_month",
+    "daily_costs_for_tenant",
+    "fr_eur",
+    "fr_month_label",
+    "humanize_tokens",
+    "monthly_costs",
+    "monthly_costs_for_tenant",
+    "previous_month",
+    "total_cost_eur_for_month",
+    "total_cost_eur_for_month_for_tenant",
+    "usd_to_eur",
+    "variation_label",
+]
+
+
+# Mark unused-import-aware tools that timedelta is intentional in case future
+# helpers need it (kept for forward compat); reference avoids lint.
+_ = timedelta

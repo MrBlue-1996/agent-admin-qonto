@@ -1,0 +1,79 @@
+{% extends "_base.html" %}
+{% block title %}{{ tenant_name }} · Conso IA · admin · Gary{% endblock %}
+{% block header_right %}
+<div class="flex items-center gap-2">
+  <a href="/dashboard/admin/tokens" class="gary-btn gary-btn-ghost gary-btn-sm">← Tous les clients</a>
+  <form method="get" action="/dashboard/admin/logout">
+    <button type="submit" class="text-[12px] font-mono uppercase tracking-wider text-ink-3 hover:text-ink px-2">
+      Déconnexion
+    </button>
+  </form>
+</div>
+{% endblock %}
+{% block content %}
+<div class="space-y-7">
+
+  <div>
+    <p class="gary-eyebrow mb-3">Admin · détail tenant</p>
+    <h1 class="font-sans font-extrabold text-ink leading-[0.95] tracking-display"
+        style="font-size: clamp(34px, 4vw, 52px);">
+      {{ tenant_name }}
+    </h1>
+    <p class="font-mono text-[11px] text-ink-3 mt-2">{{ tenant_id }}</p>
+  </div>
+
+  {# ── KPI mois courant ───────────────────────────────── #}
+  <div class="gary-card">
+    <p class="gary-eyebrow">Coût IA — {{ current_month_label }}</p>
+    <p class="font-sans font-bold text-ink text-[40px] leading-none mt-3 tracking-display">
+      {{ fr_eur(cost_current) }}
+    </p>
+  </div>
+
+  {# ── Détail journalier du mois ─────────────────────── #}
+  <div class="gary-card">
+    <p class="gary-eyebrow mb-4">Tokens par jour — {{ current_month_label }}</p>
+    {% if daily_max_tokens > 0 %}
+      <div class="flex items-end gap-1 h-[140px]">
+        {% for d in daily %}
+          <div class="flex-1 flex flex-col items-center gap-1 group">
+            <div class="w-full bg-ink rounded-t-2"
+                 style="height: {{ (d.total_tokens * 120 / daily_max_tokens) | round(1) if daily_max_tokens else 0 }}px; min-height: 1px;"
+                 title="{{ d.day.strftime('%d/%m') }} · {{ humanize_tokens(d.total_tokens) }} tokens · {{ fr_eur(d.cost_eur) }}">
+            </div>
+            <span class="font-mono text-[9px] text-ink-3">{{ d.day.day }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="font-hand text-[20px] text-ink-2">Pas d'activité ce mois.</p>
+    {% endif %}
+  </div>
+
+  {# ── Tableau historique mensuel ────────────────────── #}
+  <div class="gary-card !p-0 overflow-hidden">
+    <div class="px-5 py-4" style="border-bottom: 1.25px solid var(--gary-ink);">
+      <p class="gary-eyebrow">Historique mensuel — 12 derniers mois</p>
+    </div>
+    <table class="w-full">
+      <thead>
+        <tr class="text-left font-mono text-[11px] uppercase tracking-wider text-ink-3">
+          <th class="px-5 py-3">Mois</th>
+          <th class="px-5 py-3 text-right">Coût €</th>
+          <th class="px-5 py-3 text-right">Tokens</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in months %}
+          <tr class="border-t border-stroke text-[14px]">
+            <td class="px-5 py-3 font-sans">{{ fr_month_label(m.year, m.month) }}</td>
+            <td class="px-5 py-3 text-right font-mono">{{ fr_eur(m.cost_eur) }}</td>
+            <td class="px-5 py-3 text-right font-mono text-ink-2">{{ humanize_tokens(m.total_tokens) }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+</div>
+{% endblock %}

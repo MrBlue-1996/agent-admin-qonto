@@ -48,7 +48,7 @@ async def index_text(
     chunks = _split_chunks(text)
 
     for chunk in chunks:
-        embedding = await generate_embedding(chunk)
+        embedding = await generate_embedding(chunk, tenant_id=tenant_id, context="rag_index")
         memory = MemoryEmbedding(
             tenant_id=tenant_id,
             content=chunk,
