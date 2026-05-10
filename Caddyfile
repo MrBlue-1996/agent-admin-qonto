@@ -38,14 +38,18 @@
 	}
 }
 
-# Sous-domaine dédié au dashboard. Caddy préfixe toutes les requêtes avec
-# /dashboard avant de les transmettre à l'app FastAPI, qui monte ses routes
-# sous /dashboard. Permet à l'utilisateur de voir une URL propre
-# (dashboard.bot.yannick.tech/...) sans préfixe.
+# Sous-domaine dédié au dashboard. Caddy préfixe les requêtes avec /dashboard
+# avant de les transmettre à l'app FastAPI, qui monte ses routes sous /dashboard.
+# Permet à l'utilisateur de voir une URL propre (dashboard.bot.yannick.tech/...).
+#
+# IMPORTANT : on ne rewrite QUE les paths qui n'ont pas déjà le préfixe.
+# Sinon, si un template renvoie un href absolu /dashboard/static/app.css, Caddy
+# double-préfixe en /dashboard/dashboard/static/app.css → 404.
 dashboard.{$DOMAIN} {
 	encode gzip
 
-	rewrite * /dashboard{uri}
+	@no_prefix not path /dashboard /dashboard/*
+	rewrite @no_prefix /dashboard{uri}
 	reverse_proxy app:8000
 
 	log {
