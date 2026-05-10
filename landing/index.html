@@ -3,459 +3,708 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Gary — Gère tes devis et factures par la voix</title>
-<meta name="description" content="Gary — ton assistant IA sur Telegram pour gérer tes devis, factures et ta mémoire business. Pour freelances." />
+<title>Gary — ta facture en deux minutes, à la voix.</title>
+<meta name="description" content="Gary — assistant IA voice-first sur Telegram. Tu dictes, il prépare devis et factures, tu valides, il envoie. Pour freelances français branchés Qonto." />
+<link rel="icon" type="image/svg+xml" href="/design-system/v3/mark-gary.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&family=Caveat:wght@500;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
 
 <style>
+/* ── Tokens (alignés sur landing/design-system/v3/tokens.css) ── */
 :root{
-  --bg:        #fbfaf6;
-  --bg-2:      #f3f1ea;
-  --paper:     #ffffff;
-  --ink:       #0d1b2a;
-  --ink-2:     #2c3a4b;
-  --ink-3:     #6a7280;
-  --warm:      #e23a72;
-  --warm-2:    #ffd23f;
-  --cool:      #2b6cff;
-  --cool-2:    #7a5cff;
-  --good:      #1fb46a;
-  --bad:       #e23a3a;
+  --bg:        oklch(98.5% 0.004 95);
+  --bg-2:      oklch(96% 0.006 95);
+  --paper:     oklch(99.5% 0.002 95);
+  --ink:       oklch(22% 0.025 265);
+  --ink-2:     oklch(45% 0.015 265);
+  --ink-3:     oklch(62% 0.012 265);
+  --ink-4:     oklch(78% 0.008 265);
+  --line:      oklch(92% 0.006 200);
+  --line-2:    oklch(88% 0.008 200);
+  --mint:      oklch(60% 0.16 165);
+  --mint-deep: oklch(48% 0.15 165);
+  --mint-soft: oklch(72% 0.13 165);
+  --mint-tint: oklch(95% 0.04 165);
+  --mint-ink:  oklch(28% 0.08 165);
+  --indigo:      oklch(38% 0.12 265);
+  --indigo-tint: oklch(94% 0.03 265);
+  --good:      var(--mint);
+  --good-tint: var(--mint-tint);
+  --warn:      oklch(72% 0.14 75);
+  --warn-tint: oklch(95% 0.05 75);
+  --bad:       oklch(58% 0.19 25);
+  --bad-tint:  oklch(95% 0.04 25);
+  --info:      oklch(60% 0.14 230);
+  --info-tint: oklch(95% 0.04 230);
+  --focus-ring: oklch(60% 0.16 165 / 0.35);
+  --selection-bg: oklch(85% 0.10 165);
 
-  --r-1: 8px; --r-2: 14px; --r-3: 20px; --r-4: 28px;
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
-  --serif: "Geist", ui-sans-serif, system-ui, sans-serif;
-  --sans:  "Geist", ui-sans-serif, system-ui, sans-serif;
-  --mono:  "Geist Mono", ui-monospace, monospace;
-  --hand:  "Caveat", cursive;
+  --r-1: 6px;
+  --r-2: 10px;
+  --r-3: 16px;
+  --r-4: 24px;
+  --r-pill: 999px;
 
-  --shadow-1: 4px 4px 0 var(--ink);
-  --shadow-2: 6px 6px 0 var(--ink);
+  --elev-1: 0 1px 2px oklch(22% 0.025 265 / 0.05),
+            0 1px 1px oklch(22% 0.025 265 / 0.03);
+  --elev-2: 0 4px 8px -2px oklch(22% 0.025 265 / 0.06),
+            0 1px 2px oklch(22% 0.025 265 / 0.04);
+  --elev-3: 0 12px 24px -8px oklch(22% 0.025 265 / 0.08),
+            0 4px 8px -4px oklch(22% 0.025 265 / 0.04);
+  --elev-4: 0 32px 64px -16px oklch(22% 0.025 265 / 0.12),
+            0 8px 16px -8px oklch(22% 0.025 265 / 0.06);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 400ms;
 }
 
-* { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body{
-  font-family: var(--sans);
+  font-family: var(--font-sans);
   background: var(--bg);
   color: var(--ink);
   font-feature-settings: "ss01","cv11";
   -webkit-font-smoothing: antialiased;
-  line-height: 1.5;
+  line-height: 1.55;
 }
-body::before{
-  content:""; position: fixed; inset:0; pointer-events: none; z-index: 0;
-  background-image: radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--ink) 10%, transparent) 0.6px, transparent 0);
-  background-size: 22px 22px; opacity: .35;
-}
-
+::selection{ background: var(--selection-bg); color: var(--ink); }
 a{ color: inherit; text-decoration: none; }
-::selection{ background: var(--warm); color: var(--paper); }
 
-/* ── shared atoms ─────────────────────────────── */
-.btn{
-  font-family: var(--sans); font-weight: 600; font-size: 15px;
-  border: 1.25px solid var(--ink); background: var(--paper); color: var(--ink);
-  padding: 12px 20px; border-radius: 999px; cursor: pointer;
-  display:inline-flex; align-items:center; gap: 10px;
-  box-shadow: var(--shadow-1);
-  transition: transform .08s ease, box-shadow .08s ease;
-  line-height: 1; text-decoration: none;
+/* ── Layout primitives ─────────────────────────── */
+.container{ max-width: 1180px; margin: 0 auto; padding-inline: 24px; }
+@media (min-width: 720px){ .container{ padding-inline: 32px; } }
+
+/* ── Top nav ───────────────────────────────────── */
+.topnav{
+  position: sticky; top: 0; z-index: 50;
+  background: oklch(98.5% 0.004 95 / 0.78);
+  backdrop-filter: saturate(180%) blur(14px);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  border-bottom: 1px solid var(--line);
 }
-.btn:hover{ transform: translate(-1px,-1px); box-shadow: 5px 5px 0 var(--ink); }
-.btn:active{ transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
-.btn.primary{ background: var(--cool); color: var(--paper); }
-.btn.warm{ background: var(--warm); color: var(--paper); }
-.btn.ink{ background: var(--ink); color: var(--paper); }
-.btn.lg{ font-size: 17px; padding: 16px 26px; }
-.btn.sm{ font-size: 13.5px; padding: 9px 14px; }
-.btn .arrow{ transition: transform .15s; }
-.btn:hover .arrow{ transform: translateX(3px); }
+.topnav-inner{
+  display: flex; align-items: center; justify-content: space-between;
+  padding-block: 16px;
+}
+.brand{
+  display: inline-flex; align-items: center; gap: 10px;
+  font-weight: 700; font-size: 18px; letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.brand-mark{
+  width: 28px; height: 28px;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.nav-links{ display: flex; gap: 28px; align-items: center; }
+.nav-links a{
+  font-size: 14px; font-weight: 500; color: var(--ink-2);
+  transition: color var(--dur-1) var(--ease-out);
+}
+.nav-links a:hover{ color: var(--ink); }
+@media (max-width: 720px){
+  .nav-links{ display: none; }
+}
 
-.sticker{
-  display: inline-block; font-family: var(--sans); font-weight: 600; font-size: 11.5px;
-  letter-spacing: 0.04em; text-transform: uppercase;
-  padding: 6px 10px; border: 1.25px solid var(--ink); border-radius: 6px;
-  box-shadow: 2px 2px 0 var(--ink); background: var(--paper);
-  transform: rotate(-2deg);
+/* ── Buttons ───────────────────────────────────── */
+.btn{
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font-family: var(--font-sans); font-weight: 600; font-size: 14px;
+  line-height: 1; letter-spacing: -0.01em;
+  padding: 11px 16px;
+  border-radius: var(--r-2);
+  border: 1px solid var(--line-2);
+  background: var(--paper); color: var(--ink);
+  box-shadow: var(--elev-1);
+  cursor: pointer;
+  transition: all var(--dur-1) var(--ease-out);
   white-space: nowrap;
 }
-.sticker.warm{ background: var(--warm); color: var(--paper); }
-.sticker.yellow{ background: var(--warm-2); }
-.sticker.cool{ background: var(--cool); color: var(--paper); transform: rotate(1.5deg); }
-.sticker.good{ background: var(--good); color: var(--paper); }
-.sticker.flat{ box-shadow: none; transform: none; }
+.btn:hover{ transform: translateY(-0.5px); box-shadow: var(--elev-2); }
+.btn:active{ transform: translateY(0.5px); box-shadow: var(--elev-1); }
+.btn:focus-visible{ outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.btn--primary{
+  background: var(--mint); border-color: var(--mint);
+  color: oklch(99% 0.01 165);
+  box-shadow: 0 1px 2px oklch(48% 0.15 165 / 0.20),
+              inset 0 1px 0 oklch(72% 0.13 165 / 0.4);
+}
+.btn--primary:hover{
+  background: var(--mint-deep); border-color: var(--mint-deep);
+  box-shadow: 0 4px 12px -2px oklch(48% 0.15 165 / 0.30),
+              inset 0 1px 0 oklch(72% 0.13 165 / 0.4);
+}
+.btn--lg{ padding: 14px 22px; font-size: 15px; }
+.btn--sm{ padding: 8px 12px; font-size: 13px; border-radius: var(--r-1); }
+.btn .arrow{ transition: transform var(--dur-2) var(--ease-out); display: inline-block; }
+.btn:hover .arrow{ transform: translateX(3px); }
 
+/* ── Eyebrow / labels mono ─────────────────────── */
 .eyebrow{
-  font-family: var(--mono); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
-  color: var(--ink-2);
-  display: inline-flex; align-items: center; gap: 12px;
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ink-3);
 }
-.eyebrow::before{ content:""; width: 22px; height: 1.5px; background: var(--ink); }
+.eyebrow-pulse{
+  position: relative; display: inline-block;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--mint);
+}
+.eyebrow-pulse::after{
+  content: ""; position: absolute; inset: -3px;
+  border-radius: 50%; background: var(--mint);
+  opacity: 0.4;
+  animation: pulse-ring 1.8s var(--ease-out) infinite;
+}
+@keyframes pulse-ring {
+  0%   { transform: scale(0.6); opacity: 0.6; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
 
-/* ── pebble mascot (CSS) ──────────────────────── */
-.pebble{
-  position: relative; width: 56px; height: 56px;
-  background: var(--warm-2);
-  border: 1.25px solid var(--ink);
-  border-radius: 60% 50% 55% 65% / 55% 60% 50% 65%;
-  box-shadow: var(--shadow-1);
-  transform: rotate(-4deg);
-  flex: none;
-}
-.pebble.sm{ width: 36px; height: 36px; box-shadow: 3px 3px 0 var(--ink); }
-.pebble .eye{ position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); top: 36%; }
-.pebble.sm .eye{ width: 5px; height: 5px; }
-.pebble .eye.l{ left: 30%; } .pebble .eye.r{ left: 56%; }
-.pebble .smile{
-  position: absolute; left: 32%; top: 56%; width: 30%; height: 14%;
-  border: 1.25px solid var(--ink); border-top: none; border-radius: 0 0 40px 40px;
-}
-.pebble .blush{ position: absolute; bottom: 22%; width: 7px; height: 4px; border-radius: 50%; background: var(--warm); opacity: .8; }
-.pebble .blush.l{ left: 18%; } .pebble .blush.r{ right: 18%; }
-
-/* ── nav ──────────────────────────────────────── */
-.nav-wrap{ position: relative; z-index: 5; }
-.nav{
-  max-width: 1240px; margin: 0 auto; padding: 28px 32px;
-  display: flex; align-items: center; justify-content: space-between;
-}
-.nav-brand{ display: flex; align-items: center; gap: 14px; font-family: var(--serif); font-weight: 700; font-size: 26px; letter-spacing: -0.025em; }
-.nav-links{ display: flex; align-items: center; gap: 32px; font-size: 14.5px; font-weight: 500; }
-.nav-links a{ color: var(--ink-2); }
-.nav-links a:hover{ color: var(--ink); }
-.nav-cta{ display: flex; align-items: center; gap: 14px; }
-
-/* ── hero ─────────────────────────────────────── */
+/* ── Hero ──────────────────────────────────────── */
 .hero{
-  position: relative; z-index: 1;
-  max-width: 1240px; margin: 0 auto; padding: 32px 32px 96px;
-  display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 64px;
+  padding-block: 80px 64px;
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 56px;
   align-items: center;
 }
-.hero-eyebrow{ margin-bottom: 28px; }
+@media (max-width: 880px){
+  .hero{ grid-template-columns: 1fr; padding-block: 48px 32px; gap: 32px; }
+}
 .hero h1{
-  font-family: var(--serif); font-weight: 800;
-  font-size: clamp(48px, 6vw, 88px);
-  line-height: 0.96; letter-spacing: -0.04em; margin: 0 0 28px;
+  font-weight: 800;
+  font-size: clamp(40px, 5.6vw, 76px);
+  line-height: 1.05; letter-spacing: -0.04em;
+  margin: 24px 0 24px;
 }
-.hero h1 .voice{
-  color: var(--cool);
-  background-image: linear-gradient(transparent 70%, var(--warm-2) 70%);
-  padding: 0 .12em;
+.hero h1 .accent{ color: var(--mint-deep); }
+.hero-sub{
+  font-size: 19px; line-height: 1.5;
+  color: var(--ink-2);
+  max-width: 52ch;
+  margin: 0 0 28px;
 }
-.scribble{ display:inline-block; position:relative; }
-.scribble svg{ position:absolute; left:-4px; right:-4px; bottom:-8px; width:calc(100% + 8px); height: 14px; color: var(--ink); }
+.hero-cta{ display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.hero-meta{
+  margin-top: 20px;
+  font-family: var(--font-mono); font-size: 12px;
+  color: var(--ink-3); letter-spacing: 0.04em;
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.hero-meta .dot{
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--mint);
+}
 
-.hero-sub{ font-size: 19px; line-height: 1.55; color: var(--ink-2); max-width: 48ch; margin: 0 0 32px; }
-.hero-cta{ display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.hero-meta{ font-family: var(--mono); font-size: 12.5px; color: var(--ink-2); margin-top: 18px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;}
-.hero-meta::before{ content:""; width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 1.25px var(--ink);}
-
-/* hero phone */
-.hero-side{ display: flex; justify-content: center; align-items: center; position: relative; }
-.phone{
-  width: 320px; height: 560px;
-  background: var(--paper); border: 1.25px solid var(--ink); border-radius: 38px;
-  box-shadow: var(--shadow-2);
-  padding: 14px; display: flex; flex-direction: column;
+/* ── Hero phone mockup ─────────────────────────── */
+.phone-wrap{
+  display: flex; justify-content: center; align-items: center;
   position: relative;
 }
+.phone{
+  width: 320px; height: 580px;
+  background: var(--paper);
+  border: 1px solid var(--line-2);
+  border-radius: 36px;
+  box-shadow: var(--elev-4);
+  padding: 14px;
+  display: flex; flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
 .phone::before{
-  content:""; position: absolute; left: 50%; top: 12px; transform: translateX(-50%);
-  width: 90px; height: 22px; background: var(--ink); border-radius: 999px;
+  content: ""; position: absolute; left: 50%; top: 14px;
+  transform: translateX(-50%);
+  width: 86px; height: 22px;
+  background: var(--ink); border-radius: var(--r-pill);
 }
 .phone-head{
   margin-top: 38px;
-  display: flex; align-items: center; gap: 10px;
-  padding-bottom: 12px; border-bottom: 1.25px dashed var(--ink);
+  display: flex; align-items: center; gap: 12px;
+  padding: 6px 10px 14px;
+  border-bottom: 1px solid var(--line);
 }
-.phone-head .pebble{ width: 32px; height: 32px; box-shadow: 2px 2px 0 var(--ink); transform: rotate(-6deg);}
-.phone-head .pebble .eye{ width: 4.5px; height: 4.5px; }
-.phone-head .name{ font-weight: 600; font-size: 14px; }
-.phone-head .who{ font-size: 11px; color: var(--ink-2); margin-top: 1px; font-family: var(--mono); white-space: nowrap; }
+.phone-head .head-mark{
+  width: 36px; height: 36px;
+  border-radius: var(--r-pill);
+  background: var(--mint-tint);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--mint-deep);
+  flex-shrink: 0;
+}
+.phone-head .name{ font-weight: 600; font-size: 14px; line-height: 1.2; }
+.phone-head .who{
+  font-family: var(--font-mono); font-size: 11px;
+  color: var(--ink-3); letter-spacing: 0.04em;
+  display: inline-flex; align-items: center; gap: 6px;
+  margin-top: 2px;
+}
+.phone-head .who::before{
+  content: ""; width: 6px; height: 6px;
+  border-radius: 50%; background: var(--mint);
+}
 .phone-body{
-  flex: 1; padding: 14px 6px 6px; display: flex; flex-direction: column; gap: 10px;
+  flex: 1; padding: 14px 4px 6px;
+  display: flex; flex-direction: column; gap: 10px;
   overflow: hidden;
 }
-.b{
-  max-width: 86%; padding: 10px 13px; border-radius: 16px;
-  font-size: 13.5px; line-height: 1.4;
-  border: 1.25px solid var(--ink); background: var(--paper); position: relative;
+.bubble{
+  max-width: 86%; padding: 9px 13px;
+  font-size: 13px; line-height: 1.45;
+  border-radius: 14px;
 }
-.b.them{ align-self: flex-start; border-top-left-radius: 5px; box-shadow: 2px 2px 0 var(--ink); }
-.b.me{ align-self: flex-end; background: var(--ink); color: var(--paper); border-top-right-radius: 5px; box-shadow: 2px 2px 0 var(--warm); }
-.b .vmeta{ font-family: var(--mono); font-size: 9.5px; opacity: .7; margin-top: 6px; letter-spacing: 0.04em;}
-.b.voice{ display: flex; align-items: center; gap: 10px; min-width: 200px; }
-.b.voice .play{ width: 26px; height: 26px; border-radius: 50%; background: var(--paper); color: var(--ink); display: grid; place-items: center; flex: none; }
-.b.voice .play::before{ content:""; border-style: solid; border-width: 5px 0 5px 8px; border-color: transparent transparent transparent currentColor; margin-left: 2px; }
-.b.voice .wf{ display: flex; gap: 2px; align-items: center; height: 18px; flex: 1; }
-.b.voice .wf span{ width: 2px; background: var(--paper); border-radius: 1px; opacity: .9; }
-.b.voice .dur{ font-family: var(--mono); font-size: 10px; opacity: .8; }
-
-.mini-quote{
-  background: var(--bg); border: 1.25px solid var(--ink); border-radius: 12px;
-  padding: 10px 12px; margin-top: 6px; box-shadow: 3px 3px 0 var(--warm);
-  font-size: 12px;
+.bubble--them{
+  align-self: flex-start;
+  background: var(--paper); color: var(--ink);
+  border: 1px solid var(--line);
+  border-bottom-left-radius: 4px;
+  box-shadow: var(--elev-1);
 }
-.mini-quote .row{ display: flex; justify-content: space-between; padding: 3px 0; }
-.mini-quote .row.head{ font-family: var(--mono); font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2); padding-bottom: 6px; border-bottom: 1px dashed var(--ink); white-space: nowrap; gap: 8px; }
-.mini-quote .row.tot{ padding-top: 6px; border-top: 1px solid var(--ink); margin-top: 4px; font-weight: 700; }
-.mini-quote .row.tot b{ font-family: var(--serif); font-size: 16px; font-weight: 700; }
-
-/* floating decoration around phone */
-.deco{ position: absolute; }
-.deco.s1{ top: -12px; left: 18px; transform: rotate(-8deg); }
-.deco.s2{ bottom: -8px; right: 24px; transform: rotate(6deg); }
-.deco.peb{ top: 60px; right: -34px; transform: rotate(12deg); }
-
-/* ── sections ─────────────────────────────────── */
-.section{
-  position: relative; z-index: 1;
-  max-width: 1240px; margin: 0 auto; padding: 96px 32px;
+.bubble--me{
+  align-self: flex-end;
+  background: var(--mint); color: oklch(99% 0.01 165);
+  border-bottom-right-radius: 4px;
 }
-.section-head{
-  display: grid; grid-template-columns: 1fr auto; gap: 48px; align-items: end;
-  margin-bottom: 48px;
+.bubble--voice{
+  display: flex; align-items: center; gap: 10px;
+  min-width: 200px;
 }
-.section-head h2{
-  font-family: var(--serif); font-weight: 800; font-size: clamp(36px, 4.5vw, 60px);
-  line-height: 1; letter-spacing: -0.035em; margin: 12px 0 0;
+.bubble--voice .play{
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  background: oklch(99% 0.01 165);
+  color: var(--mint-deep);
+  display: grid; place-items: center;
+  flex-shrink: 0;
 }
-.section-head p{ font-size: 15px; color: var(--ink-2); max-width: 36ch; text-align: right; line-height: 1.5; margin: 0;}
-
-/* ── 4-step ───────────────────────────────────── */
-.steps-band{
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px;
+.bubble--voice .play::before{
+  content: "";
+  border-style: solid;
+  border-width: 5px 0 5px 8px;
+  border-color: transparent transparent transparent currentColor;
+  margin-left: 2px;
 }
-.step{
-  background: var(--paper); border: 1.25px solid var(--ink); border-radius: var(--r-3);
-  padding: 22px; box-shadow: var(--shadow-1);
-  display: flex; flex-direction: column; gap: 14px;
-  position: relative; min-height: 200px;
+.bubble--voice .wf{
+  display: flex; gap: 2px; align-items: center;
+  height: 22px; flex: 1;
 }
-.step:nth-child(odd){ transform: rotate(-0.6deg); }
-.step:nth-child(even){ transform: rotate(0.5deg); }
-.step .num{
-  font-family: var(--hand); font-weight: 700; font-size: 56px; line-height: 0.85; color: var(--cool);
+.bubble--voice .wf span{
+  width: 2px;
+  background: oklch(99% 0.01 165);
+  border-radius: 1px;
+  opacity: 0.85;
+  transform-origin: center;
+  animation: wf 1.2s ease-in-out infinite;
 }
-.step h3{ font-family: var(--serif); font-weight: 700; font-size: 22px; line-height: 1.2; margin: 0; letter-spacing: -0.02em;}
-.step p{ font-size: 14.5px; color: var(--ink-2); margin: 0; }
-.step .glyph{
-  position: absolute; top: 18px; right: 18px;
-  width: 38px; height: 38px; border-radius: 50%; border: 1.25px solid var(--ink); display: grid; place-items: center;
-  background: var(--bg-2);
-}
-.step.warm .glyph{ background: var(--warm); color: var(--paper); }
-.step.yellow .glyph{ background: var(--warm-2); }
-.step.cool .glyph{ background: var(--cool); color: var(--paper); }
-.step.good .glyph{ background: var(--good); color: var(--paper); }
-
-/* ── 3-step setup ─────────────────────────────── */
-.setup{
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px;
-}
-.setup-card{
-  background: var(--paper); border: 1.25px solid var(--ink); border-radius: var(--r-3);
-  padding: 28px; box-shadow: var(--shadow-1);
-  display: flex; flex-direction: column; gap: 18px;
-  position: relative;
-}
-.setup-card:nth-child(1){ transform: rotate(-0.7deg); background: var(--warm-2); }
-.setup-card:nth-child(2){ transform: rotate(0.5deg); }
-.setup-card:nth-child(3){ transform: rotate(-0.4deg); background: color-mix(in oklab, var(--cool) 12%, var(--paper)); }
-.setup-card .big{
-  font-family: var(--hand); font-weight: 700; font-size: 88px; line-height: 0.8; color: var(--ink);
-  margin-bottom: -8px;
-}
-.setup-card h3{ font-family: var(--serif); font-weight: 700; font-size: 24px; letter-spacing: -0.02em; margin: 0; line-height: 1.15; }
-.setup-card p{ font-size: 14.5px; color: var(--ink-2); margin: 0; }
-.setup-card .quote{
-  font-family: var(--hand); font-weight: 500; font-size: 22px; color: var(--ink);
-  background: var(--paper); border: 1.25px solid var(--ink); border-radius: 14px;
-  padding: 12px 14px; box-shadow: 2px 2px 0 var(--ink);
-  margin-top: auto;
-}
-
-/* ── pricing ──────────────────────────────────── */
-.pricing-wrap{
-  display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center;
-}
-.price-card{
-  background: var(--paper); border: 1.25px solid var(--ink); border-radius: var(--r-4);
-  padding: 36px; box-shadow: var(--shadow-2);
-  position: relative;
-}
-.price-card .ribbon{
-  position: absolute; top: -14px; right: 24px;
-  background: var(--warm); color: var(--paper);
-  font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
-  padding: 6px 12px; border: 1.25px solid var(--ink); border-radius: 6px;
-  box-shadow: 2px 2px 0 var(--ink); transform: rotate(3deg); font-weight: 600;
-  white-space: nowrap;
-}
-.price-amt{
-  display: flex; align-items: baseline; gap: 6px; margin: 6px 0 4px;
-}
-.price-amt .num{ font-family: var(--serif); font-weight: 800; font-size: 80px; line-height: 1; letter-spacing: -0.04em; }
-.price-amt .per{ font-family: var(--mono); font-size: 13px; color: var(--ink-2); }
-.price-trial{ font-family: var(--hand); font-weight: 700; font-size: 22px; color: var(--cool); margin-top: 4px; display: block;}
-.price-list{ list-style: none; padding: 0; margin: 24px 0 28px; display: flex; flex-direction: column; gap: 10px; }
-.price-list li{ display: flex; align-items: flex-start; gap: 12px; font-size: 15.5px; }
-.price-list li::before{
-  content:""; flex: none; width: 18px; height: 18px; border-radius: 4px; border: 1.25px solid var(--ink);
-  background: var(--good); margin-top: 1px;
-  background-image: linear-gradient(45deg, transparent 35%, var(--paper) 35% 45%, transparent 45%, transparent 60%, var(--paper) 60% 70%, transparent 70%);
-}
-.price-side h2{
-  font-family: var(--serif); font-weight: 800; font-size: clamp(36px, 4.5vw, 56px);
-  line-height: 1; letter-spacing: -0.035em; margin: 12px 0 18px;
-}
-.price-side p{ font-size: 17px; color: var(--ink-2); line-height: 1.55; max-width: 36ch; margin: 0 0 24px; }
-.price-side .quote{
-  font-family: var(--hand); font-weight: 700; font-size: 26px; color: var(--cool); line-height: 1.2;
-}
-
-/* ── final CTA ────────────────────────────────── */
-.final{
-  position: relative; z-index: 1;
-  max-width: 1240px; margin: 48px auto 0; padding: 64px 32px;
-}
-.final-inner{
-  background: var(--ink); color: var(--paper); border-radius: var(--r-4);
-  padding: 64px 48px;
-  display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 48px; align-items: center;
-  position: relative; overflow: hidden;
-}
-.final-inner h2{
-  font-family: var(--serif); font-weight: 800; font-size: clamp(36px, 4.4vw, 56px);
-  line-height: 1; letter-spacing: -0.035em; margin: 0 0 16px;
-}
-.final-inner h2 em{ font-style: normal; color: var(--warm-2); }
-.final-inner p{ font-size: 16px; color: color-mix(in oklab, var(--paper) 80%, transparent); margin: 0 0 24px; max-width: 42ch;}
-.final-inner .pebble{ background: var(--warm-2); }
-.final-side{ display: flex; justify-content: center; align-items: center; gap: 18px; flex-wrap: wrap;}
-.final-bubble{
-  background: var(--paper); color: var(--ink); border-radius: 18px;
-  border: 1.25px solid var(--ink); padding: 14px 16px; box-shadow: 4px 4px 0 var(--warm-2);
-  font-size: 14px; max-width: 240px; line-height: 1.4;
-}
-.final-bubble small{ display: block; font-family: var(--mono); font-size: 10.5px; color: var(--ink-2); margin-top: 6px; letter-spacing: 0.04em;}
-
-/* ── footer ───────────────────────────────────── */
-.footer{
-  position: relative; z-index: 1;
-  max-width: 1240px; margin: 80px auto 0; padding: 32px 32px 64px;
-  display: flex; justify-content: space-between; align-items: center;
-  border-top: 1.25px solid var(--ink);
-  padding-top: 32px;
-  font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.06em; color: var(--ink-2); text-transform: uppercase;
-}
-.footer-brand{ display: flex; align-items: center; gap: 12px;}
-
-@media (max-width: 880px){
-  .hero{ grid-template-columns: 1fr; padding-bottom: 64px; }
-  .phone{ width: 260px; height: 460px; }
-  .steps-band{ grid-template-columns: repeat(2, 1fr); }
-  .setup{ grid-template-columns: 1fr; }
-  .pricing-wrap{ grid-template-columns: 1fr; }
-  .final-inner{ grid-template-columns: 1fr; padding: 40px 28px; }
-  .nav-links{ display: none; }
-  .section-head{ grid-template-columns: 1fr; }
-  .section-head p{ text-align: left; }
-}
-
-/* ── animations (sketch / sticker) ──────────────── */
-@keyframes wave {
+.bubble--voice .wf span:nth-child(3n)   { animation-delay: 0.1s; }
+.bubble--voice .wf span:nth-child(3n+1) { animation-delay: 0.25s; }
+.bubble--voice .wf span:nth-child(5n)   { animation-delay: 0.4s; }
+.bubble--voice .wf span:nth-child(7n)   { animation-delay: 0.55s; }
+@keyframes wf {
   0%, 100% { transform: scaleY(0.45); }
   50%      { transform: scaleY(1); }
 }
-@keyframes ringpulse {
-  0%   { transform: translateY(-50%) scale(0.7); opacity: 0.7; }
-  100% { transform: translateY(-50%) scale(2.6); opacity: 0; }
+.bubble--voice .dur{
+  font-family: var(--font-mono); font-size: 10px;
+  letter-spacing: 0.04em;
 }
-@keyframes blink {
-  0%, 92%, 100% { transform: scaleY(1); }
-  96%           { transform: scaleY(0.1); }
+.bubble .meta{
+  font-family: var(--font-mono); font-size: 9.5px;
+  margin-top: 5px; opacity: 0.65; letter-spacing: 0.04em;
 }
-@keyframes highlightIn {
-  0%   { background-size: 0% 100%; }
-  100% { background-size: 100% 100%; }
+.preview-card{
+  margin-top: 6px; padding: 10px 12px;
+  background: var(--bg-2); color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 11.5px;
 }
-@keyframes dropIn {
-  0%   { opacity: 0; transform: translateY(-20px) rotate(3deg); }
-  60%  { opacity: 1; transform: translateY(6px)  rotate(-1.5deg); }
-  100% { opacity: 1; transform: translateY(0)    rotate(0); }
+.preview-card .row{
+  display: flex; justify-content: space-between;
+  padding: 2px 0; gap: 8px;
 }
-@keyframes popIn {
-  0%   { opacity: 0; transform: translateY(8px); }
-  100% { opacity: 1; transform: translateY(0); }
+.preview-card .row.head{
+  font-family: var(--font-mono); font-size: 9.5px;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--ink-3);
+  padding-bottom: 5px;
+  border-bottom: 1px dashed var(--line-2);
 }
-@keyframes bubbleIn {
-  0%   { opacity: 0; transform: translateY(8px) scale(0.96); }
-  100% { opacity: 1; transform: translateY(0)   scale(1); }
+.preview-card .row.tot{
+  padding-top: 5px;
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  font-weight: 600;
 }
-
-/* waveform — barres qui ondulent dans la bulle vocale du phone */
-.b.voice .wf span{ transform-origin: center; animation: wave 1.2s ease-in-out infinite; }
-.b.voice .wf span:nth-child(3n)   { animation-delay: 0.10s; }
-.b.voice .wf span:nth-child(3n+1) { animation-delay: 0.25s; }
-.b.voice .wf span:nth-child(5n)   { animation-delay: 0.40s; }
-.b.voice .wf span:nth-child(7n)   { animation-delay: 0.55s; }
-
-/* halo pulsant autour du dot vert "aucune carte requise" */
-.hero-meta{ position: relative; }
-.hero-meta::after{
-  content:""; position: absolute; left: 0; top: 50%;
-  width: 7px; height: 7px; border-radius: 50%;
-  border: 1.25px solid var(--good);
-  pointer-events: none;
-  animation: ringpulse 1.8s ease-out infinite;
+.preview-card .row.tot b{
+  font-weight: 700; font-size: 14px;
+  font-family: var(--font-mono);
+  letter-spacing: -0.02em;
 }
 
-/* surligné jaune qui se dessine sous "2 minutes" */
-.hero h1 .voice{
+/* ── Section header ────────────────────────────── */
+.section{ padding-block: 96px; }
+@media (max-width: 720px){ .section{ padding-block: 64px; } }
+.section-head{
+  display: grid; grid-template-columns: 1fr auto;
+  gap: 32px; align-items: end;
+  margin-bottom: 48px;
+}
+@media (max-width: 720px){
+  .section-head{ grid-template-columns: 1fr; gap: 16px; margin-bottom: 32px; }
+}
+.section-head h2{
+  font-weight: 800;
+  font-size: clamp(32px, 4.4vw, 56px);
+  line-height: 1.05; letter-spacing: -0.04em;
+  margin: 12px 0 0;
+}
+.section-head .desc{
+  font-size: 15px; color: var(--ink-3);
+  max-width: 38ch; line-height: 1.5;
+}
+
+/* ── 4-step grid ───────────────────────────────── */
+.steps{
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+@media (max-width: 1000px){
+  .steps{ grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 540px){
+  .steps{ grid-template-columns: 1fr; }
+}
+.step{
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  padding: 24px;
+  box-shadow: var(--elev-1);
+  display: flex; flex-direction: column; gap: 12px;
+  transition: box-shadow var(--dur-2) var(--ease-out),
+              transform var(--dur-2) var(--ease-out),
+              border-color var(--dur-2) var(--ease-out);
+  min-height: 200px;
+}
+.step:hover{
+  box-shadow: var(--elev-3);
+  transform: translateY(-1px);
+  border-color: var(--line-2);
+}
+.step .num{
+  font-family: var(--font-mono); font-size: 12px;
+  letter-spacing: 0.06em; color: var(--ink-3);
+}
+.step .icon{
+  width: 40px; height: 40px;
+  border-radius: var(--r-2);
+  background: var(--mint-tint);
+  color: var(--mint-deep);
+  display: flex; align-items: center; justify-content: center;
+}
+.step h3{
+  font-weight: 600; font-size: 19px;
+  letter-spacing: -0.015em; line-height: 1.25;
+  margin: 0;
+}
+.step p{
+  margin: 0; font-size: 14px; line-height: 1.5;
+  color: var(--ink-2);
+}
+
+/* ── 3-step setup ──────────────────────────────── */
+.setup{
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+}
+@media (max-width: 880px){ .setup{ grid-template-columns: 1fr; } }
+.setup-card{
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  padding: 28px;
+  box-shadow: var(--elev-1);
+  display: flex; flex-direction: column; gap: 16px;
+  transition: box-shadow var(--dur-2) var(--ease-out),
+              transform var(--dur-2) var(--ease-out);
+  position: relative;
+}
+.setup-card:hover{
+  box-shadow: var(--elev-2);
+  transform: translateY(-1px);
+}
+.setup-card .num{
+  font-weight: 800; font-size: 56px;
+  line-height: 0.85; letter-spacing: -0.04em;
+  color: var(--mint-deep);
+  margin-bottom: -4px;
+}
+.setup-card h3{
+  font-weight: 600; font-size: 22px;
+  letter-spacing: -0.015em; line-height: 1.2;
+  margin: 0;
+}
+.setup-card p{
+  margin: 0; font-size: 14.5px; line-height: 1.5;
+  color: var(--ink-2);
+}
+.setup-card .quote{
+  margin-top: auto;
+  padding: 10px 14px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  font-family: var(--font-mono); font-size: 12px;
+  color: var(--ink-2);
+  letter-spacing: -0.005em;
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.setup-card .quote::before{
+  content: "›"; font-family: var(--font-mono);
+  color: var(--mint-deep); font-weight: 700;
+}
+
+/* ── Pricing ───────────────────────────────────── */
+.pricing{
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 56px; align-items: center;
+}
+@media (max-width: 880px){ .pricing{ grid-template-columns: 1fr; gap: 32px; } }
+.pricing-side h2{
+  font-weight: 800;
+  font-size: clamp(32px, 4.2vw, 52px);
+  line-height: 1.05; letter-spacing: -0.04em;
+  margin: 12px 0 16px;
+}
+.pricing-side p{
+  font-size: 17px; line-height: 1.5;
+  color: var(--ink-2);
+  max-width: 38ch;
+  margin: 0;
+}
+.price-card{
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r-4);
+  padding: 36px;
+  box-shadow: var(--elev-2);
+  position: relative;
+}
+.price-card .ribbon{
+  position: absolute; top: 24px; right: 24px;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: var(--r-pill);
+  background: var(--mint-tint);
+  color: var(--mint-ink);
+  border: 1px solid oklch(85% 0.08 165);
+  font-family: var(--font-mono); font-size: 11px;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  font-weight: 500;
+}
+.price-card .ribbon::before{
+  content: ""; width: 6px; height: 6px;
+  border-radius: 50%; background: var(--mint);
+}
+.price-amount{
+  display: flex; align-items: baseline; gap: 6px;
+  margin-block: 8px 4px;
+}
+.price-amount .num{
+  font-weight: 800;
+  font-size: 72px; line-height: 1;
+  letter-spacing: -0.04em;
+  font-family: var(--font-sans);
+}
+.price-amount .per{
+  font-family: var(--font-mono); font-size: 13px;
+  color: var(--ink-3); letter-spacing: 0.02em;
+}
+.price-trial{
+  display: inline-block;
+  font-size: 14px; color: var(--mint-deep);
+  font-weight: 500;
+  margin-top: 4px;
+}
+.price-list{
+  list-style: none; padding: 0;
+  margin: 28px 0;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.price-list li{
+  display: flex; align-items: flex-start; gap: 12px;
+  font-size: 15px; color: var(--ink);
+  line-height: 1.5;
+}
+.price-list li::before{
+  content: ""; flex-shrink: 0;
+  width: 18px; height: 18px;
+  border-radius: var(--r-1);
+  background: var(--mint-tint);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'><path d='M2.5 6L5 8.5L9.5 4' stroke='%2331836a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>");
   background-repeat: no-repeat;
-  background-size: 0% 100%;
-  animation: highlightIn 0.7s 0.7s cubic-bezier(0.65, 0, 0.35, 1) both;
+  background-position: center;
+  margin-top: 2px;
 }
 
-/* pebble qui cligne des yeux toutes les 6s */
-.pebble .eye{ transform-origin: center; animation: blink 6s ease-in-out infinite; }
-.pebble .eye.r{ animation-delay: 0.04s; }
-
-/* hero entrance: sticker qui tombe + cascade des textes */
-.phone     { animation: dropIn 0.9s  0.15s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
-.hero h1   { animation: popIn  0.55s 0.05s ease-out backwards; }
-.hero-sub  { animation: popIn  0.55s 0.20s ease-out backwards; }
-.hero-cta  { animation: popIn  0.55s 0.35s ease-out backwards; }
-.hero-meta { animation: popIn  0.55s 0.50s ease-out backwards; }
-
-/* bulles du phone qui apparaissent en cascade */
-.phone-body .b:nth-child(1){ animation: bubbleIn 0.4s 0.70s ease-out backwards; }
-.phone-body .b:nth-child(2){ animation: bubbleIn 0.4s 1.00s ease-out backwards; }
-.phone-body .b:nth-child(3){ animation: bubbleIn 0.4s 1.35s ease-out backwards; }
-
-/* hover step-cards: redresse + soulève (effet "on saisit la carte") */
-.step{ transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease; }
-.step:nth-child(odd):hover,
-.step:nth-child(even):hover{
-  transform: rotate(0deg) translate(-3px, -3px);
-  box-shadow: 7px 7px 0 var(--ink);
+/* ── Final CTA ─────────────────────────────────── */
+.final{ padding-block: 32px 96px; }
+.final-card{
+  position: relative;
+  background: var(--ink);
+  color: oklch(99% 0.005 95);
+  border-radius: var(--r-4);
+  padding: 56px 48px;
+  display: grid; grid-template-columns: 1.1fr 0.9fr;
+  gap: 40px; align-items: center;
+  overflow: hidden;
+}
+.final-card::before{
+  content: ""; position: absolute;
+  top: -100px; right: -100px;
+  width: 320px; height: 320px;
+  background: radial-gradient(circle, oklch(60% 0.16 165 / 0.18) 0%, transparent 70%);
+  pointer-events: none;
+}
+@media (max-width: 720px){
+  .final-card{ grid-template-columns: 1fr; padding: 36px 28px; gap: 24px; }
+}
+.final-card h2{
+  font-weight: 800;
+  font-size: clamp(28px, 4vw, 48px);
+  line-height: 1.05; letter-spacing: -0.04em;
+  margin: 0 0 16px;
+}
+.final-card h2 em{
+  font-style: normal; color: var(--mint-soft);
+}
+.final-card p{
+  margin: 0 0 24px;
+  font-size: 16px;
+  color: oklch(78% 0.008 265);
+  max-width: 42ch;
+  line-height: 1.5;
+}
+.final-card .btn--primary{ /* mint primary visible on dark */
+  box-shadow: 0 4px 16px -4px oklch(48% 0.15 165 / 0.5),
+              inset 0 1px 0 oklch(72% 0.13 165 / 0.4);
+}
+.final-quote{
+  display: flex; flex-direction: column; gap: 14px;
+  position: relative; z-index: 1;
+}
+.final-quote .voicememo{
+  display: inline-flex; align-items: center; gap: 12px;
+  background: var(--mint);
+  border-radius: 14px;
+  padding: 10px 14px;
+  color: oklch(99% 0.01 165);
+  max-width: 280px;
+}
+.final-quote .voicememo .play{
+  width: 26px; height: 26px;
+  border-radius: 50%;
+  background: oklch(99% 0.01 165);
+  color: var(--mint-deep);
+  display: grid; place-items: center;
+  flex-shrink: 0;
+}
+.final-quote .voicememo .play::before{
+  content: ""; border-style: solid;
+  border-width: 5px 0 5px 8px;
+  border-color: transparent transparent transparent currentColor;
+  margin-left: 2px;
+}
+.final-quote .voicememo .wf{
+  display: flex; gap: 2px; align-items: center;
+  height: 18px; flex: 1;
+}
+.final-quote .voicememo .wf span{
+  width: 2px;
+  background: oklch(99% 0.01 165);
+  border-radius: 1px;
+  opacity: 0.8;
+  animation: wf 1.2s ease-in-out infinite;
+}
+.final-quote .voicememo .dur{
+  font-family: var(--font-mono); font-size: 11px;
+}
+.final-quote .quote-text{
+  background: oklch(28% 0.025 265);
+  color: oklch(95% 0.005 265);
+  border-radius: 14px;
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.4;
+  max-width: 280px;
+  border: 1px solid oklch(35% 0.025 265);
+}
+.final-quote .quote-text small{
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: oklch(68% 0.008 265);
+  margin-top: 6px;
+  letter-spacing: 0.04em;
 }
 
-/* hover setup-cards: même principe */
-.setup-card{ transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease; }
-.setup-card:nth-child(1):hover,
-.setup-card:nth-child(2):hover,
-.setup-card:nth-child(3):hover{
-  transform: rotate(0deg) translate(-3px, -3px);
-  box-shadow: 7px 7px 0 var(--ink);
+/* ── Footer ────────────────────────────────────── */
+.footer{
+  border-top: 1px solid var(--line);
+  padding-block: 32px 56px;
+  display: flex; justify-content: space-between;
+  align-items: center; gap: 16px; flex-wrap: wrap;
+  font-family: var(--font-mono); font-size: 11.5px;
+  letter-spacing: 0.06em;
+  color: var(--ink-3);
+  text-transform: uppercase;
 }
+.footer-brand{
+  display: inline-flex; align-items: center; gap: 10px;
+  font-family: var(--font-sans);
+  text-transform: none;
+  letter-spacing: -0.01em;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.footer-brand .brand-mark{ width: 24px; height: 24px; }
 
-/* respect des préférences d'accessibilité */
+/* ── Animations d'entrée ───────────────────────── */
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.hero h1, .hero-sub, .hero-cta, .hero-meta{
+  animation: pop-in 0.5s var(--ease-out) backwards;
+}
+.hero-sub  { animation-delay: 80ms; }
+.hero-cta  { animation-delay: 160ms; }
+.hero-meta { animation-delay: 220ms; }
+
+@keyframes drop-in {
+  from { opacity: 0; transform: translateY(-12px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.phone{ animation: drop-in 0.7s 100ms var(--ease-out) backwards; }
+
+@keyframes bubble-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.phone-body .bubble:nth-child(1){ animation: bubble-in 0.4s 600ms var(--ease-out) backwards; }
+.phone-body .bubble:nth-child(2){ animation: bubble-in 0.4s 850ms var(--ease-out) backwards; }
+.phone-body .bubble:nth-child(3){ animation: bubble-in 0.4s 1100ms var(--ease-out) backwards; }
+
 @media (prefers-reduced-motion: reduce){
   *, *::before, *::after{
     animation-duration: 0.01ms !important;
@@ -467,193 +716,254 @@ a{ color: inherit; text-decoration: none; }
 </head>
 <body>
 
-<div class="nav-wrap">
-  <nav class="nav">
-    <div class="nav-brand">
-      <span class="pebble sm"><span class="eye l"></span><span class="eye r"></span><span class="smile"></span><span class="blush l"></span><span class="blush r"></span></span>
-      Gary
-    </div>
-    <div class="nav-links">
-      <a href="#fonctionnalites">Fonctionnalités</a>
-      <a href="#setup">Setup</a>
-      <a href="#tarif">Tarif</a>
-    </div>
-    <div class="nav-cta">
-      <a class="btn primary sm" href="https://t.me/mon_agent_qonto_bot">Démarrer<span class="arrow">→</span></a>
-    </div>
-  </nav>
-</div>
+<!-- SVG sprite : mark Gary (onde sonore) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 64 64">
+    <g fill="currentColor">
+      <rect x="9"  y="26" width="6" height="12" rx="3"/>
+      <rect x="19" y="20" width="6" height="24" rx="3"/>
+      <rect x="29" y="14" width="6" height="36" rx="3"/>
+      <rect x="39" y="22" width="6" height="20" rx="3"/>
+      <rect x="49" y="28" width="6" height="8"  rx="3"/>
+    </g>
+  </symbol>
+</svg>
 
-<header class="hero" data-screen-label="Hero">
+<!-- ──────────────────────────────────────── Top nav ── -->
+<header class="topnav">
+  <div class="container topnav-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark" style="color: var(--mint)">
+        <svg width="22" height="22" viewBox="0 0 64 64"><use href="#mark"/></svg>
+      </span>
+      Gary
+    </a>
+    <nav class="nav-links">
+      <a href="#how">Comment ça marche</a>
+      <a href="#setup">Setup</a>
+      <a href="#pricing">Tarif</a>
+    </nav>
+    <a class="btn btn--primary btn--sm" href="https://t.me/mon_agent_qonto_bot">
+      Démarrer<span class="arrow">→</span>
+    </a>
+  </div>
+</header>
+
+<!-- ──────────────────────────────────────── Hero ── -->
+<section class="container hero">
   <div>
-    <h1>
-      Ta facture en <span class="voice">2 minutes</span>.
-    </h1>
-    <p class="hero-sub">Un assistant IA qui connaît tes clients et tes tarifs. Tu parles, il prépare — tu valides, il envoie.</p>
+    <span class="eyebrow"><span class="eyebrow-pulse"></span>En écoute · pour freelances Qonto</span>
+    <h1>Ta facture en <span class="accent">deux minutes</span>, à la voix.</h1>
+    <p class="hero-sub">
+      Gary, un assistant IA sur Telegram qui connaît tes clients et tes tarifs. Tu dictes, il prépare le devis ou la facture, tu valides, il envoie via Qonto.
+    </p>
     <div class="hero-cta">
-      <a class="btn primary lg" href="https://t.me/mon_agent_qonto_bot">Démarrer sur Telegram<span class="arrow">→</span></a>
-      <a class="btn lg" href="#setup">Voir comment</a>
+      <a class="btn btn--primary btn--lg" href="https://t.me/mon_agent_qonto_bot">
+        Démarrer sur Telegram<span class="arrow">→</span>
+      </a>
+      <a class="btn btn--lg" href="#how">Voir comment</a>
     </div>
-    <div class="hero-meta">aucune carte requise</div>
+    <div class="hero-meta">
+      <span class="dot"></span>aucune carte bancaire requise
+    </div>
   </div>
 
-  <div class="hero-side">
-
+  <div class="phone-wrap">
     <div class="phone" aria-hidden="true">
       <div class="phone-head">
-        <span class="pebble"><span class="eye l"></span><span class="eye r"></span><span class="smile"></span><span class="blush l"></span><span class="blush r"></span></span>
+        <span class="head-mark">
+          <svg width="22" height="22" viewBox="0 0 64 64"><use href="#mark"/></svg>
+        </span>
         <div>
           <div class="name">Gary</div>
           <div class="who">en ligne</div>
         </div>
       </div>
       <div class="phone-body">
-        <div class="b them">Bonjour Léa. Tu veux qu’on prépare quelque chose ?<div class="vmeta">09:14</div></div>
-        <div class="b me voice">
+        <div class="bubble bubble--them">
+          Salut Léa, on prépare quelque chose ?
+          <div class="meta">09:14</div>
+        </div>
+        <div class="bubble bubble--me bubble--voice">
           <span class="play"></span>
           <span class="wf">
-            <span style="height:6px"></span><span style="height:11px"></span><span style="height:18px"></span><span style="height:8px"></span><span style="height:14px"></span><span style="height:16px"></span><span style="height:6px"></span><span style="height:12px"></span><span style="height:18px"></span><span style="height:9px"></span><span style="height:14px"></span><span style="height:7px"></span><span style="height:11px"></span><span style="height:15px"></span><span style="height:8px"></span><span style="height:6px"></span><span style="height:13px"></span><span style="height:17px"></span><span style="height:10px"></span><span style="height:6px"></span>
+            <span style="height:6px"></span><span style="height:11px"></span><span style="height:18px"></span><span style="height:8px"></span><span style="height:14px"></span><span style="height:16px"></span><span style="height:6px"></span><span style="height:12px"></span><span style="height:18px"></span><span style="height:9px"></span><span style="height:14px"></span><span style="height:7px"></span><span style="height:11px"></span><span style="height:15px"></span><span style="height:8px"></span><span style="height:6px"></span><span style="height:13px"></span><span style="height:17px"></span>
           </span>
           <span class="dur">0:14</span>
         </div>
-        <div class="b them" style="max-width:94%">
-          <strong>Voilà ce que j’ai compris</strong> — confirme avant que je l’envoie&nbsp;:
-          <div class="mini-quote">
+        <div class="bubble bubble--them" style="max-width: 94%">
+          <strong style="font-weight: 600">Voilà ce que j'ai compris</strong>, confirme avant que je l'envoie&nbsp;:
+          <div class="preview-card">
             <div class="row head"><span>Devis · Dupont</span><span>D-0142</span></div>
             <div class="row"><span>Refonte identité</span><span>1×</span></div>
             <div class="row"><span>Acompte 30%</span><span>—</span></div>
             <div class="row tot"><span>Total TTC</span><b>2 520 €</b></div>
           </div>
-          <div class="vmeta">à l’instant</div>
+          <div class="meta">à l'instant</div>
         </div>
       </div>
     </div>
   </div>
-</header>
+</section>
 
-<section class="section" id="fonctionnalites" data-screen-label="Fonctionnalités">
+<!-- ──────────────────────────── Comment ça marche ── -->
+<section id="how" class="container section">
   <div class="section-head">
     <div>
-      <h2>Comment ça marche ?</h2>
+      <span class="eyebrow">Le quotidien avec Gary</span>
+      <h2>Comment ça marche.</h2>
     </div>
-    <p></p>
+    <p class="desc">Quatre étapes, toujours dans le même ordre. Tu parles, Gary prépare, tu valides, c'est envoyé.</p>
   </div>
 
-  <div class="steps-band">
-    <div class="step warm">
-      <div class="glyph" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>
-      </div>
-      <div class="num">01</div>
-      <h3>Mémo vocal</h3>
-      <p>Tu parles, il note. En français, en marchant, entre deux rendez-vous.</p>
+  <div class="steps">
+    <div class="step">
+      <span class="num">01</span>
+      <span class="icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="3" width="6" height="12" rx="3"/>
+          <path d="M5 11a7 7 0 0 0 14 0"/>
+          <path d="M12 18v3"/>
+        </svg>
+      </span>
+      <h3>Tu envoies un vocal</h3>
+      <p>« Devis ACME, 3 jours tournage, 800 € HT, TVA 20, acompte 30 ». En français, en marchant, entre deux clients.</p>
     </div>
-    <div class="step yellow">
-      <div class="glyph" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>
-      </div>
-      <div class="num">02</div>
-      <h3>Devis</h3>
-      <p>10 secondes plus tard, prêt à envoyer. Tu confirmes ou tu corriges d’une voix.</p>
+    <div class="step">
+      <span class="num">02</span>
+      <span class="icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <path d="M14 2v6h6"/>
+          <path d="M9 13h6"/>
+          <path d="M9 17h4"/>
+        </svg>
+      </span>
+      <h3>Gary prépare le devis</h3>
+      <p>Dix secondes plus tard, c'est rédigé. Mentions légales, numéro, ligne par ligne. Tu confirmes ou tu corriges d'une voix.</p>
     </div>
-    <div class="step cool">
-      <div class="glyph" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4 20-7z"/></svg>
-      </div>
-      <div class="num">03</div>
-      <h3>Facturation</h3>
-      <p>Automatique après validation. Numéro, mentions légales, PDF — tout est posé.</p>
+    <div class="step">
+      <span class="num">03</span>
+      <span class="icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 2 11 13"/>
+          <path d="m22 2-7 20-4-9-9-4 20-7z"/>
+        </svg>
+      </span>
+      <h3>Envoi via Qonto</h3>
+      <p>Numérotation auto, PDF, et envoi direct. Quand le client signe, Gary génère la facture sans qu'on lui demande.</p>
     </div>
-    <div class="step good">
-      <div class="glyph" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-9 4 18 3-9h4"/></svg>
-      </div>
-      <div class="num">04</div>
-      <h3>Suivi</h3>
-      <p>Payé ou en retard, en un message. Plus jamais besoin d’ouvrir un tableur.</p>
+    <div class="step">
+      <span class="num">04</span>
+      <span class="icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12h4l3-9 4 18 3-9h4"/>
+        </svg>
+      </span>
+      <h3>Suivi en un message</h3>
+      <p>Payé, en retard, en attente. Plus jamais de tableur. Tu demandes l'état du portefeuille, Gary répond.</p>
     </div>
   </div>
 </section>
 
-<section class="section" id="setup" data-screen-label="Setup">
+<!-- ────────────────────────────────────────── Setup ── -->
+<section id="setup" class="container section">
   <div class="section-head">
     <div>
-      <h2>Prêt en <span style="color:var(--cool); background-image:linear-gradient(transparent 70%, var(--warm-2) 70%); padding:0 .12em">3 minutes</span>.</h2>
+      <span class="eyebrow">Trois minutes, montre en main</span>
+      <h2>Prêt en <span style="color: var(--mint-deep)">3 minutes</span>.</h2>
     </div>
-    <p>Aucun compte à créer. Ouvre Telegram, et c’est parti.</p>
+    <p class="desc">Aucun compte à créer. Tu ouvres Telegram, tu connectes Qonto, c'est parti.</p>
   </div>
 
   <div class="setup">
     <div class="setup-card">
-      <div class="big">1</div>
+      <div class="num">1</div>
       <h3>Lance le bot Telegram</h3>
-      <p>Un clic, c’est ouvert. Aucun téléchargement.</p>
-      <div class="quote">« hello Gary »</div>
+      <p>Un clic depuis ton téléphone. Aucun téléchargement, aucune création de compte tiers.</p>
+      <div class="quote">hello Gary</div>
     </div>
     <div class="setup-card">
-      <div class="big">2</div>
+      <div class="num">2</div>
       <h3>Connecte Qonto</h3>
-      <p>Ta clé API reste chez toi. Jamais chez nous — un proxy isolé par compte.</p>
+      <p>Via un proxy isolé que tu déploies en 5 minutes. Ta clé API ne quitte jamais ton compte, jamais chez nous.</p>
       <div class="quote">clé · vérifiée ✓</div>
     </div>
     <div class="setup-card">
-      <div class="big">3</div>
+      <div class="num">3</div>
       <h3>Parle</h3>
-      <p>Le bot apprend tes clients, tes tarifs, tes habitudes au fil de l’eau.</p>
-      <div class="quote">« Devis ACME, 3 jours tournage, 800€ »</div>
+      <p>Gary apprend tes clients, tes tarifs, tes habitudes. Plus tu lui parles, plus il devient précis.</p>
+      <div class="quote">devis ACME · 3 jours · 800 €</div>
     </div>
   </div>
 </section>
 
-<section class="section" id="tarif" data-screen-label="Tarif">
-  <div class="pricing-wrap">
-    <div class="price-side">
-      <h2>Un tarif. Tout dedans.</h2>
-      <p>Pas de limites sur les vocaux, pas de frais cachés, pas de paliers cachés derrière un appel commercial.</p>
-      <div class="quote">« moins cher qu’un déjeuner par mois »</div>
+<!-- ────────────────────────────────────────── Tarif ── -->
+<section id="pricing" class="container section">
+  <div class="pricing">
+    <div class="pricing-side">
+      <span class="eyebrow">Un tarif. Tout dedans.</span>
+      <h2>Le prix d'un déjeuner par mois.</h2>
+      <p>Pas de limite sur les vocaux, pas de frais cachés, pas de paliers cachés derrière un appel commercial. Le prix Railway pour le proxy (~5 €) reste chez toi, pas chez nous.</p>
     </div>
 
     <div class="price-card">
-      <div class="price-amt">
+      <div class="ribbon">Beta</div>
+      <span class="eyebrow">Solo</span>
+      <div class="price-amount">
         <span class="num">9,90 €</span>
-        <span class="per">/ mois</span>
+        <span class="per">/ mois HT</span>
       </div>
-      <span class="price-trial">aucune carte requise</span>
+      <span class="price-trial">Essai gratuit · aucune carte requise</span>
       <ul class="price-list">
         <li>Devis et factures illimités</li>
-        <li>Mémos vocaux illimités</li>
-        <li>Suivi des paiements</li>
-        <li>Mémoire business IA</li>
-        <li>Disponible 24/7</li>
+        <li>Vocaux illimités, en français</li>
+        <li>Mémoire client + tarifs apprise au fil de l'eau</li>
+        <li>Suivi des paiements en un message</li>
+        <li>Support direct sur Telegram</li>
       </ul>
-      <a class="btn primary lg" href="https://t.me/mon_agent_qonto_bot" style="width: 100%; justify-content: center;">Essayer gratuitement<span class="arrow">→</span></a>
+      <a class="btn btn--primary btn--lg" href="https://t.me/mon_agent_qonto_bot" style="width: 100%">
+        Essayer gratuitement<span class="arrow">→</span>
+      </a>
     </div>
   </div>
 </section>
 
-<section class="final" data-screen-label="Final CTA">
-  <div class="final-inner">
+<!-- ─────────────────────────────────── Final CTA ── -->
+<section class="container final">
+  <div class="final-card">
     <div>
-      <h2>Le devis que tu remets <em>à demain</em>, Gary le fait maintenant.</h2>
-      <p>Envoie une note vocale. Tu valides depuis le canapé. Le client reçoit avant le café.</p>
-      <a class="btn warm lg" href="https://t.me/mon_agent_qonto_bot">Démarrer sur Telegram<span class="arrow">→</span></a>
+      <h2>Le devis que tu remets <em>à demain</em>, Gary le fait <em>maintenant</em>.</h2>
+      <p>Envoie une note vocale entre deux clients. Tu valides depuis le canapé. Le client reçoit avant le café.</p>
+      <a class="btn btn--primary btn--lg" href="https://t.me/mon_agent_qonto_bot">
+        Démarrer sur Telegram<span class="arrow">→</span>
+      </a>
     </div>
-    <div class="final-side">
-      <div class="final-bubble">
-        « Devis ACME, 3 jours tournage, 800€ HT, TVA 20, acompte 30 »
+    <div class="final-quote">
+      <div class="voicememo">
+        <span class="play"></span>
+        <span class="wf">
+          <span style="height:6px"></span><span style="height:11px"></span><span style="height:14px"></span><span style="height:8px"></span><span style="height:12px"></span><span style="height:16px"></span><span style="height:6px"></span><span style="height:10px"></span><span style="height:14px"></span><span style="height:8px"></span><span style="height:11px"></span><span style="height:7px"></span>
+        </span>
+        <span class="dur">0:11</span>
+      </div>
+      <div class="quote-text">
+        « Devis ACME, 3 jours tournage, 800 € HT, TVA 20, acompte 30. »
         <small>Léa · note vocale · 0:11</small>
       </div>
-      <span class="pebble" style="transform: rotate(8deg) scale(1.4);"><span class="eye l"></span><span class="eye r"></span><span class="smile"></span><span class="blush l"></span><span class="blush r"></span></span>
     </div>
   </div>
 </section>
 
-<footer class="footer">
+<!-- ────────────────────────────────────────── Footer ── -->
+<footer class="container footer">
   <div class="footer-brand">
-    <span class="pebble sm" style="background:var(--warm)"><span class="eye l"></span><span class="eye r"></span><span class="smile"></span></span>
-    <span>© 2026 Gary</span>
+    <span class="brand-mark" style="color: var(--mint-deep)">
+      <svg width="20" height="20" viewBox="0 0 64 64"><use href="#mark"/></svg>
+    </span>
+    Gary
   </div>
-  <span>Non affilié à Qonto</span>
+  <div>© 2026 · YARMA VIDEOS · Non affilié à Qonto</div>
 </footer>
 
 </body>

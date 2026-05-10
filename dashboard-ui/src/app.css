@@ -171,6 +171,7 @@
   .gary-btn-ghost   { @apply g-btn-tertiary; }
   .gary-btn-sm      { @apply g-btn-sm; }
   .gary-card        { @apply g-card; }
+  .gary-card-raised { @apply shadow-elev-2; }
   .gary-card-dashed { @apply g-card; border-style: dashed; border-color: var(--line-2); }
   .gary-input       { @apply g-input; }
   .gary-input-sm    { @apply g-input py-2 text-sm; }
