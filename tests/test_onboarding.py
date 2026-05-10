@@ -525,7 +525,9 @@ class TestHandleMessageProfileFlow:
         ):
             await handle_message(update, context)
 
-        mock_extract.assert_called_once_with("Je suis développeur freelance à Paris")
+        mock_extract.assert_called_once_with(
+            "Je suis développeur freelance à Paris", tenant_id=FAKE_TENANT_ID
+        )
         mock_save.assert_called_once_with(mock_session, FAKE_TENANT_ID, extracted)
         assert "Merci" in context.bot.send_message.call_args.kwargs["text"]
 

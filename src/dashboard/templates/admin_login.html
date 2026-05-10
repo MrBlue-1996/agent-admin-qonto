@@ -1,0 +1,51 @@
+{% extends "_base.html" %}
+{% block title %}Connexion admin · Gary{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto pt-6">
+
+  <div class="flex justify-center mb-6">
+    <span class="gary-pebble" aria-hidden="true" style="width:48px;height:48px"></span>
+  </div>
+
+  <div class="gary-card !p-8" style="box-shadow: 6px 6px 0 var(--gary-ink); transform: rotate(-0.6deg);">
+    <p class="gary-eyebrow mb-2">Accès admin</p>
+    <h1 class="font-sans font-bold text-ink leading-[1.05] tracking-display"
+        style="font-size: clamp(28px, 4.2vw, 40px);">
+      Connexion admin
+    </h1>
+
+    <p class="text-ink-2 mt-4 leading-relaxed">
+      Cette zone est réservée à l'administrateur. Saisis ton email et ton mot de passe.
+    </p>
+
+    {% if error == "invalid" %}
+      <div class="mt-5 bg-paper border-stroke border-ink rounded-r-2 px-4 py-3"
+           style="box-shadow: 4px 4px 0 var(--gary-bad, #e23a3a); transform: rotate(-0.4deg);">
+        <p class="font-sans text-[14px] text-ink flex items-center gap-2">
+          <span class="gary-sticker-bad gary-sticker-flat">Refusé</span>
+        </p>
+        <p class="font-sans text-[13px] text-ink-2 mt-2">
+          Email ou mot de passe incorrect.
+        </p>
+      </div>
+    {% endif %}
+
+    <form method="post" action="login" class="mt-6 space-y-3">
+      <label class="block">
+        <span class="font-mono text-[11px] uppercase tracking-wider text-ink-2">Email</span>
+        <input type="email" name="email" required autocomplete="username"
+               placeholder="ton@email.fr"
+               class="gary-input mt-1">
+      </label>
+      <label class="block">
+        <span class="font-mono text-[11px] uppercase tracking-wider text-ink-2">Mot de passe</span>
+        <input type="password" name="password" required autocomplete="current-password"
+               class="gary-input mt-1">
+      </label>
+      <button type="submit" class="gary-btn-primary w-full justify-center">
+        Me connecter
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}

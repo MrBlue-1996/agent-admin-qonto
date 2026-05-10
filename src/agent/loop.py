@@ -47,6 +47,7 @@ from src.agent.tools.qonto_reports import (
 from src.config import settings
 from src.models.conversation import ConversationMessage
 from src.models.tenant_profile import TenantProfile
+from src.observability.llm_usage import record_anthropic
 
 SYSTEM_PROMPT = (
     "Tu es un assistant Qonto pour freelances français. "
@@ -668,6 +669,9 @@ async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: s
             want_thinking=want_thinking,
         )
     )
+    asyncio.create_task(
+        record_anthropic(response, tenant_id=tenant_id, model=model, context="agent_loop")
+    )
 
     refs: list[str] = []
 
@@ -730,6 +734,11 @@ async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: s
                 system_blocks=system_blocks,
                 messages=messages,
                 want_thinking=want_thinking,
+            )
+        )
+        asyncio.create_task(
+            record_anthropic(
+                response, tenant_id=tenant_id, model=model, context="agent_loop_tool"
             )
         )
 

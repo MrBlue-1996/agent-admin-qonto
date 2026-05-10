@@ -178,7 +178,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
                 )
                 return
 
-            profile_data = await extract_profile(text)
+            profile_data = await extract_profile(text, tenant_id=tenant.id)
             await save_profile(session, tenant.id, profile_data)
             if profile_data:
                 await context.bot.send_message(
@@ -227,7 +227,7 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 
         file = await context.bot.get_file(voice.file_id)
         audio_bytes = await file.download_as_bytearray()
-        transcription = await transcribe_voice(bytes(audio_bytes))
+        transcription = await transcribe_voice(bytes(audio_bytes), tenant_id=tenant.id)
 
         # Index the transcription into RAG memory in the background so future
         # search_memo calls can retrieve it even after it falls outside the

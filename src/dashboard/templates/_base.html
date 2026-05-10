@@ -11,8 +11,9 @@
   <link rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&display=swap">
 
-  {# CSS compilé via dashboard-ui/ (Tailwind + tokens v3) #}
-  <link rel="stylesheet" href="static/app.css">
+  {# CSS compilé via dashboard-ui/ (Tailwind + tokens v3) — chemin absolu pour
+       que les sous-pages /dashboard/admin/* trouvent aussi le bundle. #}
+  <link rel="stylesheet" href="/dashboard/static/app.css">
 
   {# HTMX pour le scroll infini des factures #}
   <script src="https://unpkg.com/htmx.org@2.0.4"

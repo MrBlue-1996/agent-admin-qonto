@@ -29,7 +29,7 @@ async def search_memory(
     reference_date_to: date | None = None,
 ) -> list[str]:
     """Return the *limit* most relevant memory contents using hybrid RRF ranking."""
-    query_embedding = await generate_embedding(query)
+    query_embedding = await generate_embedding(query, tenant_id=tenant_id, context="rag_search")
     embedding_literal = "[" + ",".join(str(v) for v in query_embedding) + "]"
 
     filters = ""

@@ -1,0 +1,135 @@
+{% extends "_base.html" %}
+{% block title %}Conso IA · admin · Gary{% endblock %}
+{% block header_right %}
+<div class="flex items-center gap-2">
+  <form method="get" action="/dashboard/admin/logout">
+    <button type="submit" class="text-[12px] font-mono uppercase tracking-wider text-ink-3 hover:text-ink px-2">
+      Déconnexion
+    </button>
+  </form>
+</div>
+{% endblock %}
+{% block content %}
+<div class="space-y-7">
+
+  <div class="flex items-end justify-between flex-wrap gap-4">
+    <div>
+      <p class="gary-eyebrow mb-3 inline-flex items-center gap-2">
+        <span class="gary-pulse" aria-hidden="true"></span>
+        Admin · consommation IA
+      </p>
+      <h1 class="font-sans font-extrabold text-ink leading-[0.95] tracking-display"
+          style="font-size: clamp(40px, 4.6vw, 64px);">
+        Conso <span class="gary-highlight">tokens</span>
+      </h1>
+      <p class="font-hand text-[26px] text-ink-2 leading-snug mt-2">
+        Combien ça te coûte en IA, par client.
+      </p>
+    </div>
+  </div>
+
+  {# ── KPIs ────────────────────────────────────────────── #}
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+    <div class="gary-card">
+      <p class="gary-eyebrow">Coût IA — {{ current_month_label }}</p>
+      <p class="font-sans font-bold text-ink text-[34px] leading-none mt-3 tracking-display">
+        {{ fr_eur(cost_current) }}
+      </p>
+      <p class="font-mono text-[11px] text-ink-3 mt-2">
+        Mois précédent : {{ fr_eur(cost_previous) }}{% if delta_label %} · {{ delta_label }}{% endif %}
+      </p>
+    </div>
+
+    <div class="gary-card">
+      <p class="gary-eyebrow">Clients actifs ce mois</p>
+      <p class="font-sans font-bold text-ink text-[34px] leading-none mt-3 tracking-display">
+        {{ rows | length }}
+      </p>
+      <p class="font-mono text-[11px] text-ink-3 mt-2">
+        Tenants ayant au moins un appel LLM en {{ current_month_label }}
+      </p>
+    </div>
+
+    <div class="gary-card">
+      <p class="gary-eyebrow">Volume mois</p>
+      <p class="font-sans font-bold text-ink text-[34px] leading-none mt-3 tracking-display">
+        {{ humanize_tokens(chart_tokens[-1] if chart_tokens else 0) }}
+      </p>
+      <p class="font-mono text-[11px] text-ink-3 mt-2">
+        Tokens cumulés (input + output + cache)
+      </p>
+    </div>
+  </div>
+
+  {# ── Graphique mensuel ────────────────────────────── #}
+  <div class="gary-card">
+    <p class="gary-eyebrow mb-4">Tokens par mois — 12 derniers mois</p>
+    {% if chart_max_tokens > 0 %}
+      <div class="flex items-end gap-2 h-[180px]">
+        {% for label, tokens, cost in chart_data %}
+          <div class="flex-1 flex flex-col items-center gap-1 group">
+            <span class="font-mono text-[10px] text-ink-3 opacity-0 group-hover:opacity-100 transition-opacity">
+              {{ humanize_tokens(tokens) }}
+            </span>
+            <div class="w-full bg-ink rounded-t-2"
+                 style="height: {{ (tokens * 160 / chart_max_tokens) | round(1) if chart_max_tokens else 0 }}px; min-height: 2px;"
+                 title="{{ label }} · {{ humanize_tokens(tokens) }} tokens · {{ fr_eur(cost) }}">
+            </div>
+            <span class="font-mono text-[10px] text-ink-3 mt-1">
+              {{ label.split(' ')[0][:3] }}
+            </span>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="font-hand text-[22px] text-ink-2 leading-snug">
+        Aucune donnée à afficher pour l'instant.
+      </p>
+    {% endif %}
+  </div>
+
+  {# ── Tableau par client ───────────────────────────── #}
+  <div class="gary-card !p-0 overflow-hidden">
+    <div class="px-5 py-4" style="border-bottom: 1.25px solid var(--gary-ink);">
+      <p class="gary-eyebrow">Coût par client — {{ current_month_label }}</p>
+    </div>
+
+    {% if rows %}
+      <table class="w-full">
+        <thead>
+          <tr class="text-left font-mono text-[11px] uppercase tracking-wider text-ink-3">
+            <th class="px-5 py-3">Client</th>
+            <th class="px-5 py-3 text-right">Coût €</th>
+            <th class="px-5 py-3 text-right">Tokens</th>
+            <th class="px-5 py-3 text-right">Appels</th>
+            <th class="px-5 py-3"></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr class="border-t border-stroke text-[14px]">
+              <td class="px-5 py-3 font-sans font-medium text-ink">{{ row.tenant_name }}</td>
+              <td class="px-5 py-3 text-right font-mono">{{ fr_eur(row.cost_eur) }}</td>
+              <td class="px-5 py-3 text-right font-mono text-ink-2">{{ humanize_tokens(row.total_tokens) }}</td>
+              <td class="px-5 py-3 text-right font-mono text-ink-2">{{ row.calls }}</td>
+              <td class="px-5 py-3 text-right">
+                {% if row.tenant_id %}
+                  <a href="/dashboard/admin/tokens/{{ row.tenant_id }}"
+                     class="font-mono text-[12px] uppercase tracking-wider text-ink-2 hover:text-ink">
+                    Détail →
+                  </a>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <div class="px-5 py-10 text-center">
+        <p class="font-hand text-[22px] text-ink-2">Aucune conso ce mois pour l'instant.</p>
+      </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}
