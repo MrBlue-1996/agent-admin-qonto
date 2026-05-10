@@ -3,71 +3,76 @@
 {% block content %}
 <div class="max-w-md mx-auto pt-6">
 
-  {# Pebble mascotte au-dessus de la carte #}
+  {# Mark Gary (onde sonore) au-dessus de la carte #}
   <div class="flex justify-center mb-6">
-    <span class="gary-pebble" aria-hidden="true">
-      <span class="eye l"></span>
-      <span class="eye r"></span>
-      <span class="smile"></span>
-      <span class="blush l"></span>
-      <span class="blush r"></span>
-    </span>
+    <span class="gary-pebble" aria-hidden="true" style="width: 56px; height: 56px;"></span>
   </div>
 
-  <div class="gary-card !p-8" style="box-shadow: 6px 6px 0 var(--gary-ink); transform: rotate(-0.6deg);">
+  <div class="gary-card-raised gary-card !p-8">
     <p class="gary-eyebrow mb-2">Accès dashboard</p>
-    <h1 class="font-sans font-bold text-ink leading-[1.05] tracking-display"
-        style="font-size: clamp(28px, 4.2vw, 40px);">
+    <h1 class="font-sans font-bold text-ink leading-[1.1] tracking-h"
+        style="font-size: clamp(28px, 4.2vw, 38px);">
       Connexion au dashboard
     </h1>
 
     <p class="text-ink-2 mt-4 leading-relaxed">
       Pour te connecter, tape
-      <code class="font-mono text-[13px] bg-warm-2 text-ink border-stroke border-ink rounded-r-1 px-2 py-0.5"
-            style="box-shadow: 2px 2px 0 var(--gary-ink); display: inline-block;">/dashboard</code>
+      <code class="font-mono text-[13px] bg-bg-2 text-ink border border-line rounded-1 px-2 py-0.5 inline-block">/dashboard</code>
       dans Telegram (ou WhatsApp prochainement).
     </p>
-    <p class="font-hand text-[24px] text-ink-2 mt-3 leading-snug">
+    <p class="text-sm text-ink-3 mt-3 leading-relaxed">
       Tu recevras un lien sécurisé valable 5 minutes.
     </p>
 
     {% if error == "invalid_token" %}
-      <div class="mt-6 bg-paper border-stroke border-ink rounded-r-2 px-4 py-3"
-           style="box-shadow: 4px 4px 0 var(--gary-warm); transform: rotate(-0.5deg);">
-        <p class="font-sans text-[14px] text-ink flex items-center gap-2">
-          <span class="gary-sticker-warm gary-sticker-flat">Lien invalide</span>
-        </p>
-        <p class="font-sans text-[13px] text-ink-2 mt-2">
-          Ce lien n'est plus valide (expiré ou déjà utilisé). Demande un nouveau lien.
-        </p>
+      <div class="mt-6 rounded-2 px-4 py-3 flex items-start gap-3"
+           style="background: var(--bad-tint); border: 1px solid oklch(85% 0.10 25); color: oklch(38% 0.15 25);">
+        <span class="flex-shrink-0 mt-0.5" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="8" x2="12" y2="12"/>
+            <line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+        </span>
+        <div>
+          <p class="font-sans font-semibold text-[14px] text-ink">Lien invalide</p>
+          <p class="font-sans text-[13px] text-ink-2 mt-1">
+            Ce lien n'est plus valide (expiré ou déjà utilisé). Demande un nouveau lien.
+          </p>
+        </div>
       </div>
     {% endif %}
 
     {% if sent %}
-      <div class="mt-6 bg-paper border-stroke border-ink rounded-r-2 px-4 py-3"
-           style="box-shadow: 4px 4px 0 var(--gary-good); transform: rotate(0.4deg);">
-        <p class="font-sans text-[14px] text-ink flex items-center gap-2">
-          <span class="gary-sticker-good gary-sticker-flat">Envoyé</span>
-        </p>
-        <p class="font-sans text-[13px] text-ink-2 mt-2">
-          Si cet email correspond à un compte, un lien de connexion vient d'être envoyé.
-          Vérifie ta boîte (et tes spams). Le lien est valable 5 minutes.
-        </p>
+      <div class="mt-6 rounded-2 px-4 py-3 flex items-start gap-3"
+           style="background: var(--mint-tint); border: 1px solid oklch(85% 0.08 165); color: var(--mint-ink);">
+        <span class="flex-shrink-0 mt-0.5" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+        </span>
+        <div>
+          <p class="font-sans font-semibold text-[14px] text-ink">Lien envoyé</p>
+          <p class="font-sans text-[13px] text-ink-2 mt-1">
+            Si cet email correspond à un compte, un lien de connexion vient d'être envoyé.
+            Vérifie ta boîte (et tes spams). Le lien est valable 5 minutes.
+          </p>
+        </div>
       </div>
     {% endif %}
 
-    <details class="mt-7 pt-5" style="border-top: 1px dashed rgba(13,27,42,0.3);">
-      <summary class="cursor-pointer font-mono text-[11px] uppercase tracking-wider text-ink-2 hover:text-ink select-none">
+    <details class="mt-7 pt-5 border-t border-line">
+      <summary class="cursor-pointer font-mono text-[11px] uppercase tracking-mono-up text-ink-3 hover:text-ink select-none">
         Je n'ai pas accès à mon chat →
       </summary>
       <form method="post" action="login/email" class="mt-4 space-y-3">
-        <p class="font-sans text-[13px] text-ink-2">
+        <p class="font-sans text-[13px] text-ink-2 leading-relaxed">
           Saisis l'email de ton abonnement Stripe — on t'enverra un lien de connexion par email.
         </p>
         <input type="email" name="email" required
                placeholder="ton@email.fr"
                class="gary-input">
-        <button type="submit" class="gary-btn-primary w-full justify-center">
+        <button type="submit" class="gary-btn-primary w-full">
           Recevoir un lien par email
         </button>
       </form>

@@ -1,0 +1,130 @@
+/* Gary Design System v3 — Tokens
+   Source de vérité : DESIGN.md
+   Toute valeur en OKLCH. Aucun #fff ni #000.
+*/
+
+:root {
+  /* ───────────────────────── Surfaces (warm neutrals, hint amber très subtil) */
+  --bg:        oklch(98.5% 0.004 95);
+  --bg-2:      oklch(96% 0.006 95);
+  --paper:     oklch(99.5% 0.002 95);
+
+  /* ───────────────────────── Inks (teintés indigo, hue 265) */
+  --ink:       oklch(22% 0.025 265);
+  --ink-2:     oklch(45% 0.015 265);
+  --ink-3:     oklch(62% 0.012 265);
+  --ink-4:     oklch(78% 0.008 265);
+
+  /* ───────────────────────── Hairlines */
+  --line:      oklch(92% 0.006 200);
+  --line-2:    oklch(88% 0.008 200);
+
+  /* ───────────────────────── Accent signature : Gary Mint */
+  --mint:      oklch(60% 0.16 165);
+  --mint-deep: oklch(48% 0.15 165);
+  --mint-soft: oklch(72% 0.13 165);
+  --mint-tint: oklch(95% 0.04 165);
+  --mint-ink:  oklch(28% 0.08 165);
+
+  /* ───────────────────────── Indigo (autorité, montants importants) */
+  --indigo:      oklch(38% 0.12 265);
+  --indigo-deep: oklch(28% 0.10 265);
+  --indigo-tint: oklch(94% 0.03 265);
+
+  /* ───────────────────────── Sémantique */
+  --good:      var(--mint);
+  --good-tint: var(--mint-tint);
+  --warn:      oklch(72% 0.14 75);
+  --warn-tint: oklch(95% 0.05 75);
+  --bad:       oklch(58% 0.19 25);
+  --bad-tint:  oklch(95% 0.04 25);
+  --info:      oklch(60% 0.14 230);
+  --info-tint: oklch(95% 0.04 230);
+
+  /* ───────────────────────── Sélection / focus */
+  --selection-bg: oklch(85% 0.10 165);
+  --selection-fg: var(--ink);
+  --focus-ring:   oklch(60% 0.16 165 / 0.35);
+
+  /* ───────────────────────── Typographie (sans-serif uniquement, Linear/Vercel-style) */
+  --font-sans:    "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Geist", ui-sans-serif, system-ui, sans-serif; /* alias : on s'appuie sur Geist + poids 800 + tracking serré */
+  --font-mono:    "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Échelle */
+  --t-xs:        12px;
+  --t-sm:        14px;
+  --t-body:      16px;
+  --t-lead:      19px;
+  --t-h4:        19px;
+  --t-h3:        24px;
+  --t-h2:        30px;
+  --t-h1:        38px;
+  --t-display-m: 48px;
+  --t-display-l: 60px;
+  --t-display-xl: 76px;
+
+  /* Tracking */
+  --track-display: -0.04em;
+  --track-h:       -0.025em;
+  --track-h-sub:   -0.015em;
+  --track-body:    0;
+  --track-mono-up: 0.06em;
+
+  /* Line-height */
+  --lh-display: 1.05;
+  --lh-h:       1.15;
+  --lh-h-sub:   1.25;
+  --lh-lead:    1.5;
+  --lh-body:    1.55;
+  --lh-tight:   1.3;
+
+  /* ───────────────────────── Spacing */
+  --s-1:  4px;
+  --s-2:  8px;
+  --s-3:  12px;
+  --s-4:  16px;
+  --s-5:  24px;
+  --s-6:  32px;
+  --s-7:  48px;
+  --s-8:  64px;
+  --s-9:  96px;
+  --s-10: 128px;
+
+  /* ───────────────────────── Radius */
+  --r-1:    6px;
+  --r-2:    10px;
+  --r-3:    16px;
+  --r-4:    24px;
+  --r-pill: 999px;
+
+  /* ───────────────────────── Élévation (ombres soft, hue indigo subtil) */
+  --elev-1: 0 1px 2px oklch(22% 0.025 265 / 0.05),
+            0 1px 1px oklch(22% 0.025 265 / 0.03);
+  --elev-2: 0 4px 8px -2px oklch(22% 0.025 265 / 0.06),
+            0 1px 2px oklch(22% 0.025 265 / 0.04);
+  --elev-3: 0 12px 24px -8px oklch(22% 0.025 265 / 0.08),
+            0 4px 8px -4px oklch(22% 0.025 265 / 0.04);
+  --elev-4: 0 32px 64px -16px oklch(22% 0.025 265 / 0.12),
+            0 8px 16px -8px oklch(22% 0.025 265 / 0.06);
+
+  /* ───────────────────────── Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in:  cubic-bezier(0.64, 0, 0.78, 0);
+  --dur-1: 120ms;
+  --dur-2: 200ms;
+  --dur-3: 400ms;
+
+  /* ───────────────────────── Containers */
+  --container:       1240px;
+  --container-prose: 68ch;
+}
+
+/* prefers-reduced-motion : durée nulle, on garde l'opacity */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 0ms;
+    --dur-2: 0ms;
+    --dur-3: 0ms;
+  }
+}

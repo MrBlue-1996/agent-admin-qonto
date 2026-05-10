@@ -2,338 +2,282 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ──────────────────────────────────────────────────────────
+   Gary Design System v3 — Dashboard build
+   Source de vérité : ../../landing/design-system/v3/tokens.css + ../../DESIGN.md
+   Ce fichier expose :
+   - les CSS variables OKLCH (fallbacks, parité avec tokens.css)
+   - les composants .g-* (nouvelle convention)
+   - les classes legacy .gary-* shimmées vers les nouveaux composants
+   ────────────────────────────────────────────────────────── */
+
 @layer base {
   :root {
-    --gary-bg: #fbfaf6;
-    --gary-bg-2: #f3f1ea;
-    --gary-paper: #ffffff;
-    --gary-ink: #0d1b2a;
-    --gary-ink-2: #2c3a4b;
-    --gary-ink-3: #6a7280;
-    --gary-warm: #e23a72;
-    --gary-warm-2: #ffd23f;
-    --gary-cool: #2b6cff;
-    --gary-good: #1fb46a;
-    --gary-bad: #e23a3a;
+    /* Surfaces */
+    --bg:        oklch(98.5% 0.004 95);
+    --bg-2:      oklch(96% 0.006 95);
+    --paper:     oklch(99.5% 0.002 95);
+    /* Inks */
+    --ink:       oklch(22% 0.025 265);
+    --ink-2:     oklch(45% 0.015 265);
+    --ink-3:     oklch(62% 0.012 265);
+    --ink-4:     oklch(78% 0.008 265);
+    /* Lines */
+    --line:      oklch(92% 0.006 200);
+    --line-2:    oklch(88% 0.008 200);
+    /* Mint signature */
+    --mint:      oklch(60% 0.16 165);
+    --mint-deep: oklch(48% 0.15 165);
+    --mint-soft: oklch(72% 0.13 165);
+    --mint-tint: oklch(95% 0.04 165);
+    --mint-ink:  oklch(28% 0.08 165);
+    /* Indigo */
+    --indigo:      oklch(38% 0.12 265);
+    --indigo-tint: oklch(94% 0.03 265);
+    /* Sémantique */
+    --good:      var(--mint);
+    --good-tint: var(--mint-tint);
+    --warn:      oklch(72% 0.14 75);
+    --warn-tint: oklch(95% 0.05 75);
+    --bad:       oklch(58% 0.19 25);
+    --bad-tint:  oklch(95% 0.04 25);
+    --info:      oklch(60% 0.14 230);
+    --info-tint: oklch(95% 0.04 230);
+    /* Focus */
+    --focus-ring: oklch(60% 0.16 165 / 0.35);
   }
+
   body {
     @apply bg-bg text-ink font-sans antialiased min-h-screen;
     font-feature-settings: "ss01", "cv11";
-    position: relative;
   }
+
   ::selection {
-    background: var(--gary-warm);
-    color: var(--gary-paper);
+    background: oklch(85% 0.10 165);
+    color: var(--ink);
   }
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-    background-image: radial-gradient(
-      circle at 1px 1px,
-      color-mix(in oklab, var(--gary-ink) 10%, transparent) 0.6px,
-      transparent 0
-    );
-    background-size: 22px 22px;
-    opacity: 0.18;
-  }
-  body > * {
-    position: relative;
-    z-index: 1;
-  }
+
+  a { color: inherit; text-decoration: none; }
 }
 
 @layer components {
-  /* ── Boutons ──────────────────────────────────── */
-  .gary-btn {
+
+  /* ── Boutons (nouveau .g-btn) ─────────────────────── */
+  .g-btn {
     @apply inline-flex items-center justify-center gap-2;
-    @apply font-sans font-semibold text-[15px] leading-none;
-    @apply bg-paper text-ink border-stroke border-ink;
-    @apply rounded-full px-5 py-3 cursor-pointer;
-    box-shadow: 4px 4px 0 var(--gary-ink);
-    transition: transform 0.08s ease, box-shadow 0.08s ease;
+    @apply font-sans text-sm font-semibold;
+    @apply px-4 py-3 rounded-2;
+    @apply border border-line-2 bg-paper text-ink;
+    @apply shadow-elev-1;
+    @apply transition duration-1 ease-out;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    cursor: pointer;
   }
-  .gary-btn:hover {
-    transform: translate(-1px, -1px);
-    box-shadow: 5px 5px 0 var(--gary-ink);
-  }
-  .gary-btn:active {
-    transform: translate(2px, 2px);
-    box-shadow: 1px 1px 0 var(--gary-ink);
-  }
-  .gary-btn-primary {
-    @apply gary-btn bg-cool text-paper;
-  }
-  .gary-btn-warm {
-    @apply gary-btn bg-warm text-paper;
-  }
-  .gary-btn-ink {
-    @apply gary-btn bg-ink text-paper;
-  }
-  .gary-btn-yellow {
-    @apply gary-btn bg-warm-2 text-ink;
-  }
-  .gary-btn-ghost {
-    @apply gary-btn;
-    box-shadow: none;
-  }
-  .gary-btn-ghost:hover {
-    box-shadow: 3px 3px 0 var(--gary-ink);
-    transform: translate(-1px, -1px);
-  }
-  .gary-btn-sm {
-    @apply text-[13px] px-3 py-2;
-    box-shadow: 3px 3px 0 var(--gary-ink);
-  }
-  .gary-btn-sm:hover {
-    box-shadow: 4px 4px 0 var(--gary-ink);
-  }
-
-  /* ── Inputs ───────────────────────────────────── */
-  .gary-input {
-    @apply font-sans text-[15px] text-ink bg-paper;
-    @apply border-stroke border-ink rounded-r-1 px-4 py-3;
-    @apply outline-none w-full;
-    box-shadow: 3px 3px 0 var(--gary-ink);
-    transition: transform 0.08s, box-shadow 0.08s;
-  }
-  .gary-input:focus {
-    transform: translate(-1px, -1px);
-    box-shadow: 4px 4px 0 var(--gary-warm);
-  }
-  .gary-input::placeholder {
-    color: var(--gary-ink-3);
-  }
-  .gary-input-sm {
-    @apply text-[13px] px-3 py-2 rounded-r-1;
-    box-shadow: 2px 2px 0 var(--gary-ink);
-  }
-  .gary-input-sm:focus {
-    box-shadow: 3px 3px 0 var(--gary-warm);
-  }
-  .gary-select {
-    @apply gary-input appearance-none pr-10 bg-paper;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%230d1b2a' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 14px center;
-  }
-
-  /* ── Segmented control ────────────────────────── */
-  .gary-seg {
-    @apply inline-flex p-1 bg-paper border-stroke border-ink rounded-full;
-    box-shadow: 3px 3px 0 var(--gary-ink);
-  }
-  .gary-seg-btn {
-    @apply bg-transparent border-0 cursor-pointer;
-    @apply font-sans font-medium text-[13px] text-ink-2;
-    @apply px-3 py-1.5 rounded-full transition-colors;
-  }
-  .gary-seg-btn[aria-selected="true"],
-  .gary-seg-btn.is-active {
-    @apply bg-ink text-paper;
-  }
-
-  /* ── Stickers / badges ────────────────────────── */
-  .gary-sticker {
-    @apply inline-block font-sans font-semibold text-[11px];
-    @apply tracking-wider uppercase;
-    @apply bg-paper text-ink border border-ink rounded-r-1;
-    padding: 5px 9px;
-    border-width: 1.25px;
-    box-shadow: 2px 2px 0 var(--gary-ink);
-    transform: rotate(-2deg);
-  }
-  .gary-sticker-warm {
-    @apply gary-sticker bg-warm text-paper;
-  }
-  .gary-sticker-yellow {
-    @apply gary-sticker bg-warm-2 text-ink;
-  }
-  .gary-sticker-cool {
-    @apply gary-sticker bg-cool text-paper;
-    transform: rotate(1.5deg);
-  }
-  .gary-sticker-good {
-    @apply gary-sticker bg-good text-paper;
-    transform: rotate(1deg);
-  }
-  .gary-sticker-bad {
-    @apply gary-sticker bg-bad text-paper;
-    transform: rotate(-1.5deg);
-  }
-  .gary-sticker-ink {
-    @apply gary-sticker bg-ink text-paper;
-  }
-  .gary-sticker-flat {
-    box-shadow: none;
+  .g-btn:hover { @apply -translate-y-px shadow-elev-2; }
+  .g-btn:active { @apply translate-y-px shadow-elev-1; }
+  .g-btn:focus-visible { @apply outline-none shadow-focus; }
+  .g-btn:disabled, .g-btn[aria-disabled="true"] {
+    @apply opacity-50 cursor-not-allowed;
     transform: none;
   }
-  .tilt-l {
-    transform: rotate(-2deg);
+  .g-btn-primary {
+    @apply g-btn bg-mint border-mint;
+    color: oklch(99% 0.01 165);
+    box-shadow: 0 1px 2px oklch(48% 0.15 165 / 0.20), inset 0 1px 0 oklch(72% 0.13 165 / 0.4);
   }
-  .tilt-r {
-    transform: rotate(1.5deg);
+  .g-btn-primary:hover {
+    @apply bg-mint-deep border-mint-deep;
+    box-shadow: 0 4px 12px -2px oklch(48% 0.15 165 / 0.30), inset 0 1px 0 oklch(72% 0.13 165 / 0.4);
+  }
+  .g-btn-secondary { @apply g-btn; }
+  .g-btn-secondary:hover { @apply border-ink-3 bg-bg; }
+  .g-btn-tertiary {
+    @apply g-btn border-transparent shadow-none px-1;
+    background: transparent;
+  }
+  .g-btn-tertiary:hover {
+    @apply text-mint-deep shadow-none;
+    transform: none;
+  }
+  .g-btn-destructive { @apply g-btn border-bad text-bad; }
+  .g-btn-destructive:hover { @apply bg-bad-tint; }
+  .g-btn-sm { @apply px-3 py-2 text-[13px] rounded-1; }
+  .g-btn-lg { @apply px-5 py-4 text-base; }
+
+  /* ── Champs ───────────────────────────────────────── */
+  .g-input, .g-textarea, .g-select {
+    @apply block w-full font-sans text-base text-ink bg-paper;
+    @apply border border-line-2 rounded-2 px-4 py-3;
+    @apply shadow-elev-1;
+    @apply transition duration-1 ease-out;
+    line-height: 1.5;
+  }
+  .g-input::placeholder, .g-textarea::placeholder { @apply text-ink-4; }
+  .g-input:hover, .g-textarea:hover, .g-select:hover { @apply border-ink-3; }
+  .g-input:focus, .g-textarea:focus, .g-select:focus {
+    @apply outline-none border-mint shadow-focus;
+  }
+  .g-input[aria-invalid="true"], .g-textarea[aria-invalid="true"] { @apply border-bad; }
+  .g-textarea { resize: vertical; min-height: 96px; line-height: 1.55; }
+
+  /* ── Cards ────────────────────────────────────────── */
+  .g-card {
+    @apply bg-paper border border-line rounded-3 p-5 shadow-elev-1;
+    @apply transition duration-2 ease-out;
+  }
+  .g-card-raised { @apply shadow-elev-2; }
+  .g-card-interactive { @apply cursor-pointer; }
+  .g-card-interactive:hover { @apply shadow-elev-3 -translate-y-px border-line-2; }
+
+  /* ── Pills / Status ───────────────────────────────── */
+  .g-pill {
+    @apply inline-flex items-center gap-[6px];
+    @apply px-[10px] py-1 rounded-pill;
+    @apply font-mono text-[11px] font-medium uppercase;
+    @apply bg-bg-2 text-ink-2 border border-line whitespace-nowrap;
+    letter-spacing: 0.06em;
+  }
+  .g-pill::before {
+    content: "";
+    width: 6px; height: 6px;
+    background: currentColor;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .g-pill-good { @apply bg-good-tint text-mint-ink; border-color: oklch(85% 0.08 165); }
+  .g-pill-info { @apply bg-info-tint; color: oklch(35% 0.10 230); border-color: oklch(85% 0.06 230); }
+  .g-pill-warn { @apply bg-warn-tint; color: oklch(38% 0.12 75); border-color: oklch(86% 0.10 75); }
+  .g-pill-bad  { @apply bg-bad-tint; color: oklch(38% 0.15 25); border-color: oklch(85% 0.10 25); }
+  .g-pill-ink  { @apply bg-ink border-ink; color: oklch(98% 0.005 95); }
+
+  /* ── Mark Gary (onde sonore, avatar bot) ──────────── */
+  .g-mark {
+    display: inline-block;
+    width: 32px; height: 32px;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64' fill='oklch(60%25 0.16 165)'><rect x='9' y='26' width='6' height='12' rx='3'/><rect x='19' y='20' width='6' height='24' rx='3'/><rect x='29' y='14' width='6' height='36' rx='3'/><rect x='39' y='22' width='6' height='20' rx='3'/><rect x='49' y='28' width='6' height='8' rx='3'/></svg>");
+    background-size: contain;
+    background-repeat: no-repeat;
   }
 
-  /* ── Cartes ───────────────────────────────────── */
-  .gary-card {
-    @apply bg-paper border-stroke border-ink rounded-r-3 p-5;
-    box-shadow: 4px 4px 0 var(--gary-ink);
-  }
-  .gary-card-flat {
-    @apply gary-card;
-    box-shadow: none;
-  }
-  .gary-card-dashed {
-    @apply bg-bg-2 rounded-r-3 p-5;
-    border: 1.25px dashed var(--gary-ink);
-  }
+  /* ────────────────────────────────────────────────────
+     Legacy : alias .gary-* → composants v3
+     Ces classes sont là pour que les templates Jinja
+     continuent à tourner pendant la migration.
+     ──────────────────────────────────────────────────── */
 
-  /* ── Eyebrow / petits libellés mono ───────────── */
+  .gary-btn         { @apply g-btn; }
+  .gary-btn-primary { @apply g-btn-primary; }
+  .gary-btn-ghost   { @apply g-btn-tertiary; }
+  .gary-btn-sm      { @apply g-btn-sm; }
+  .gary-card        { @apply g-card; }
+  .gary-card-raised { @apply shadow-elev-2; }
+  .gary-card-dashed { @apply g-card; border-style: dashed; border-color: var(--line-2); }
+  .gary-input       { @apply g-input; }
+  .gary-input-sm    { @apply g-input py-2 text-sm; }
+  .gary-select      { @apply g-select; }
+
+  /* ── Stickers (ex-Memphis style) → pills modernes ── */
+  .gary-sticker {
+    @apply inline-flex items-center px-[10px] py-1 rounded-pill;
+    @apply font-mono text-[11px] font-medium uppercase;
+    @apply bg-bg-2 text-ink-2 border border-line;
+    letter-spacing: 0.06em;
+  }
+  .gary-sticker-flat   { @apply gary-sticker; }
+  .gary-sticker-good   { @apply gary-sticker bg-good-tint text-mint-ink; border-color: oklch(85% 0.08 165); }
+  .gary-sticker-bad    { @apply gary-sticker bg-bad-tint; color: oklch(38% 0.15 25); border-color: oklch(85% 0.10 25); }
+  .gary-sticker-warm   { @apply gary-sticker bg-bad-tint; color: oklch(38% 0.15 25); border-color: oklch(85% 0.10 25); }
+  .gary-sticker-yellow { @apply gary-sticker bg-warn-tint; color: oklch(38% 0.12 75); border-color: oklch(86% 0.10 75); }
+
+  /* ── Eyebrow (label mono UPPERCASE) ──────────────── */
   .gary-eyebrow {
-    @apply font-mono text-[10.5px] tracking-widest uppercase text-ink-2;
+    @apply font-mono text-[11px] uppercase text-ink-3;
+    letter-spacing: 0.06em;
   }
-  .gary-eyebrow-sm {
-    @apply font-mono text-[10px] tracking-widest uppercase text-ink-3;
-  }
+  .gary-eyebrow-sm { @apply gary-eyebrow text-[10px]; }
 
-  /* ── Pebble (mascotte) ────────────────────────── */
+  /* ── Pebble (mascotte legacy) → mark Gary v2 ────── */
   .gary-pebble {
-    position: relative;
-    width: 64px;
-    height: 64px;
-    background: var(--gary-warm-2);
-    border: 1.25px solid var(--gary-ink);
-    border-radius: 60% 50% 55% 65% / 55% 60% 50% 65%;
-    box-shadow: 4px 4px 0 var(--gary-ink);
-    transform: rotate(-4deg);
-    flex: none;
-  }
-  .gary-pebble.sm {
-    width: 38px;
-    height: 38px;
-    box-shadow: 3px 3px 0 var(--gary-ink);
-    border-width: 1px;
-  }
-  .gary-pebble .eye {
-    position: absolute;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--gary-ink);
-    top: 36%;
-  }
-  .gary-pebble .eye.l {
-    left: 30%;
-  }
-  .gary-pebble .eye.r {
-    left: 56%;
-  }
-  .gary-pebble.sm .eye {
-    width: 5px;
-    height: 5px;
-  }
-  .gary-pebble .smile {
-    position: absolute;
-    left: 32%;
-    top: 56%;
-    width: 30%;
-    height: 14%;
-    border: 1.25px solid var(--gary-ink);
-    border-top: none;
-    border-radius: 0 0 40px 40px;
-  }
-  .gary-pebble .blush {
-    position: absolute;
-    bottom: 22%;
-    width: 8px;
-    height: 5px;
-    border-radius: 50%;
-    background: var(--gary-warm);
-    opacity: 0.8;
-  }
-  .gary-pebble .blush.l {
-    left: 18%;
-  }
-  .gary-pebble .blush.r {
-    right: 18%;
+    @apply g-mark;
+    width: 48px; height: 48px;
   }
 
-  /* ── Surligné jaune ───────────────────────────── */
+  /* ── Highlight (texte en mint signature) ─────────── */
   .gary-highlight {
-    background-image: linear-gradient(
-      transparent 70%,
-      var(--gary-warm-2) 70%
-    );
-    padding: 0 0.12em;
+    color: var(--mint-deep);
+    font-weight: 600;
   }
 
-  /* ── Statut animé (pulse) ─────────────────────── */
+  /* ── App header (top dashboard) ──────────────────── */
+  .gary-app-header {
+    @apply flex items-center justify-between gap-5 px-6 py-4;
+    @apply bg-paper border-b border-line;
+  }
+
+  /* ── Number (montants, KPI) ──────────────────────── */
+  .gary-num {
+    @apply font-mono font-medium text-ink;
+    letter-spacing: -0.02em;
+  }
+
+  /* ── Ink (encre) ─────────────────────────────────── */
+  .gary-ink { color: var(--ink); }
+
+  /* ── Segment control ─────────────────────────────── */
+  .gary-seg {
+    @apply inline-flex items-center gap-1 p-1;
+    @apply bg-bg-2 border border-line rounded-2;
+  }
+  .gary-seg-btn {
+    @apply px-3 py-2 rounded-1 text-sm font-medium text-ink-2;
+    @apply transition duration-1 ease-out cursor-pointer;
+    background: transparent;
+  }
+  .gary-seg-btn:hover { @apply text-ink; }
+  .gary-seg-btn[aria-pressed="true"],
+  .gary-seg-btn.is-active {
+    @apply bg-paper text-ink shadow-elev-1;
+  }
+
+  /* ── Table ───────────────────────────────────────── */
+  .gary-table {
+    @apply w-full border-collapse text-sm;
+  }
+  .gary-table thead th {
+    @apply font-mono text-[11px] uppercase text-ink-3 font-medium;
+    @apply text-left px-3 py-2 border-b border-line;
+    letter-spacing: 0.06em;
+  }
+  .gary-table tbody td {
+    @apply px-3 py-3 border-b border-line text-ink-2;
+  }
+  .gary-table tbody tr:hover td { @apply bg-bg-2; }
+  .gary-table tbody tr:last-child td { @apply border-b-0; }
+
+  /* ── Pulse (live status, ex-mascot anim) ─────────── */
   .gary-pulse {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: var(--gary-good);
     position: relative;
-    box-shadow: 0 0 0 1.25px var(--gary-ink);
-    flex: none;
+    display: inline-block;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--mint);
   }
   .gary-pulse::after {
     content: "";
     position: absolute;
-    inset: -6px;
+    inset: -4px;
     border-radius: 50%;
-    border: 1.25px solid var(--gary-good);
-    opacity: 0.5;
-    animation: gary-ringpulse 1.6s ease-out infinite;
+    background: var(--mint);
+    opacity: 0.4;
+    animation: gary-pulse-ring 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
   }
-  @keyframes gary-ringpulse {
-    0% {
-      transform: scale(0.7);
-      opacity: 0.7;
-    }
-    100% {
-      transform: scale(1.7);
-      opacity: 0;
-    }
+  @keyframes gary-pulse-ring {
+    0%   { transform: scale(0.6); opacity: 0.6; }
+    100% { transform: scale(1.6); opacity: 0; }
   }
 
-  /* ── Tableau Gary (hairlines + mono headers) ──── */
-  .gary-table {
-    @apply w-full text-[14px];
-  }
-  .gary-table thead th {
-    @apply font-mono text-[10.5px] tracking-widest uppercase text-ink-2;
-    @apply text-left bg-bg-2 px-5 py-3 font-medium;
-    border-bottom: 1.25px solid var(--gary-ink);
-  }
-  .gary-table tbody td {
-    @apply px-5 py-3 align-middle;
-  }
-  .gary-table tbody tr {
-    border-top: 1px dashed rgba(13, 27, 42, 0.2);
-  }
-  .gary-table tbody tr:first-child {
-    border-top: none;
-  }
-
-  /* ── Header app ───────────────────────────────── */
-  .gary-app-header {
-    @apply bg-paper;
-    border-bottom: 1.25px solid var(--gary-ink);
-  }
-
-  /* ── Numéros tabulaires ───────────────────────── */
-  .gary-num {
-    @apply font-mono tabular-nums;
-  }
-}
-
-@layer utilities {
-  /* Bordure ink hairline 1.25 (utilisable seule) */
-  .border-stroke-ink {
-    border: 1.25px solid var(--gary-ink);
+  @media (prefers-reduced-motion: reduce) {
+    .gary-pulse::after { animation: none; opacity: 0.3; }
   }
 }

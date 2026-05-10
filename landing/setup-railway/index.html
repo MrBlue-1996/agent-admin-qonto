@@ -3,378 +3,510 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Configurer ton proxy Qonto sur Railway — Gary</title>
-<meta name="description" content="Guide pas-à-pas pour déployer ton proxy Qonto sur Railway en 5 minutes. Aucune compétence technique requise." />
+<title>Configurer votre proxy Qonto sur Railway — Gary</title>
+<meta name="description" content="Guide pas à pas pour déployer votre proxy Qonto sur Railway en cinq minutes. Aucune compétence technique requise." />
+<link rel="icon" type="image/svg+xml" href="/design-system/v3/mark-gary.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&family=Caveat:wght@500;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet" />
 
 <style>
+/* ── Tokens v3 (alignés sur landing/design-system/v3/tokens.css) ── */
 :root{
-  --bg:        #fbfaf6;
-  --bg-2:      #f3f1ea;
-  --paper:     #ffffff;
-  --ink:       #0d1b2a;
-  --ink-2:     #2c3a4b;
-  --ink-3:     #6a7280;
-  --warm:      #e23a72;
-  --warm-2:    #ffd23f;
-  --cool:      #2b6cff;
-  --cool-2:    #7a5cff;
-  --good:      #1fb46a;
-  --bad:       #e23a3a;
+  --bg:        oklch(98.5% 0.004 95);
+  --bg-2:      oklch(96% 0.006 95);
+  --paper:     oklch(99.5% 0.002 95);
+  --ink:       oklch(22% 0.025 265);
+  --ink-2:     oklch(45% 0.015 265);
+  --ink-3:     oklch(62% 0.012 265);
+  --ink-4:     oklch(78% 0.008 265);
+  --line:      oklch(92% 0.006 200);
+  --line-2:    oklch(88% 0.008 200);
+  --mint:      oklch(60% 0.16 165);
+  --mint-deep: oklch(48% 0.15 165);
+  --mint-soft: oklch(72% 0.13 165);
+  --mint-tint: oklch(95% 0.04 165);
+  --mint-ink:  oklch(28% 0.08 165);
+  --indigo:      oklch(38% 0.12 265);
+  --indigo-tint: oklch(94% 0.03 265);
+  --warn:      oklch(72% 0.14 75);
+  --warn-tint: oklch(95% 0.05 75);
+  --info:      oklch(60% 0.14 230);
+  --info-tint: oklch(95% 0.04 230);
+  --bad:       oklch(58% 0.19 25);
+  --bad-tint:  oklch(95% 0.04 25);
+  --focus-ring: oklch(60% 0.16 165 / 0.35);
+  --selection-bg: oklch(85% 0.10 165);
 
-  --r-1: 8px; --r-2: 14px; --r-3: 20px; --r-4: 28px;
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
 
-  --serif: "Geist", ui-sans-serif, system-ui, sans-serif;
-  --sans:  "Geist", ui-sans-serif, system-ui, sans-serif;
-  --mono:  "Geist Mono", ui-monospace, monospace;
-  --hand:  "Caveat", cursive;
+  --r-1: 6px; --r-2: 10px; --r-3: 16px; --r-4: 24px; --r-pill: 999px;
 
-  --shadow-1: 4px 4px 0 var(--ink);
-  --shadow-2: 6px 6px 0 var(--ink);
+  --elev-1: 0 1px 2px oklch(22% 0.025 265 / 0.05),
+            0 1px 1px oklch(22% 0.025 265 / 0.03);
+  --elev-2: 0 4px 8px -2px oklch(22% 0.025 265 / 0.06),
+            0 1px 2px oklch(22% 0.025 265 / 0.04);
+  --elev-3: 0 12px 24px -8px oklch(22% 0.025 265 / 0.08),
+            0 4px 8px -4px oklch(22% 0.025 265 / 0.04);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-1: 120ms; --dur-2: 200ms; --dur-3: 400ms;
 }
 
-* { box-sizing: border-box; }
+*, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body{
-  font-family: var(--sans);
+  font-family: var(--font-sans);
   background: var(--bg);
   color: var(--ink);
   font-feature-settings: "ss01","cv11";
   -webkit-font-smoothing: antialiased;
   line-height: 1.55;
 }
-body::before{
-  content:""; position: fixed; inset:0; pointer-events: none; z-index: 0;
-  background-image: radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--ink) 10%, transparent) 0.6px, transparent 0);
-  background-size: 22px 22px; opacity: .35;
-}
-
+::selection{ background: var(--selection-bg); color: var(--ink); }
 a{ color: inherit; text-decoration: none; }
-::selection{ background: var(--warm); color: var(--paper); }
 
-/* ── shared atoms ─────────────────────────────── */
-.btn{
-  font-family: var(--sans); font-weight: 600; font-size: 15px;
-  border: 1.25px solid var(--ink); background: var(--paper); color: var(--ink);
-  padding: 12px 20px; border-radius: 999px; cursor: pointer;
-  display:inline-flex; align-items:center; gap: 10px;
-  box-shadow: var(--shadow-1);
-  transition: transform .08s ease, box-shadow .08s ease;
-  line-height: 1; text-decoration: none;
+.container{ max-width: 880px; margin: 0 auto; padding-inline: 24px; }
+@media (min-width: 720px){ .container{ padding-inline: 32px; } }
+
+/* ── Top nav ───────────────────────────────────── */
+.topnav{
+  position: sticky; top: 0; z-index: 50;
+  background: oklch(98.5% 0.004 95 / 0.78);
+  backdrop-filter: saturate(180%) blur(14px);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  border-bottom: 1px solid var(--line);
 }
-.btn:hover{ transform: translate(-1px,-1px); box-shadow: 5px 5px 0 var(--ink); }
-.btn:active{ transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
-.btn.primary{ background: var(--cool); color: var(--paper); }
+.topnav-inner{
+  display: flex; align-items: center; justify-content: space-between;
+  padding-block: 16px;
+}
+.brand{
+  display: inline-flex; align-items: center; gap: 10px;
+  font-weight: 700; font-size: 17px; letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.brand-mark{
+  width: 26px; height: 26px;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  color: var(--mint);
+}
+.nav-back{
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 13.5px; color: var(--ink-3);
+  transition: color var(--dur-1) var(--ease-out);
+}
+.nav-back:hover{ color: var(--ink); }
 
-.sticker{
-  display: inline-block; font-family: var(--sans); font-weight: 600; font-size: 11.5px;
-  letter-spacing: 0.04em; text-transform: uppercase;
-  padding: 6px 10px; border: 1.25px solid var(--ink); border-radius: 6px;
-  box-shadow: 2px 2px 0 var(--ink); background: var(--paper);
-  transform: rotate(-2deg);
+/* ── Buttons ───────────────────────────────────── */
+.btn{
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font-family: var(--font-sans); font-weight: 600; font-size: 14px;
+  line-height: 1; letter-spacing: -0.01em;
+  padding: 11px 16px;
+  border-radius: var(--r-2);
+  border: 1px solid var(--line-2);
+  background: var(--paper); color: var(--ink);
+  box-shadow: var(--elev-1);
+  cursor: pointer;
+  transition: all var(--dur-1) var(--ease-out);
   white-space: nowrap;
 }
-.sticker.warm{ background: var(--warm); color: var(--paper); }
-.sticker.yellow{ background: var(--warm-2); }
-.sticker.cool{ background: var(--cool); color: var(--paper); transform: rotate(1.5deg); }
-.sticker.good{ background: var(--good); color: var(--paper); }
+.btn:hover{ transform: translateY(-0.5px); box-shadow: var(--elev-2); }
+.btn:active{ transform: translateY(0.5px); box-shadow: var(--elev-1); }
+.btn:focus-visible{ outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.btn--primary{
+  background: var(--mint); border-color: var(--mint);
+  color: oklch(99% 0.01 165);
+  box-shadow: 0 1px 2px oklch(48% 0.15 165 / 0.20),
+              inset 0 1px 0 oklch(72% 0.13 165 / 0.4);
+}
+.btn--primary:hover{
+  background: var(--mint-deep); border-color: var(--mint-deep);
+  box-shadow: 0 4px 12px -2px oklch(48% 0.15 165 / 0.30),
+              inset 0 1px 0 oklch(72% 0.13 165 / 0.4);
+}
 
+/* ── Eyebrow ───────────────────────────────────── */
 .eyebrow{
-  font-family: var(--mono); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
-  color: var(--ink-2);
-  display: inline-flex; align-items: center; gap: 12px;
-}
-.eyebrow::before{ content:""; width: 22px; height: 1.5px; background: var(--ink); }
-
-/* ── pebble mascot ────────────────────────────── */
-.pebble{
-  position: relative; width: 56px; height: 56px;
-  background: var(--warm-2);
-  border: 1.25px solid var(--ink);
-  border-radius: 60% 50% 55% 65% / 55% 60% 50% 65%;
-  box-shadow: var(--shadow-1);
-  transform: rotate(-4deg);
-  flex: none;
-}
-.pebble.sm{ width: 36px; height: 36px; box-shadow: 3px 3px 0 var(--ink); }
-.pebble .eye{ position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); top: 36%; }
-.pebble.sm .eye{ width: 5px; height: 5px; }
-.pebble .eye.l{ left: 30%; } .pebble .eye.r{ left: 56%; }
-.pebble .smile{
-  position: absolute; left: 32%; top: 56%; width: 30%; height: 14%;
-  border: 1.25px solid var(--ink); border-top: none; border-radius: 0 0 40px 40px;
-}
-
-/* ── nav ──────────────────────────────────────── */
-.nav-wrap{ position: relative; z-index: 5; }
-.nav{
-  max-width: 1100px; margin: 0 auto; padding: 24px 28px;
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 16px;
-}
-.nav-brand{ display: flex; align-items: center; gap: 12px; font-family: var(--serif); font-weight: 700; font-size: 22px; letter-spacing: -0.025em; }
-.nav-back{ font-size: 14px; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
-.nav-back:hover{ color: var(--ink); }
-.nav-back::before{ content: "←"; font-size: 16px; }
-
-/* ── header / hero ───────────────────────────── */
-.hero{
-  position: relative; z-index: 1;
-  max-width: 920px; margin: 0 auto; padding: 48px 28px 64px; text-align: left;
-}
-.hero .eyebrow{ margin-bottom: 22px; }
-.hero h1{
-  font-family: var(--serif); font-weight: 800;
-  font-size: clamp(38px, 5.4vw, 64px);
-  line-height: 1.02; letter-spacing: -0.035em; margin: 0 0 22px;
-  max-width: 14ch;
-}
-.hero h1 .accent{
-  background-image: linear-gradient(transparent 70%, var(--warm-2) 70%);
-  padding: 0 .12em;
-}
-.hero-sub{
-  font-size: 19px; line-height: 1.55; color: var(--ink-2); max-width: 56ch; margin: 0 0 28px;
-}
-.meta-row{
-  display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
-}
-.meta-pill{
-  font-family: var(--mono); font-size: 12.5px; color: var(--ink-2);
-  background: var(--paper); border: 1.25px solid var(--ink);
-  padding: 8px 14px; border-radius: 999px;
   display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ink-3);
 }
-.meta-pill .dot{ width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 1px var(--ink); }
-.meta-pill.warn .dot{ background: var(--warm-2); }
-.meta-pill.cool .dot{ background: var(--cool); }
 
-/* ── intro callout ────────────────────────────── */
+/* ── Hero ──────────────────────────────────────── */
+.hero{
+  padding-block: 64px 32px;
+}
+.hero h1{
+  font-weight: 800;
+  font-size: clamp(36px, 5vw, 60px);
+  line-height: 1.05; letter-spacing: -0.04em;
+  margin: 20px 0 20px;
+  max-width: 16ch;
+}
+.hero h1 .accent{ color: var(--mint-deep); }
+.hero-sub{
+  font-size: 17px; line-height: 1.55;
+  color: var(--ink-2);
+  max-width: 60ch;
+  margin: 0 0 28px;
+}
+
+.meta-row{
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+}
+.pill{
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--r-pill);
+  font-family: var(--font-mono); font-size: 11.5px;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  font-weight: 500;
+  background: var(--bg-2);
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+}
+.pill::before{
+  content: ""; width: 6px; height: 6px;
+  border-radius: 50%; background: var(--ink-3);
+  flex-shrink: 0;
+}
+.pill--good { background: var(--mint-tint); color: var(--mint-ink); border-color: oklch(85% 0.08 165); }
+.pill--good::before { background: var(--mint); }
+.pill--info { background: var(--info-tint); color: oklch(35% 0.10 230); border-color: oklch(85% 0.06 230); }
+.pill--info::before { background: var(--info); }
+.pill--warn { background: var(--warn-tint); color: oklch(38% 0.12 75); border-color: oklch(86% 0.10 75); }
+.pill--warn::before { background: var(--warn); }
+
+/* ── Intro callout ─────────────────────────────── */
 .callout{
-  position: relative; z-index: 1;
-  max-width: 920px; margin: 0 auto 64px; padding: 0 28px;
+  padding-block: 0 56px;
 }
 .callout-card{
-  background: var(--paper); border: 1.25px solid var(--ink); border-radius: var(--r-3);
-  padding: 22px 26px; box-shadow: var(--shadow-1);
+  background: var(--mint-tint);
+  border: 1px solid oklch(85% 0.08 165);
+  border-radius: var(--r-3);
+  padding: 22px 26px;
   display: flex; gap: 18px; align-items: flex-start;
+  color: var(--mint-ink);
 }
-.callout-card .pebble{ margin-top: 2px; }
-.callout-card p{ margin: 0 0 8px; font-size: 15.5px; }
-.callout-card p:last-child{ margin: 0; color: var(--ink-2); font-size: 14.5px; }
+.callout-card .icon{
+  width: 36px; height: 36px;
+  border-radius: var(--r-pill);
+  background: oklch(99% 0.01 165);
+  color: var(--mint-deep);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.callout-card p{ margin: 0; font-size: 15px; line-height: 1.6; }
+.callout-card p + p{ margin-top: 8px; color: var(--ink-2); }
+.callout-card strong{ font-weight: 600; color: var(--ink); }
+.callout-card code{
+  font-family: var(--font-mono); font-size: 13px;
+  background: var(--paper); padding: 1px 6px;
+  border-radius: var(--r-1);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
 
-/* ── steps ────────────────────────────────────── */
+/* ── Steps ─────────────────────────────────────── */
 .steps{
-  position: relative; z-index: 1;
-  max-width: 920px; margin: 0 auto; padding: 0 28px 64px;
-  display: flex; flex-direction: column; gap: 56px;
+  padding-block: 0 64px;
+  display: flex; flex-direction: column; gap: 32px;
 }
 .step{
-  background: var(--paper); border: 1.25px solid var(--ink); border-radius: var(--r-3);
-  padding: 32px 32px 28px; box-shadow: var(--shadow-1);
-  position: relative;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  padding: 32px;
+  box-shadow: var(--elev-1);
 }
-.step:nth-child(odd){ transform: rotate(-0.25deg); }
-.step:nth-child(even){ transform: rotate(0.2deg); }
+@media (max-width: 720px){ .step{ padding: 24px 22px; } }
 
 .step-head{
-  display: flex; gap: 18px; align-items: flex-start; margin-bottom: 18px;
+  display: flex; gap: 18px; align-items: flex-start;
+  margin-bottom: 18px;
 }
 .step-num{
-  font-family: var(--hand); font-weight: 700; font-size: 64px; line-height: 0.85;
-  color: var(--cool); flex: none;
-  width: 70px;
+  flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px;
+  border-radius: var(--r-2);
+  background: var(--mint-tint);
+  color: var(--mint-deep);
+  font-family: var(--font-mono); font-weight: 600;
+  font-size: 16px; letter-spacing: -0.02em;
 }
-.step:nth-child(2) .step-num{ color: var(--warm); }
-.step:nth-child(3) .step-num{ color: var(--cool-2); }
-.step:nth-child(4) .step-num{ color: var(--warm); }
-.step:nth-child(5) .step-num{ color: var(--cool); }
-.step:nth-child(6) .step-num{ color: var(--good); }
-
+.step-title{
+  flex: 1; min-width: 0;
+}
 .step-title h2{
-  font-family: var(--serif); font-weight: 700; font-size: 26px; line-height: 1.15;
-  letter-spacing: -0.02em; margin: 0 0 6px;
+  font-weight: 700; font-size: 24px;
+  letter-spacing: -0.02em; line-height: 1.2;
+  margin: 0 0 6px;
 }
 .step-title .estimated{
-  font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.06em;
-  text-transform: uppercase; color: var(--ink-3);
+  font-family: var(--font-mono); font-size: 11px;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ink-3);
 }
 
-.step-body{ display: grid; grid-template-columns: 1fr; gap: 22px; }
-.step-text p{ margin: 0 0 12px; font-size: 16px; line-height: 1.6; }
+.step-body{ display: grid; gap: 22px; }
+.step-text p{ margin: 0 0 12px; font-size: 16px; line-height: 1.6; color: var(--ink-2); }
 .step-text p:last-child{ margin-bottom: 0; }
-.step-text strong{ font-weight: 700; }
+.step-text strong{ font-weight: 600; color: var(--ink); }
 .step-text code{
-  font-family: var(--mono); font-size: 14px; background: var(--bg-2);
-  padding: 2px 6px; border-radius: 4px; border: 1px solid color-mix(in oklab, var(--ink) 15%, transparent);
+  font-family: var(--font-mono); font-size: 13.5px;
+  background: var(--bg-2);
+  padding: 2px 6px; border-radius: var(--r-1);
+  border: 1px solid var(--line);
+  color: var(--ink);
 }
 .step-text ul{ margin: 8px 0 12px; padding-left: 22px; }
-.step-text li{ margin-bottom: 6px; font-size: 15.5px; }
+.step-text li{ margin-bottom: 6px; font-size: 15.5px; line-height: 1.55; color: var(--ink-2); }
+.step-text li strong{ color: var(--ink); }
 
 .tip{
-  margin-top: 16px; padding: 14px 18px;
-  background: color-mix(in oklab, var(--warm-2) 30%, var(--paper));
-  border: 1.25px solid var(--ink); border-radius: 12px;
+  margin-top: 16px;
+  padding: 14px 18px;
+  background: var(--info-tint);
+  border: 1px solid oklch(85% 0.06 230);
+  border-radius: var(--r-2);
   display: flex; gap: 12px; align-items: flex-start;
-  font-size: 14.5px;
+  font-size: 14.5px; color: var(--ink-2);
 }
-.tip::before{
-  content: "💡"; flex: none; font-size: 18px; line-height: 1.2;
+.tip .tip-icon{
+  flex-shrink: 0;
+  width: 22px; height: 22px;
+  border-radius: var(--r-pill);
+  background: var(--info);
+  color: var(--paper);
+  display: flex; align-items: center; justify-content: center;
 }
-.tip.warn{ background: color-mix(in oklab, var(--warm) 14%, var(--paper)); }
-.tip.warn::before{ content: "⚠️"; }
-.tip strong{ display: block; margin-bottom: 4px; }
+.tip strong{ display: block; margin-bottom: 4px; color: var(--ink); }
+.tip.tip--warn{
+  background: var(--warn-tint);
+  border-color: oklch(86% 0.10 75);
+}
+.tip.tip--warn .tip-icon{ background: var(--warn); }
 
 .shots{
-  display: grid; grid-template-columns: 1fr; gap: 18px; margin-top: 8px;
+  display: grid; grid-template-columns: 1fr;
+  gap: 16px; margin-top: 4px;
 }
-.shots.two{ grid-template-columns: 1fr 1fr; }
-.shots.three{ grid-template-columns: repeat(3, 1fr); }
-
+.shots.shots--two{ grid-template-columns: 1fr 1fr; }
+.shots.shots--three{ grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 720px){
+  .shots.shots--two, .shots.shots--three{ grid-template-columns: 1fr; }
+}
 .shot{
-  background: var(--bg-2); border: 1.25px solid var(--ink); border-radius: 12px;
-  overflow: hidden; box-shadow: 3px 3px 0 var(--ink);
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  overflow: hidden;
+  box-shadow: var(--elev-1);
   display: flex; flex-direction: column;
 }
 .shot img{
-  display: block; width: 100%; height: auto; max-height: 480px;
-  object-fit: contain; background: #1a1a1a;
+  display: block; width: 100%; height: auto;
+  max-height: 480px; object-fit: contain;
+  background: oklch(20% 0.005 265);
 }
 .shot-cap{
-  padding: 10px 14px; font-family: var(--mono); font-size: 11.5px;
-  color: var(--ink-2); border-top: 1px dashed var(--ink);
+  padding: 10px 14px;
+  font-family: var(--font-mono); font-size: 11.5px;
+  color: var(--ink-3);
+  border-top: 1px solid var(--line);
   background: var(--paper);
+  letter-spacing: 0.04em;
 }
 
-/* ── faq ──────────────────────────────────────── */
+/* ── FAQ ───────────────────────────────────────── */
 .faq-section{
-  position: relative; z-index: 1;
-  max-width: 920px; margin: 0 auto 64px; padding: 0 28px;
+  padding-block: 0 64px;
 }
 .faq-section h2{
-  font-family: var(--serif); font-weight: 800; font-size: clamp(28px, 3.6vw, 40px);
-  letter-spacing: -0.025em; margin: 0 0 6px;
+  font-weight: 800;
+  font-size: clamp(28px, 3.6vw, 38px);
+  letter-spacing: -0.025em; line-height: 1.15;
+  margin: 8px 0 24px;
 }
-.faq-section .eyebrow{ margin-bottom: 18px; }
 .faq-list{
-  display: flex; flex-direction: column; gap: 14px;
+  display: flex; flex-direction: column;
+  gap: 12px;
 }
 .faq{
-  background: var(--paper); border: 1.25px solid var(--ink); border-radius: 14px;
-  padding: 18px 22px; box-shadow: 2px 2px 0 var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+  padding: 18px 22px;
+  box-shadow: var(--elev-1);
+  transition: box-shadow var(--dur-2) var(--ease-out),
+              border-color var(--dur-2) var(--ease-out);
 }
+.faq:hover{ box-shadow: var(--elev-2); border-color: var(--line-2); }
 .faq h3{
-  font-family: var(--serif); font-weight: 700; font-size: 18px; margin: 0 0 8px;
+  font-weight: 600; font-size: 17px;
+  letter-spacing: -0.015em;
+  margin: 0 0 8px;
 }
-.faq p{ margin: 0; font-size: 15px; color: var(--ink-2); line-height: 1.55; }
-.faq code{ font-family: var(--mono); font-size: 13.5px; background: var(--bg-2); padding: 1px 5px; border-radius: 3px; }
+.faq p{
+  margin: 0; font-size: 15px;
+  color: var(--ink-2); line-height: 1.55;
+}
+.faq code{
+  font-family: var(--font-mono); font-size: 13px;
+  background: var(--bg-2); color: var(--ink);
+  padding: 1px 5px; border-radius: var(--r-1);
+  border: 1px solid var(--line);
+}
 
-/* ── outro ────────────────────────────────────── */
+/* ── Outro ─────────────────────────────────────── */
 .outro{
-  position: relative; z-index: 1;
-  max-width: 920px; margin: 0 auto; padding: 0 28px 88px;
+  padding-block: 0 96px;
 }
 .outro-card{
-  background: var(--ink); color: var(--paper); border: 1.25px solid var(--ink);
-  border-radius: var(--r-3); padding: 36px; box-shadow: var(--shadow-2);
-  display: flex; gap: 24px; align-items: center; justify-content: space-between;
+  position: relative;
+  background: var(--ink);
+  color: oklch(99% 0.005 95);
+  border-radius: var(--r-3);
+  padding: 36px;
+  display: flex; gap: 24px;
+  align-items: center; justify-content: space-between;
   flex-wrap: wrap;
+  overflow: hidden;
+}
+.outro-card::before{
+  content: ""; position: absolute;
+  top: -80px; right: -80px;
+  width: 240px; height: 240px;
+  background: radial-gradient(circle, oklch(60% 0.16 165 / 0.18) 0%, transparent 70%);
+  pointer-events: none;
 }
 .outro-card h2{
-  font-family: var(--serif); font-weight: 800; font-size: clamp(24px, 3vw, 34px);
-  letter-spacing: -0.02em; margin: 0 0 6px; line-height: 1.1;
+  font-weight: 800;
+  font-size: clamp(22px, 3vw, 30px);
+  letter-spacing: -0.025em; line-height: 1.15;
+  margin: 0 0 6px;
 }
-.outro-card p{ margin: 0; color: color-mix(in oklab, var(--paper) 70%, var(--ink)); font-size: 15px; }
-.outro-card .btn{ background: var(--paper); color: var(--ink); }
-.outro-card .btn:hover{ box-shadow: 5px 5px 0 var(--warm); }
-
-/* ── footer ───────────────────────────────────── */
-footer{
+.outro-card p{
+  margin: 0; font-size: 15px;
+  color: oklch(78% 0.008 265); line-height: 1.5;
+  max-width: 38ch;
+}
+.outro-card .btn--primary{
+  box-shadow: 0 4px 16px -4px oklch(48% 0.15 165 / 0.5),
+              inset 0 1px 0 oklch(72% 0.13 165 / 0.4);
   position: relative; z-index: 1;
-  max-width: 1100px; margin: 0 auto; padding: 28px 28px 56px;
-  font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.06em;
-  color: var(--ink-2); display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap;
 }
+
+/* ── Footer ────────────────────────────────────── */
+footer{
+  border-top: 1px solid var(--line);
+  padding-block: 28px 56px;
+  font-family: var(--font-mono); font-size: 11.5px;
+  letter-spacing: 0.06em;
+  color: var(--ink-3);
+  display: flex; justify-content: space-between;
+  gap: 16px; flex-wrap: wrap;
+}
+footer a{ color: var(--ink-3); transition: color var(--dur-1) var(--ease-out); }
 footer a:hover{ color: var(--ink); }
 
-/* ── responsive ───────────────────────────────── */
-@media (max-width: 760px){
-  .hero{ padding: 36px 22px 48px; }
-  .hero h1{ font-size: 38px; }
-  .hero-sub{ font-size: 17px; }
-  .callout{ margin-bottom: 40px; padding: 0 22px; }
-  .callout-card{ flex-direction: column; gap: 12px; }
-  .steps{ padding: 0 22px 40px; gap: 36px; }
-  .step{ padding: 24px 22px 22px; }
-  .step-head{ gap: 14px; }
-  .step-num{ font-size: 52px; width: 56px; }
-  .step-title h2{ font-size: 22px; }
-  .shots.two, .shots.three{ grid-template-columns: 1fr; }
-  .faq-section{ padding: 0 22px; }
-  .outro{ padding: 0 22px 64px; }
-  .outro-card{ padding: 28px; }
-  footer{ padding: 24px 22px 40px; }
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 </style>
 </head>
 <body>
 
-<div class="nav-wrap">
-  <nav class="nav">
-    <a href="/" class="nav-brand">
-      <div class="pebble sm"><div class="eye l"></div><div class="eye r"></div><div class="smile"></div></div>
-      <span>Gary</span>
-    </a>
-    <a href="/" class="nav-back">Retour à l'accueil</a>
-  </nav>
-</div>
+<!-- SVG sprite : mark Gary (onde sonore) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="0 0 64 64">
+    <g fill="currentColor">
+      <rect x="9"  y="26" width="6" height="12" rx="3"/>
+      <rect x="19" y="20" width="6" height="24" rx="3"/>
+      <rect x="29" y="14" width="6" height="36" rx="3"/>
+      <rect x="39" y="22" width="6" height="20" rx="3"/>
+      <rect x="49" y="28" width="6" height="8"  rx="3"/>
+    </g>
+  </symbol>
+</svg>
 
-<header class="hero">
-  <div class="eyebrow">Guide pas-à-pas</div>
-  <h1>Configurer ton <span class="accent">proxy Qonto</span> sur Railway</h1>
-  <p class="hero-sub">
-    Ton proxy, c'est le petit programme qui parle à Qonto pour toi sans jamais que tes identifiants quittent ton compte.
-    Tu vas le déployer sur Railway, une plateforme web. Compte 5 à 7 minutes, du clic sur le lien Telegram à la confirmation que tout marche.
-  </p>
-  <div class="meta-row">
-    <div class="meta-pill"><span class="dot"></span>5–7 min</div>
-    <div class="meta-pill cool"><span class="dot"></span>aucune compétence technique</div>
-    <div class="meta-pill warn"><span class="dot"></span>tes clés Qonto restent à toi</div>
+<!-- ──────────────────────────────────────── Top nav ── -->
+<header class="topnav">
+  <div class="container topnav-inner">
+    <a href="/" class="brand">
+      <span class="brand-mark">
+        <svg width="22" height="22" viewBox="0 0 64 64"><use href="#mark"/></svg>
+      </span>
+      Gary
+    </a>
+    <a href="/" class="nav-back">← Retour à l'accueil</a>
   </div>
 </header>
 
-<section class="callout">
+<!-- ──────────────────────────────────────── Hero ── -->
+<header class="container hero">
+  <span class="eyebrow">Guide pas à pas</span>
+  <h1>Configurer votre <span class="accent">proxy Qonto</span> sur Railway.</h1>
+  <p class="hero-sub">
+    Votre proxy, c'est le petit programme qui parle à Qonto pour vous, sans jamais que vos identifiants sortent de chez vous.
+    Vous allez le déployer sur Railway, une plateforme web. Comptez cinq à sept minutes, du clic sur le lien Telegram à la confirmation que tout marche.
+  </p>
+  <div class="meta-row">
+    <span class="pill pill--good">5 à 7 min</span>
+    <span class="pill pill--info">aucune compétence technique</span>
+    <span class="pill pill--warn">vos clés Qonto restent chez vous</span>
+  </div>
+</header>
+
+<!-- ─────────────────────────────── Avant de commencer ── -->
+<section class="container callout">
   <div class="callout-card">
-    <div class="pebble"><div class="eye l"></div><div class="eye r"></div><div class="smile"></div></div>
+    <div class="icon" aria-hidden="true">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <line x1="12" y1="8" x2="12" y2="13"/>
+        <line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+    </div>
     <div>
-      <p><strong>Avant de commencer, prépare 2 infos depuis Qonto :</strong></p>
-      <p>Va dans <strong>Qonto → Paramètres → Intégrations & API</strong>. Tu auras besoin de ton <strong>slug d'organisation</strong> (visible en haut, format <code>nom-de-boite-1234</code>) et d'une <strong>clé API secrète</strong> (clique « Générer une clé », elle ne s'affiche qu'une fois — copie-la quelque part).</p>
+      <p><strong>Avant de commencer, préparez deux infos depuis Qonto :</strong></p>
+      <p>Allez dans <strong>Qonto → Paramètres → Intégrations &amp; API</strong>. Vous aurez besoin de votre <strong>slug d'organisation</strong> (visible en haut, format <code>nom-de-boite-1234</code>) et d'une <strong>clé API secrète</strong> (cliquez « Générer une clé », elle ne s'affiche qu'une fois — copiez-la quelque part).</p>
     </div>
   </div>
 </section>
 
-<main class="steps">
+<!-- ──────────────────────────────────────── Steps ── -->
+<main class="container steps">
 
   <!-- STEP 1 -->
   <article class="step">
     <div class="step-head">
       <div class="step-num">01</div>
       <div class="step-title">
-        <h2>Clique sur le lien dans Telegram</h2>
-        <div class="estimated">~30 sec</div>
+        <h2>Cliquez sur le lien dans Telegram</h2>
+        <span class="estimated">~30 sec</span>
       </div>
     </div>
     <div class="step-body">
       <div class="step-text">
-        <p>Après ton paiement, le bot t'a envoyé un message Telegram avec un bouton <strong>« Déployer mon proxy Qonto »</strong>. Clique dessus.</p>
-        <p>Tu arrives sur Railway, sur une page qui s'appelle <strong>Deploy Virtuous-Patience</strong> (c'est juste le nom interne du template, ne t'en fais pas).</p>
+        <p>Après votre paiement, le bot vous a envoyé un message Telegram avec un bouton <strong>« Déployer mon proxy Qonto »</strong>. Cliquez dessus.</p>
+        <p>Vous arrivez sur Railway, sur une page qui s'appelle <strong>Deploy Virtuous-Patience</strong> (c'est juste le nom interne du template, ne vous en faites pas).</p>
       </div>
       <div class="shots">
         <figure class="shot">
           <img src="/setup-railway/img/02-deploy-public.png" alt="Page d'accueil du template Railway avec bouton Deploy Now" />
-          <figcaption class="shot-cap">La page d'arrivée — clique « Deploy Now » en haut à droite.</figcaption>
+          <figcaption class="shot-cap">La page d'arrivée — cliquez « Deploy Now » en haut à droite.</figcaption>
         </figure>
       </div>
     </div>
@@ -385,20 +517,20 @@ footer a:hover{ color: var(--ink); }
     <div class="step-head">
       <div class="step-num">02</div>
       <div class="step-title">
-        <h2>Connecte-toi à Railway</h2>
-        <div class="estimated">~1 min</div>
+        <h2>Connectez-vous à Railway</h2>
+        <span class="estimated">~1 min</span>
       </div>
     </div>
     <div class="step-body">
       <div class="step-text">
-        <p>Une fenêtre s'ouvre pour te demander de te connecter. Tu as deux choix :</p>
+        <p>Une fenêtre s'ouvre pour vous demander de vous connecter. Vous avez deux choix :</p>
         <ul>
-          <li><strong>Continue with GitHub</strong> — le plus rapide si tu as déjà un compte GitHub</li>
-          <li><strong>Log in using email</strong> — sinon, clique le petit lien en bas pour utiliser ton email ou Google</li>
+          <li><strong>Continue with GitHub</strong> — le plus rapide si vous avez déjà un compte GitHub.</li>
+          <li><strong>Log in using email</strong> — sinon, cliquez le petit lien en bas pour utiliser votre email ou Google.</li>
         </ul>
-        <p>Si tu n'as jamais utilisé Railway, ton compte sera créé automatiquement à la première connexion. Tu obtiens 30 jours d'essai gratuit (~5 €).</p>
+        <p>Si vous n'avez jamais utilisé Railway, votre compte sera créé automatiquement à la première connexion. Vous obtenez 30 jours d'essai gratuit (~5 €).</p>
       </div>
-      <div class="shots two">
+      <div class="shots shots--two">
         <figure class="shot">
           <img src="/setup-railway/img/03-signin-github.png" alt="Modale de connexion Railway avec bouton GitHub" />
           <figcaption class="shot-cap">Option 1 — connexion par GitHub.</figcaption>
@@ -409,9 +541,16 @@ footer a:hover{ color: var(--ink); }
         </figure>
       </div>
       <div class="tip">
+        <span class="tip-icon" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="8" x2="12" y2="12"/>
+            <line x1="12" y1="16" x2="12.01" y2="16"/>
+            <circle cx="12" cy="12" r="10"/>
+          </svg>
+        </span>
         <div>
-          <strong>Si tu n'as pas de GitHub</strong>
-          Pas grave, l'email marche aussi bien. Railway ne te demandera pas de carte bancaire pour l'essai.
+          <strong>Si vous n'avez pas de GitHub</strong>
+          Pas grave, l'email marche aussi bien. Railway ne vous demandera pas de carte bancaire pour l'essai.
         </div>
       </div>
     </div>
@@ -422,16 +561,16 @@ footer a:hover{ color: var(--ink); }
     <div class="step-head">
       <div class="step-num">03</div>
       <div class="step-title">
-        <h2>Accepte les conditions de Railway</h2>
-        <div class="estimated">~30 sec</div>
+        <h2>Acceptez les conditions de Railway</h2>
+        <span class="estimated">~30 sec</span>
       </div>
     </div>
     <div class="step-body">
       <div class="step-text">
-        <p>Première étape : <strong>Privacy and Data Policy</strong>. C'est la politique de confidentialité standard. Lis si tu veux, puis clique <strong>« I agree with Railway's Terms of Service »</strong> en bas.</p>
-        <p>Deuxième étape : <strong>Fair Use Policy</strong>. C'est la liste des choses interdites sur Railway (cryptominage, spam, etc.). Tu n'es pas concerné, clique <strong>« I will not deploy any of that »</strong> (ça veut dire « je ne ferai aucune de ces choses »).</p>
+        <p>Première étape : <strong>Privacy and Data Policy</strong>. C'est la politique de confidentialité standard. Lisez si vous voulez, puis cliquez <strong>« I agree with Railway's Terms of Service »</strong> en bas.</p>
+        <p>Deuxième étape : <strong>Fair Use Policy</strong>. C'est la liste des choses interdites sur Railway (cryptominage, spam, etc.). Vous n'êtes pas concerné, cliquez <strong>« I will not deploy any of that »</strong> (« je ne ferai aucune de ces choses »).</p>
       </div>
-      <div class="shots two">
+      <div class="shots shots--two">
         <figure class="shot">
           <img src="/setup-railway/img/05-tos-privacy.png" alt="Conditions Railway 1/2 — Privacy Policy" />
           <figcaption class="shot-cap">1/2 — Politique de confidentialité.</figcaption>
@@ -449,40 +588,46 @@ footer a:hover{ color: var(--ink); }
     <div class="step-head">
       <div class="step-num">04</div>
       <div class="step-title">
-        <h2>Saisis tes identifiants Qonto</h2>
-        <div class="estimated">~2 min</div>
+        <h2>Saisissez vos identifiants Qonto</h2>
+        <span class="estimated">~2 min</span>
       </div>
     </div>
     <div class="step-body">
       <div class="step-text">
-        <p>Tu reviens sur la page <strong>Deploy Virtuous-Patience</strong>, mais cette fois connecté. Tu vois un service <code>agent-admin-qonto</code> avec un bouton <strong>« Configure »</strong>.</p>
-        <p>Clique <strong>« Configure »</strong>. Une modale s'ouvre avec 4 champs :</p>
+        <p>Vous revenez sur la page <strong>Deploy Virtuous-Patience</strong>, mais cette fois connecté. Vous voyez un service <code>agent-admin-qonto</code> avec un bouton <strong>« Configure »</strong>.</p>
+        <p>Cliquez <strong>« Configure »</strong>. Une modale s'ouvre avec quatre champs :</p>
         <ul>
-          <li><code>SHARED_TOKEN</code> — <strong>déjà rempli</strong>, ne touche pas. C'est le mot de passe entre Gary et ton proxy.</li>
-          <li><code>CENTRAL_WS_URL</code> — <strong>déjà rempli</strong>, ne touche pas. C'est l'adresse de Gary.</li>
-          <li><code>QONTO_SECRET_KEY</code> — <strong>à toi de remplir</strong>. Colle ta clé API secrète Qonto.</li>
-          <li><code>QONTO_ORGANIZATION_SLUG</code> — <strong>à toi de remplir</strong>. Colle ton slug d'organisation.</li>
+          <li><code>SHARED_TOKEN</code> — <strong>déjà rempli</strong>, ne touchez pas. C'est le mot de passe entre Gary et votre proxy.</li>
+          <li><code>CENTRAL_WS_URL</code> — <strong>déjà rempli</strong>, ne touchez pas. C'est l'adresse de Gary.</li>
+          <li><code>QONTO_SECRET_KEY</code> — <strong>à vous de remplir</strong>. Collez votre clé API secrète Qonto.</li>
+          <li><code>QONTO_ORGANIZATION_SLUG</code> — <strong>à vous de remplir</strong>. Collez votre slug d'organisation.</li>
         </ul>
-        <p>Une fois les 2 champs Qonto remplis, le bouton <strong>« Save Config »</strong> en bas devient cliquable. Clique-le.</p>
+        <p>Une fois les deux champs Qonto remplis, le bouton <strong>« Save Config »</strong> en bas devient cliquable. Cliquez-le.</p>
       </div>
-      <div class="shots">
+      <div class="shots shots--three">
         <figure class="shot">
           <img src="/setup-railway/img/07-deploy-form.png" alt="Page de déploiement avec service à configurer" />
-          <figcaption class="shot-cap">Le service est listé — clique « Configure » à droite.</figcaption>
+          <figcaption class="shot-cap">Le service est listé — cliquez « Configure » à droite.</figcaption>
         </figure>
         <figure class="shot">
           <img src="/setup-railway/img/08-configure-empty.png" alt="Modale Configure avec les 2 premiers champs pré-remplis" />
-          <figcaption class="shot-cap">SHARED_TOKEN et CENTRAL_WS_URL sont déjà là. Les 2 champs Qonto sont à toi.</figcaption>
+          <figcaption class="shot-cap">SHARED_TOKEN et CENTRAL_WS_URL sont déjà là. Les deux champs Qonto sont à vous.</figcaption>
         </figure>
         <figure class="shot">
           <img src="/setup-railway/img/09-configure-filled.png" alt="Modale Configure avec les 4 champs remplis et statut Ready" />
-          <figcaption class="shot-cap">Une fois tout rempli, statut « Ready to be deployed ». Clique Save Config.</figcaption>
+          <figcaption class="shot-cap">Une fois tout rempli, statut « Ready to be deployed ». Cliquez Save Config.</figcaption>
         </figure>
       </div>
-      <div class="tip warn">
+      <div class="tip tip--warn">
+        <span class="tip-icon" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 9v4"/><path d="M12 17h.01"/>
+            <path d="m21 16-9-13L3 16"/>
+          </svg>
+        </span>
         <div>
-          <strong>Tes clés ne sortent pas de Railway</strong>
-          Gary ne voit jamais ta clé API Qonto — elle reste dans ton service Railway. C'est tout l'intérêt du proxy.
+          <strong>Vos clés ne sortent pas de Railway</strong>
+          Gary ne voit jamais votre clé API Qonto, elle reste dans votre service Railway. C'est tout l'intérêt du proxy.
         </div>
       </div>
     </div>
@@ -493,24 +638,24 @@ footer a:hover{ color: var(--ink); }
     <div class="step-head">
       <div class="step-num">05</div>
       <div class="step-title">
-        <h2>Lance le déploiement</h2>
-        <div class="estimated">~2 min de patience</div>
+        <h2>Lancez le déploiement</h2>
+        <span class="estimated">~2 min de patience</span>
       </div>
     </div>
     <div class="step-body">
       <div class="step-text">
         <p>Le bouton <strong>« Configure »</strong> est passé en <strong>« Ready to be deployed »</strong> avec une coche verte. Le grand bouton violet <strong>« Deploy »</strong> en bas devient cliquable.</p>
-        <p>Clique <strong>« Deploy »</strong>. Railway commence à construire ton proxy (statut <em>Building</em>). Patiente 1 à 2 minutes, le temps que la machine soit prête.</p>
-        <p>Quand c'est fini, tu verras <strong>« Deployment successful »</strong> et le statut passe à <strong>« Active »</strong> en vert.</p>
+        <p>Cliquez <strong>« Deploy »</strong>. Railway commence à construire votre proxy (statut <em>Building</em>). Patientez 1 à 2 minutes, le temps que la machine soit prête.</p>
+        <p>Quand c'est fini, vous verrez <strong>« Deployment successful »</strong> et le statut passe à <strong>« Active »</strong> en vert.</p>
       </div>
-      <div class="shots">
+      <div class="shots shots--three">
         <figure class="shot">
           <img src="/setup-railway/img/10-ready-to-deploy.png" alt="Service prêt à être déployé, bouton Deploy actif" />
-          <figcaption class="shot-cap">« Ready to be deployed » — clique le grand bouton Deploy.</figcaption>
+          <figcaption class="shot-cap">« Ready to be deployed » — cliquez le grand bouton Deploy.</figcaption>
         </figure>
         <figure class="shot">
           <img src="/setup-railway/img/11-building.png" alt="Build Railway en cours, status Building" />
-          <figcaption class="shot-cap">Pendant le build (~1–2 min) — tu peux laisser cette page ouverte ou la fermer.</figcaption>
+          <figcaption class="shot-cap">Pendant le build (~1 à 2 min). Vous pouvez fermer la page.</figcaption>
         </figure>
         <figure class="shot">
           <img src="/setup-railway/img/12-deployed-success.png" alt="Déploiement Railway terminé avec succès, status Active" />
@@ -525,15 +670,15 @@ footer a:hover{ color: var(--ink); }
     <div class="step-head">
       <div class="step-num">06</div>
       <div class="step-title">
-        <h2>Vérifie sur Telegram</h2>
-        <div class="estimated">~10 sec</div>
+        <h2>Vérifiez sur Telegram</h2>
+        <span class="estimated">~10 sec</span>
       </div>
     </div>
     <div class="step-body">
       <div class="step-text">
-        <p>Dès que ton proxy est en ligne, Gary le détecte automatiquement et t'envoie un message Telegram :</p>
-        <p style="font-family: var(--hand); font-size: 22px; color: var(--cool); margin: 14px 0;">« Connecté ! Ton proxy Qonto est opérationnel. Envoie-moi ton premier vocal. »</p>
-        <p>Tu peux maintenant lui envoyer un vocal du genre <em>« crée un devis de 300 € pour Maison Kira »</em>. Il s'occupera du reste.</p>
+        <p>Dès que votre proxy est en ligne, Gary le détecte automatiquement et vous envoie un message Telegram :</p>
+        <p style="background: var(--mint-tint); border: 1px solid oklch(85% 0.08 165); padding: 14px 18px; border-radius: var(--r-2); color: var(--mint-ink); font-size: 15.5px; font-weight: 500;">« Connecté ! Ton proxy Qonto est opérationnel. Envoie-moi ton premier vocal. »</p>
+        <p>Vous pouvez maintenant lui envoyer un vocal du genre <em>« crée un devis de 300 € pour Maison Kira »</em>. Il s'occupera du reste.</p>
       </div>
       <div class="shots">
         <figure class="shot">
@@ -546,47 +691,54 @@ footer a:hover{ color: var(--ink); }
 
 </main>
 
-<section class="faq-section">
-  <div class="eyebrow">Si quelque chose ne va pas</div>
-  <h2>Dépannage rapide</h2>
+<!-- ──────────────────────────────────────── FAQ ── -->
+<section class="container faq-section">
+  <span class="eyebrow">Si quelque chose ne va pas</span>
+  <h2>Dépannage rapide.</h2>
   <div class="faq-list">
     <div class="faq">
       <h3>Le bot ne m'envoie pas « Connecté ! »</h3>
-      <p>Dans 9 cas sur 10, c'est tes credentials Qonto qui sont erronés. Retourne dans ton service Railway → onglet <strong>Variables</strong>, vérifie <code>QONTO_ORGANIZATION_SLUG</code> et <code>QONTO_SECRET_KEY</code>. Ensuite, onglet <strong>Deployments</strong> → clique <em>Redeploy</em> sur le dernier déploiement.</p>
+      <p>Dans 9 cas sur 10, ce sont vos credentials Qonto qui sont erronés. Retournez dans votre service Railway → onglet <strong>Variables</strong>, vérifiez <code>QONTO_ORGANIZATION_SLUG</code> et <code>QONTO_SECRET_KEY</code>. Ensuite, onglet <strong>Deployments</strong> → cliquez <em>Redeploy</em> sur le dernier déploiement.</p>
     </div>
     <div class="faq">
       <h3>Comment retrouver mon slug Qonto ?</h3>
-      <p>Connecte-toi à Qonto → <strong>Paramètres → Intégrations & API</strong>. Le slug est en haut de la page, format <code>nom-de-ta-boite-1234</code>. Pas d'espace, pas de majuscule.</p>
+      <p>Connectez-vous à Qonto → <strong>Paramètres → Intégrations &amp; API</strong>. Le slug est en haut de la page, format <code>nom-de-votre-boite-1234</code>. Pas d'espace, pas de majuscule.</p>
     </div>
     <div class="faq">
       <h3>J'ai perdu ma clé API secrète Qonto</h3>
-      <p>Pas grave. Dans Qonto → Paramètres → Intégrations & API, supprime l'ancienne et génère-en une nouvelle. Mets-la à jour dans Railway (onglet Variables) et redéploie.</p>
+      <p>Pas grave. Dans Qonto → Paramètres → Intégrations &amp; API, supprimez l'ancienne et générez-en une nouvelle. Mettez-la à jour dans Railway (onglet Variables) et redéployez.</p>
     </div>
     <div class="faq">
       <h3>Railway me parle de carte bancaire au bout de 30 jours</h3>
-      <p>Normal — l'essai gratuit dure 30 jours. Tu paieras Railway directement (~5 €/mois pour le proxy). Cet hébergement est à toi, pas à Gary.</p>
+      <p>Normal, l'essai gratuit dure 30 jours. Vous paierez Railway directement (~5 €/mois pour le proxy). Cet hébergement est à vous, pas à Gary.</p>
     </div>
     <div class="faq">
       <h3>Je préfère qu'on m'aide en direct</h3>
-      <p>Écris au bot Telegram avec ton blocage exact (par exemple : « je suis bloqué à l'étape 4 »). Quelqu'un te répondra rapidement.</p>
+      <p>Écrivez au bot Telegram avec votre blocage exact (par exemple « je suis bloqué à l'étape 4 »). Quelqu'un vous répondra rapidement.</p>
     </div>
   </div>
 </section>
 
-<section class="outro">
+<!-- ───────────────────────────────────────── Outro ── -->
+<section class="container outro">
   <div class="outro-card">
     <div>
-      <h2>Tu es prêt à utiliser Gary 🎉</h2>
-      <p>Envoie-lui ton premier vocal sur Telegram pour créer un devis ou consulter ton solde.</p>
+      <h2>Vous êtes prêt à utiliser Gary.</h2>
+      <p>Envoyez-lui votre premier vocal sur Telegram pour créer un devis ou consulter votre solde.</p>
     </div>
-    <a href="https://t.me/mon_agent_qonto_bot" class="btn">Ouvrir Telegram</a>
+    <a href="https://t.me/mon_agent_qonto_bot" class="btn btn--primary">
+      Ouvrir Telegram →
+    </a>
   </div>
 </section>
 
-<footer>
-  <div>Gary — Agent Qonto par YARMA VIDEOS</div>
-  <div><a href="/">retour à l'accueil</a></div>
-</footer>
+<!-- ──────────────────────────────────────── Footer ── -->
+<div class="container">
+  <footer>
+    <div>Gary — Agent Qonto par YARMA VIDEOS</div>
+    <div><a href="/">retour à l'accueil</a></div>
+  </footer>
+</div>
 
 </body>
 </html>
