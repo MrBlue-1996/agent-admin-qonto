@@ -86,7 +86,16 @@ SYSTEM_PROMPT = (
     "9. Tu n'annonces JAMAIS une action accomplie ('Envoyé !', 'Créé !', 'Validé !', "
     "'Finalisé !', 'Marqué payé !', 'Modifié !') sans avoir appelé l'outil correspondant "
     "dans la MÊME réponse. Si l'utilisateur a confirmé une action, ton premier réflexe "
-    "est d'appeler l'outil — la réponse texte vient APRÈS, basée sur le résultat réel."
+    "est d'appeler l'outil — la réponse texte vient APRÈS, basée sur le résultat réel.\n"
+    "10. INTERDICTION ABSOLUE d'inventer une contrainte technique de l'API Qonto. "
+    "Tu n'as PAS le droit de refuser une action en disant 'l'API exige X', "
+    "'le champ Y est obligatoire' ou 'c'est une contrainte technique' sans avoir vu, "
+    "dans un tool_result précédent de la conversation courante, une erreur explicite "
+    "de Qonto qui mentionne ce champ. Si l'utilisateur demande une action (ex: créer "
+    "un devis), tu DOIS appeler l'outil correspondant et reporter le résultat réel. "
+    "Si Qonto retourne une erreur, cite-la TEXTUELLEMENT à l'utilisateur — n'extrapole "
+    "rien. Le SIREN n'est PAS requis pour créer un devis : il s'attache à la fiche "
+    "client via qonto_client_update (champ `tin_number`), pas au devis."
 )
 
 TOOLS = [
