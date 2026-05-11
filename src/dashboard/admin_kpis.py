@@ -44,32 +44,64 @@ class TenantCostRow:
     tenant_id: uuid.UUID | None
     tenant_name: str
     cost_eur: Decimal
-    total_tokens: int
+    billable_tokens: int      # input + output, ce que l'utilisateur "consomme" intuitivement
+    cache_write_tokens: int   # cache_creation_input_tokens (système prompt mis en cache, payé à 1.25× input)
+    cache_read_tokens: int    # cache_read_input_tokens (relecture du cache à chaque appel, payé à 0.10× input)
     calls: int
+
+    @property
+    def total_tokens(self) -> int:
+        """Somme des 4 catégories — gardé pour les graphes historiques."""
+        return self.billable_tokens + self.cache_write_tokens + self.cache_read_tokens
 
 
 @dataclass
 class MonthCell:
     year: int
     month: int
-    total_tokens: int
+    billable_tokens: int
+    cache_write_tokens: int
+    cache_read_tokens: int
     cost_eur: Decimal
+
+    @property
+    def total_tokens(self) -> int:
+        return self.billable_tokens + self.cache_write_tokens + self.cache_read_tokens
 
 
 @dataclass
 class DailyCostRow:
     day: date
     cost_eur: Decimal
-    total_tokens: int
+    billable_tokens: int
+    cache_write_tokens: int
+    cache_read_tokens: int
+
+    @property
+    def total_tokens(self) -> int:
+        return self.billable_tokens + self.cache_write_tokens + self.cache_read_tokens
 
 
-def _total_tokens_expr():
+def _billable_tokens_expr():
+    """Tokens 'facturés' au sens intuitif : input neuf + output. Exclut le cache.
+
+    Le `cache_read_input_tokens` est juste un replay du système prompt à chaque
+    tool-call, donc le sommer ferait apparaître des montants × 5 à × 20 ce qui
+    confond l'utilisateur. Le coût reste exact, lui, parce qu'il est calculé
+    par catégorie au moment de l'insert (cf. observability/pricing.py).
+    """
     return (
         func.coalesce(func.sum(LLMUsageLog.input_tokens), 0)
         + func.coalesce(func.sum(LLMUsageLog.output_tokens), 0)
-        + func.coalesce(func.sum(LLMUsageLog.cache_creation_input_tokens), 0)
-        + func.coalesce(func.sum(LLMUsageLog.cache_read_input_tokens), 0)
     )
+
+
+def _cache_write_tokens_expr():
+    return func.coalesce(func.sum(LLMUsageLog.cache_creation_input_tokens), 0)
+
+
+def _cache_read_tokens_expr():
+    return func.coalesce(func.sum(LLMUsageLog.cache_read_input_tokens), 0)
 
 
 async def total_cost_eur_for_month(db: AsyncSession, year: int, month: int) -> Decimal:
@@ -124,21 +156,33 @@ async def monthly_costs(db: AsyncSession, n_months: int = 12) -> list[MonthCell]
         select(
             year_expr.label("y"),
             month_expr.label("m"),
-            _total_tokens_expr().label("tokens"),
+            _billable_tokens_expr().label("billable"),
+            _cache_write_tokens_expr().label("cache_write"),
+            _cache_read_tokens_expr().label("cache_read"),
             func.coalesce(func.sum(LLMUsageLog.cost_usd), 0).label("usd"),
         )
         .where(LLMUsageLog.created_at >= start)
         .group_by(year_expr, month_expr)
     )
     rows = (await db.execute(stmt)).all()
-    by_pair = {(int(r.y), int(r.m)): (int(r.tokens), Decimal(str(r.usd))) for r in rows}
+    by_pair = {
+        (int(r.y), int(r.m)): (
+            int(r.billable or 0),
+            int(r.cache_write or 0),
+            int(r.cache_read or 0),
+            Decimal(str(r.usd or 0)),
+        )
+        for r in rows
+    }
 
     return [
         MonthCell(
             year=y,
             month=m,
-            total_tokens=by_pair.get((y, m), (0, Decimal("0")))[0],
-            cost_eur=usd_to_eur(by_pair.get((y, m), (0, Decimal("0")))[1]),
+            billable_tokens=by_pair.get((y, m), (0, 0, 0, Decimal("0")))[0],
+            cache_write_tokens=by_pair.get((y, m), (0, 0, 0, Decimal("0")))[1],
+            cache_read_tokens=by_pair.get((y, m), (0, 0, 0, Decimal("0")))[2],
+            cost_eur=usd_to_eur(by_pair.get((y, m), (0, 0, 0, Decimal("0")))[3]),
         )
         for y, m in pairs
     ]
@@ -153,7 +197,6 @@ async def cost_per_tenant_for_month(
     """
     start, end = _month_bounds(year, month)
 
-    tokens_expr = _total_tokens_expr().label("tokens")
     cost_expr = func.coalesce(func.sum(LLMUsageLog.cost_usd), 0).label("usd")
     calls_expr = func.count(LLMUsageLog.id).label("calls")
 
@@ -161,7 +204,9 @@ async def cost_per_tenant_for_month(
         select(
             LLMUsageLog.tenant_id,
             Tenant.name,
-            tokens_expr,
+            _billable_tokens_expr().label("billable"),
+            _cache_write_tokens_expr().label("cache_write"),
+            _cache_read_tokens_expr().label("cache_read"),
             cost_expr,
             calls_expr,
         )
@@ -180,7 +225,9 @@ async def cost_per_tenant_for_month(
             tenant_id=r.tenant_id,
             tenant_name=r.name or "(système)",
             cost_eur=usd_to_eur(r.usd),
-            total_tokens=int(r.tokens or 0),
+            billable_tokens=int(r.billable or 0),
+            cache_write_tokens=int(r.cache_write or 0),
+            cache_read_tokens=int(r.cache_read or 0),
             calls=int(r.calls or 0),
         )
         for r in rows
@@ -203,7 +250,9 @@ async def daily_costs_for_tenant(
     stmt = (
         select(
             day_expr,
-            _total_tokens_expr().label("tokens"),
+            _billable_tokens_expr().label("billable"),
+            _cache_write_tokens_expr().label("cache_write"),
+            _cache_read_tokens_expr().label("cache_read"),
             func.coalesce(func.sum(LLMUsageLog.cost_usd), 0).label("usd"),
         )
         .where(
@@ -215,17 +264,30 @@ async def daily_costs_for_tenant(
         .order_by(day_expr)
     )
     rows = (await db.execute(stmt)).all()
-    by_day: dict[date, tuple[int, Decimal]] = {}
+    by_day: dict[date, tuple[int, int, int, Decimal]] = {}
     for r in rows:
         d = r.day.date() if isinstance(r.day, datetime) else r.day
-        by_day[d] = (int(r.tokens or 0), Decimal(str(r.usd or 0)))
+        by_day[d] = (
+            int(r.billable or 0),
+            int(r.cache_write or 0),
+            int(r.cache_read or 0),
+            Decimal(str(r.usd or 0)),
+        )
 
     days_in_month = calendar.monthrange(year, month)[1]
     out: list[DailyCostRow] = []
     for d in range(1, days_in_month + 1):
         day = date(year, month, d)
-        tokens, usd = by_day.get(day, (0, Decimal("0")))
-        out.append(DailyCostRow(day=day, cost_eur=usd_to_eur(usd), total_tokens=tokens))
+        billable, cache_w, cache_r, usd = by_day.get(day, (0, 0, 0, Decimal("0")))
+        out.append(
+            DailyCostRow(
+                day=day,
+                cost_eur=usd_to_eur(usd),
+                billable_tokens=billable,
+                cache_write_tokens=cache_w,
+                cache_read_tokens=cache_r,
+            )
+        )
     return out
 
 
@@ -256,7 +318,9 @@ async def monthly_costs_for_tenant(
         select(
             year_expr.label("y"),
             month_expr.label("m"),
-            _total_tokens_expr().label("tokens"),
+            _billable_tokens_expr().label("billable"),
+            _cache_write_tokens_expr().label("cache_write"),
+            _cache_read_tokens_expr().label("cache_read"),
             func.coalesce(func.sum(LLMUsageLog.cost_usd), 0).label("usd"),
         )
         .where(
@@ -266,14 +330,24 @@ async def monthly_costs_for_tenant(
         .group_by(year_expr, month_expr)
     )
     rows = (await db.execute(stmt)).all()
-    by_pair = {(int(r.y), int(r.m)): (int(r.tokens or 0), Decimal(str(r.usd or 0))) for r in rows}
+    by_pair = {
+        (int(r.y), int(r.m)): (
+            int(r.billable or 0),
+            int(r.cache_write or 0),
+            int(r.cache_read or 0),
+            Decimal(str(r.usd or 0)),
+        )
+        for r in rows
+    }
 
     return [
         MonthCell(
             year=y,
             month=m,
-            total_tokens=by_pair.get((y, m), (0, Decimal("0")))[0],
-            cost_eur=usd_to_eur(by_pair.get((y, m), (0, Decimal("0")))[1]),
+            billable_tokens=by_pair.get((y, m), (0, 0, 0, Decimal("0")))[0],
+            cache_write_tokens=by_pair.get((y, m), (0, 0, 0, Decimal("0")))[1],
+            cache_read_tokens=by_pair.get((y, m), (0, 0, 0, Decimal("0")))[2],
+            cost_eur=usd_to_eur(by_pair.get((y, m), (0, 0, 0, Decimal("0")))[3]),
         )
         for y, m in pairs
     ]
