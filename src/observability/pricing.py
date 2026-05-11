@@ -28,14 +28,37 @@ class Pricing:
     cache_read: float = 0.0
 
 
-# Anthropic — Claude 4.x family. Cache write = 1.25 × input, cache read = 0.10 × input.
+# Anthropic — tarifs publics, USD par million de tokens.
+# Source : https://platform.claude.com/docs/en/about-claude/pricing
+# Convention cache : multiplicateurs vs input → 1.25× pour cache write 5min,
+# 0.10× pour cache read. Le code utilise `cache_control: {type: "ephemeral"}`
+# par défaut (cf. loop.py), qui correspond au tarif 5min ; le tarif 1h
+# (2× input) n'est pas utilisé donc pas modélisé.
+#
+# Attention historique : Opus 4.5 / 4.6 / 4.7 sont à $5/$25 (génération
+# "nouveau tokenizer"), pas $15/$75 comme Opus 4 / 4.1 / 3.
 _ANTHROPIC: dict[str, Pricing] = {
-    "claude-opus-4-7": Pricing(input=15.0, output=75.0, cache_write=18.75, cache_read=1.50),
-    "claude-opus-4-6": Pricing(input=15.0, output=75.0, cache_write=18.75, cache_read=1.50),
-    "claude-opus-4-5": Pricing(input=15.0, output=75.0, cache_write=18.75, cache_read=1.50),
+    # Opus génération 4.5+ ($5 / $25)
+    "claude-opus-4-7": Pricing(input=5.0, output=25.0, cache_write=6.25, cache_read=0.50),
+    "claude-opus-4-6": Pricing(input=5.0, output=25.0, cache_write=6.25, cache_read=0.50),
+    "claude-opus-4-5": Pricing(input=5.0, output=25.0, cache_write=6.25, cache_read=0.50),
+    # Opus génération 4 / 4.1 ($15 / $75)
+    "claude-opus-4-1": Pricing(input=15.0, output=75.0, cache_write=18.75, cache_read=1.50),
+    "claude-opus-4-0": Pricing(input=15.0, output=75.0, cache_write=18.75, cache_read=1.50),
+    "claude-opus-4":   Pricing(input=15.0, output=75.0, cache_write=18.75, cache_read=1.50),
+    # Opus 3 (déprécié, mais facturé tant qu'on y appelle)
+    "claude-opus-3":   Pricing(input=15.0, output=75.0, cache_write=18.75, cache_read=1.50),
+    # Sonnet 4.x / 3.7 ($3 / $15)
     "claude-sonnet-4-6": Pricing(input=3.0, output=15.0, cache_write=3.75, cache_read=0.30),
     "claude-sonnet-4-5": Pricing(input=3.0, output=15.0, cache_write=3.75, cache_read=0.30),
+    "claude-sonnet-4":   Pricing(input=3.0, output=15.0, cache_write=3.75, cache_read=0.30),
+    "claude-sonnet-3-7": Pricing(input=3.0, output=15.0, cache_write=3.75, cache_read=0.30),
+    # Haiku 4.5 ($1 / $5)
     "claude-haiku-4-5": Pricing(input=1.0, output=5.0, cache_write=1.25, cache_read=0.10),
+    # Haiku 3.5 ($0.80 / $4)
+    "claude-haiku-3-5": Pricing(input=0.80, output=4.0, cache_write=1.0, cache_read=0.08),
+    # Haiku 3 ($0.25 / $1.25)
+    "claude-haiku-3":   Pricing(input=0.25, output=1.25, cache_write=0.30, cache_read=0.03),
 }
 
 # OpenAI — texte/embeddings (USD par million de tokens). Whisper est facturé à la minute.
