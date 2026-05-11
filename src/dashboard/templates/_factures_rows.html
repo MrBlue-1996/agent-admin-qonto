@@ -10,7 +10,7 @@
         {% if row.invoice.qonto_number %}
           {% if row.invoice.invoice_url %}
             <a href="{{ row.invoice.invoice_url }}" target="_blank" rel="noopener noreferrer"
-               class="text-ink hover:text-mint-deep hover:underline">
+               class="text-mint-deep hover:underline underline-offset-[3px]">
               {{ row.invoice.qonto_number }}
             </a>
           {% else %}
@@ -24,7 +24,7 @@
         {% if row.quote_number %}
           {% if row.quote_url %}
             <a href="{{ row.quote_url }}" target="_blank" rel="noopener noreferrer"
-               class="text-ink-2 hover:text-mint-deep hover:underline">
+               class="text-mint-deep hover:underline underline-offset-[3px]">
               {{ row.quote_number }}
             </a>
           {% else %}
