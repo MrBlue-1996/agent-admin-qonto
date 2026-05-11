@@ -125,11 +125,30 @@ def _currency_from_raw(raw: dict[str, Any]) -> str:
     return raw.get("currency", "EUR")
 
 
+def _ref_id(raw: dict[str, Any], *keys: str) -> str | None:
+    """Cherche un id de référence sur plusieurs noms de champs possibles.
+
+    Qonto renvoie parfois une référence à plat (``"client_id": "abc"``) et
+    parfois imbriquée sous un objet (``"client": {"id": "abc", ...}``).
+    Cette fonction accepte les deux et tente chaque clé jusqu'à trouver une
+    valeur non vide.
+    """
+    for key in keys:
+        value = raw.get(key)
+        if isinstance(value, dict):
+            inner = value.get("id")
+            if inner:
+                return str(inner)
+        elif value:
+            return str(value)
+    return None
+
+
 def _apply_invoice_fields(snapshot: InvoiceSnapshot, raw: dict[str, Any], now: datetime) -> None:
     """Met à jour tous les champs d'un InvoiceSnapshot depuis le payload Qonto."""
     snapshot.qonto_number = raw.get("number")
-    snapshot.qonto_quote_id = raw.get("quote_id") or raw.get("source_quote_id")
-    snapshot.client_qonto_id = raw.get("client_id")
+    snapshot.qonto_quote_id = _ref_id(raw, "quote", "quote_id", "source_quote_id")
+    snapshot.client_qonto_id = _ref_id(raw, "client", "client_id")
     snapshot.issue_date = _parse_date(raw.get("issue_date"))
     snapshot.due_date = _parse_date(raw.get("due_date"))
     snapshot.paid_at = _parse_date(raw.get("paid_at"))
@@ -144,13 +163,13 @@ def _apply_invoice_fields(snapshot: InvoiceSnapshot, raw: dict[str, Any], now: d
 def _apply_quote_fields(snapshot: QuoteSnapshot, raw: dict[str, Any], now: datetime) -> None:
     """Met à jour tous les champs d'un QuoteSnapshot depuis le payload Qonto."""
     snapshot.qonto_number = raw.get("number")
-    snapshot.client_qonto_id = raw.get("client_id")
+    snapshot.client_qonto_id = _ref_id(raw, "client", "client_id")
     snapshot.issue_date = _parse_date(raw.get("issue_date"))
     snapshot.amount_ht_cents = _ht_cents_from_invoice(raw)
     snapshot.amount_ttc_cents = _amount_to_cents(raw.get("total_amount"))
     snapshot.currency = _currency_from_raw(raw)
     snapshot.status = raw.get("status", "pending")
-    snapshot.converted_invoice_qonto_id = raw.get("converted_invoice_id") or raw.get("invoice_id")
+    snapshot.converted_invoice_qonto_id = _ref_id(raw, "invoice", "converted_invoice_id", "invoice_id")
     snapshot.quote_url = raw.get("quote_url") or raw.get("pdf_url")
     snapshot.synced_at = now
 
@@ -162,6 +181,13 @@ async def sync_invoices(tenant_id: str, db: AsyncSession, tenant_uuid: uuid.UUID
     raw_invoices = await _fetch_pages(tenant_id, "/client_invoices", "client_invoices")
     if raw_invoices is None:
         return None
+
+    if raw_invoices:
+        logger.info(
+            "dashboard sync_invoices tenant=%s sample keys=%s",
+            tenant_id,
+            sorted(raw_invoices[0].keys()),
+        )
 
     await db.execute(delete(InvoiceSnapshot).where(InvoiceSnapshot.tenant_id == tenant_uuid))
 
@@ -214,6 +240,13 @@ async def sync_quotes(tenant_id: str, db: AsyncSession, tenant_uuid: uuid.UUID) 
     raw_quotes = await _fetch_pages(tenant_id, "/quotes", "quotes")
     if raw_quotes is None:
         return None
+
+    if raw_quotes:
+        logger.info(
+            "dashboard sync_quotes tenant=%s sample keys=%s",
+            tenant_id,
+            sorted(raw_quotes[0].keys()),
+        )
 
     await db.execute(delete(QuoteSnapshot).where(QuoteSnapshot.tenant_id == tenant_uuid))
 
