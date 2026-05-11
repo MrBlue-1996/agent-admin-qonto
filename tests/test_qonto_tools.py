@@ -243,18 +243,64 @@ async def test_product_find_returns_error_on_proxy_failure():
 
 
 @pytest.mark.asyncio
-async def test_product_create_sends_post():
+async def test_product_create_when_not_existing_sends_qonto_payload():
+    """Find renvoie vide → on construit le bon payload Qonto et on POST."""
+    responses = [
+        WSResponse(id="t", status=200, data={"products": []}),  # find
+        WSResponse(id="t", status=200, data={"product": {"id": "new-id", "title": "Étalonnage"}}),  # create
+    ]
     with patch("src.agent.tools.qonto_products.ws_manager") as mock_ws:
-        mock_ws.send_command = AsyncMock(return_value=WSResponse(id="test", status=200, data={"id": "new-product-id"}))
+        mock_ws.send_command = AsyncMock(side_effect=responses)
         from src.agent.tools.qonto_products import qonto_product_create
 
-        result = await qonto_product_create("tenant-1", {"name": "Widget Pro", "unit_price": 4900})
+        result = await qonto_product_create(
+            "tenant-1",
+            title="Étalonnage",
+            unit_price_value="650.00",
+            vat_rate="0.085",
+            product_type="service",
+            unit="day",
+        )
 
-        command = mock_ws.send_command.call_args[0][1]
-        assert command.method == "POST"
-        assert command.endpoint == "/products"
-        assert command.body == {"name": "Widget Pro", "unit_price": 4900}
-        assert result == {"id": "new-product-id"}
+        # 2 appels : 1 find puis 1 create
+        assert mock_ws.send_command.call_count == 2
+        create_command = mock_ws.send_command.call_args_list[1][0][1]
+        assert create_command.method == "POST"
+        assert create_command.endpoint == "/products"
+        assert create_command.body == {
+            "title": "Étalonnage",
+            "type": "service",
+            "vat_rate": "0.085",
+            "unit_price": {"value": "650.00", "currency": "EUR"},
+            "unit": "day",
+        }
+        assert result == {"id": "new-id", "title": "Étalonnage", "existed": False}
+
+
+@pytest.mark.asyncio
+async def test_product_create_returns_existing_when_title_matches_normalized():
+    """Find renvoie un article au titre équivalent (accents/casse) → on le retourne, pas de POST."""
+    with patch("src.agent.tools.qonto_products.ws_manager") as mock_ws:
+        mock_ws.send_command = AsyncMock(
+            return_value=WSResponse(
+                id="t",
+                status=200,
+                data={"products": [{"id": "existing-42", "title": "ÉTALONNAGE"}]},
+            )
+        )
+        from src.agent.tools.qonto_products import qonto_product_create
+
+        result = await qonto_product_create(
+            "tenant-1",
+            title="etalonnage",  # casse + accent différents
+            unit_price_value="650",
+            vat_rate="0.20",
+            product_type="service",
+        )
+
+        # Un seul appel — le find — pas de POST de création
+        assert mock_ws.send_command.call_count == 1
+        assert result == {"id": "existing-42", "title": "ÉTALONNAGE", "existed": True}
 
 
 @pytest.mark.asyncio
