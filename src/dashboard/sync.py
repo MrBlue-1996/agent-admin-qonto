@@ -18,7 +18,7 @@ import uuid
 from datetime import UTC, date, datetime
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db import async_session_factory
@@ -160,6 +160,19 @@ def _apply_invoice_fields(snapshot: InvoiceSnapshot, raw: dict[str, Any], now: d
     snapshot.synced_at = now
 
 
+def _invoice_ids_from_quote_raw(raw: dict[str, Any]) -> list[str]:
+    """Liste des ids de factures Qonto issues d'un devis.
+
+    Qonto renvoie `invoice_ids` (liste d'UUIDs) sur le devis. C'est la seule
+    direction officielle de la relation devis↔facture — l'objet facture, lui,
+    n'a aucun champ pointant vers le devis dont il est issu.
+    """
+    ids = raw.get("invoice_ids") or []
+    if not isinstance(ids, list):
+        return []
+    return [str(x) for x in ids if x]
+
+
 def _apply_quote_fields(snapshot: QuoteSnapshot, raw: dict[str, Any], now: datetime) -> None:
     """Met à jour tous les champs d'un QuoteSnapshot depuis le payload Qonto."""
     snapshot.qonto_number = raw.get("number")
@@ -169,7 +182,12 @@ def _apply_quote_fields(snapshot: QuoteSnapshot, raw: dict[str, Any], now: datet
     snapshot.amount_ttc_cents = _amount_to_cents(raw.get("total_amount"))
     snapshot.currency = _currency_from_raw(raw)
     snapshot.status = raw.get("status", "pending")
-    snapshot.converted_invoice_qonto_id = _ref_id(raw, "invoice", "converted_invoice_id", "invoice_id")
+    invoice_ids = _invoice_ids_from_quote_raw(raw)
+    snapshot.converted_invoice_qonto_id = (
+        invoice_ids[0]
+        if invoice_ids
+        else _ref_id(raw, "invoice", "converted_invoice_id", "invoice_id")
+    )
     snapshot.quote_url = raw.get("quote_url") or raw.get("pdf_url")
     snapshot.synced_at = now
 
@@ -231,11 +249,46 @@ async def sync_clients(tenant_id: str, db: AsyncSession, tenant_uuid: uuid.UUID)
     return len(raw_clients)
 
 
+async def _link_invoices_to_quotes(
+    db: AsyncSession,
+    tenant_uuid: uuid.UUID,
+    raw_quotes: list[dict[str, Any]],
+) -> None:
+    """Propage la liaison devis→facture du côté facture.
+
+    Qonto ne renvoie pas l'id du devis sur l'objet facture : la seule source
+    est `invoice_ids` côté devis. On inverse ici en mettant à jour
+    `InvoiceSnapshot.qonto_quote_id` pour chaque facture mentionnée.
+    """
+    mapping: dict[str, str] = {}
+    for raw in raw_quotes:
+        quote_id = str(raw.get("id", "")) or None
+        if not quote_id:
+            continue
+        for invoice_id in _invoice_ids_from_quote_raw(raw):
+            mapping[invoice_id] = quote_id
+
+    if not mapping:
+        return
+
+    for invoice_qonto_id, quote_qonto_id in mapping.items():
+        await db.execute(
+            update(InvoiceSnapshot)
+            .where(
+                InvoiceSnapshot.tenant_id == tenant_uuid,
+                InvoiceSnapshot.qonto_id == invoice_qonto_id,
+            )
+            .values(qonto_quote_id=quote_qonto_id)
+        )
+    await db.commit()
+
+
 async def sync_quotes(tenant_id: str, db: AsyncSession, tenant_uuid: uuid.UUID) -> int | None:
     """Resync les devis du tenant. Retourne le nombre de devis synchronisés,
     ou None en cas d'erreur de communication avec le proxy.
 
-    Sert au calcul du taux de conversion (devis envoyés → factures issues).
+    Sert au calcul du taux de conversion (devis envoyés → factures issues) et
+    à la liaison N° devis sur les factures (Qonto ne la renvoie qu'ici).
     """
     raw_quotes = await _fetch_pages(tenant_id, "/quotes", "quotes")
     if raw_quotes is None:
@@ -257,6 +310,8 @@ async def sync_quotes(tenant_id: str, db: AsyncSession, tenant_uuid: uuid.UUID) 
         db.add(snapshot)
 
     await db.commit()
+
+    await _link_invoices_to_quotes(db, tenant_uuid, raw_quotes)
     return len(raw_quotes)
 
 
@@ -367,6 +422,8 @@ async def sync_one_quote(
         db.add(existing)
     _apply_quote_fields(existing, raw, datetime.now(UTC))
     await db.commit()
+
+    await _link_invoices_to_quotes(db, tenant_uuid, [raw])
     return True
 
 

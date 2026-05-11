@@ -3,8 +3,18 @@
 import uuid
 from datetime import UTC, datetime
 
-from src.dashboard.sync import _apply_invoice_fields, _apply_quote_fields, _ref_id
-from src.models import InvoiceSnapshot, QuoteSnapshot
+import pytest
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.dashboard.sync import (
+    _apply_invoice_fields,
+    _apply_quote_fields,
+    _invoice_ids_from_quote_raw,
+    _link_invoices_to_quotes,
+    _ref_id,
+)
+from src.models import InvoiceSnapshot, QuoteSnapshot, Tenant
 
 
 def test_ref_id_flat() -> None:
@@ -135,3 +145,90 @@ def test_apply_quote_fields_nested_payload() -> None:
 
     assert snapshot.client_qonto_id == "client-abc"
     assert snapshot.converted_invoice_qonto_id == "inv-xyz"
+
+
+def test_apply_quote_fields_invoice_ids_list() -> None:
+    """Format réel Qonto : `invoice_ids` est une liste."""
+    snapshot = QuoteSnapshot(tenant_id=uuid.uuid4(), qonto_id="q-3")
+    raw = {
+        "number": "D-2026-003",
+        "client": {"id": "client-1"},
+        "invoice_ids": ["inv-first", "inv-second"],
+        "issue_date": "2026-03-01",
+        "total_amount": {"value": "1000.00", "currency": "EUR"},
+        "status": "approved",
+    }
+    _apply_quote_fields(snapshot, raw, datetime.now(UTC))
+
+    assert snapshot.converted_invoice_qonto_id == "inv-first"
+
+
+def test_apply_quote_fields_empty_invoice_ids_list() -> None:
+    """Liste vide → on tombe sur le fallback (qui est lui-même vide ici)."""
+    snapshot = QuoteSnapshot(tenant_id=uuid.uuid4(), qonto_id="q-4")
+    raw = {
+        "number": "D-2026-004",
+        "client": {"id": "client-1"},
+        "invoice_ids": [],
+        "issue_date": "2026-03-01",
+        "total_amount": {"value": "1000.00", "currency": "EUR"},
+        "status": "pending",
+    }
+    _apply_quote_fields(snapshot, raw, datetime.now(UTC))
+
+    assert snapshot.converted_invoice_qonto_id is None
+
+
+def test_invoice_ids_from_quote_raw_handles_non_list() -> None:
+    """Si Qonto renvoie quelque chose d'imprévu, on retourne []."""
+    assert _invoice_ids_from_quote_raw({"invoice_ids": None}) == []
+    assert _invoice_ids_from_quote_raw({"invoice_ids": "not-a-list"}) == []
+    assert _invoice_ids_from_quote_raw({}) == []
+    assert _invoice_ids_from_quote_raw({"invoice_ids": ["a", None, "b", ""]}) == ["a", "b"]
+
+
+@pytest.mark.asyncio
+async def test_link_invoices_to_quotes_sets_qonto_quote_id(db_session: AsyncSession) -> None:
+    """Vérifie qu'on peuple bien InvoiceSnapshot.qonto_quote_id à partir des invoice_ids."""
+    tenant = Tenant(name="Acme", onboarding_step="active")
+    db_session.add(tenant)
+    await db_session.commit()
+
+    # Deux factures existantes, sans liaison devis
+    inv1 = InvoiceSnapshot(
+        tenant_id=tenant.id,
+        qonto_id="inv-1",
+        qonto_number="F-001",
+        status="paid",
+        amount_ht_cents=10000,
+        amount_ttc_cents=12000,
+        synced_at=datetime.now(UTC),
+    )
+    inv2 = InvoiceSnapshot(
+        tenant_id=tenant.id,
+        qonto_id="inv-2",
+        qonto_number="F-002",
+        status="unpaid",
+        amount_ht_cents=20000,
+        amount_ttc_cents=24000,
+        synced_at=datetime.now(UTC),
+    )
+    db_session.add_all([inv1, inv2])
+    await db_session.commit()
+
+    raw_quotes = [
+        {"id": "quote-A", "invoice_ids": ["inv-1"]},
+        {"id": "quote-B", "invoice_ids": ["inv-2", "inv-unknown"]},
+        {"id": "quote-C", "invoice_ids": []},
+    ]
+    await _link_invoices_to_quotes(db_session, tenant.id, raw_quotes)
+
+    refreshed1 = (
+        await db_session.execute(select(InvoiceSnapshot).where(InvoiceSnapshot.qonto_id == "inv-1"))
+    ).scalar_one()
+    refreshed2 = (
+        await db_session.execute(select(InvoiceSnapshot).where(InvoiceSnapshot.qonto_id == "inv-2"))
+    ).scalar_one()
+
+    assert refreshed1.qonto_quote_id == "quote-A"
+    assert refreshed2.qonto_quote_id == "quote-B"
