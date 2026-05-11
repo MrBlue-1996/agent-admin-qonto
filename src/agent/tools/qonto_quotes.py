@@ -5,6 +5,7 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.agent.tools._library_resolver import resolve_items_to_library
 from src.dashboard.sync import fire_and_forget_sync_invoice, fire_and_forget_sync_quote
 from src.websocket.protocol import WSCommand
 from src.websocket.server import ws_manager
@@ -50,11 +51,22 @@ async def qonto_create_quote(
     Items format: [{title, quantity, unit_price: {value, currency}, vat_rate, description?, discount?}]
     Amounts must be strings ("800.00"). VAT as decimal fraction string ("0.085" = 8.5%).
     Don't send 'number' — Qonto auto-generates it and returns it in the response.
+
+    Avant le POST, chaque item sans `product_id` est automatiquement attaché
+    à un article de la bibliothèque Qonto (match textuel exact, sinon
+    matching sémantique via Haiku, sinon création d'un nouvel article via
+    find-or-create). L'agent n'a rien à faire de spécial.
     """
-    # `db` and `tenant_uuid` kept in the signature for backward compatibility
-    # with the dispatcher; no preflight check anymore — Qonto returns the
-    # auto-generated number in the response, which is the only source of truth.
-    _ = db, tenant_uuid
+    _ = db, tenant_uuid  # gardés dans la signature pour le dispatcher
+
+    if isinstance(quote_data.get("items"), list):
+        try:
+            await resolve_items_to_library(tenant_id, quote_data["items"])
+        except Exception:
+            logger.exception(
+                "library resolver failed for tenant=%s — quote will be POSTed as-is",
+                tenant_id,
+            )
 
     command = WSCommand(id=str(uuid.uuid4()), method="POST", endpoint="/quotes", body=quote_data)
     response = await ws_manager.send_command(tenant_id, command)
@@ -66,7 +78,21 @@ async def qonto_create_quote(
 
 async def qonto_update_quote(tenant_id: str, quote_id: str, update_data: dict) -> dict:
     """Update a draft quote. Only works on draft/pending_approval status.
-    Refuses modification of sent quotes."""
+    Refuses modification of sent quotes.
+
+    Si `update_data` contient des `items`, ceux-ci sont passés au resolver
+    (mêmes garanties que `qonto_create_quote`).
+    """
+    if isinstance(update_data.get("items"), list):
+        try:
+            await resolve_items_to_library(tenant_id, update_data["items"])
+        except Exception:
+            logger.exception(
+                "library resolver failed for tenant=%s quote_id=%s — patch will go as-is",
+                tenant_id,
+                quote_id,
+            )
+
     command = WSCommand(id=str(uuid.uuid4()), method="PATCH", endpoint=f"/quotes/{quote_id}", body=update_data)
     response = await ws_manager.send_command(tenant_id, command)
     if response.error:
