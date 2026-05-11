@@ -4,7 +4,7 @@
 <div class="flex items-center gap-2">
   <a href="/dashboard/admin/tokens" class="gary-btn gary-btn-ghost gary-btn-sm">← Tous les clients</a>
   <form method="get" action="/dashboard/admin/logout">
-    <button type="submit" class="text-[12px] font-mono uppercase tracking-wider text-ink-3 hover:text-ink px-2">
+    <button type="submit" class="text-[12px] font-mono uppercase tracking-mono-up text-ink-3 hover:text-ink px-2">
       Déconnexion
     </button>
   </form>
@@ -15,7 +15,7 @@
 
   <div>
     <p class="gary-eyebrow mb-3">Admin · détail tenant</p>
-    <h1 class="font-sans font-extrabold text-ink leading-[0.95] tracking-display"
+    <h1 class="font-sans font-extrabold text-ink leading-[1.05] tracking-display"
         style="font-size: clamp(34px, 4vw, 52px);">
       {{ tenant_name }}
     </h1>
@@ -23,56 +23,91 @@
   </div>
 
   {# ── KPI mois courant ───────────────────────────────── #}
-  <div class="gary-card">
-    <p class="gary-eyebrow">Coût IA — {{ current_month_label }}</p>
-    <p class="font-sans font-bold text-ink text-[40px] leading-none mt-3 tracking-display">
-      {{ fr_eur(cost_current) }}
-    </p>
+  {% set cur_billable = (daily | sum(attribute='billable_tokens')) %}
+  {% set cur_cache_write = (daily | sum(attribute='cache_write_tokens')) %}
+  {% set cur_cache_read = (daily | sum(attribute='cache_read_tokens')) %}
+
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+    <div class="gary-card">
+      <p class="gary-eyebrow">Coût IA — {{ current_month_label }}</p>
+      <p class="font-mono font-medium text-ink text-[34px] leading-none mt-3" style="letter-spacing: -0.02em;">
+        {{ fr_eur(cost_current) }}
+      </p>
+      <p class="font-mono text-[11px] text-ink-3 mt-2">
+        Cumul du mois
+      </p>
+    </div>
+
+    <div class="gary-card">
+      <p class="gary-eyebrow">Tokens facturés</p>
+      <p class="font-mono font-medium text-ink text-[34px] leading-none mt-3" style="letter-spacing: -0.02em;">
+        {{ humanize_tokens(cur_billable) }}
+      </p>
+      <p class="font-mono text-[11px] text-ink-3 mt-2 leading-relaxed">
+        input neuf + output (hors cache)
+      </p>
+    </div>
+
+    <div class="gary-card">
+      <p class="gary-eyebrow">Cache</p>
+      <p class="font-mono font-medium text-ink text-[30px] leading-none mt-3" style="letter-spacing: -0.02em;">
+        {{ humanize_tokens(cur_cache_write + cur_cache_read) }}
+      </p>
+      <p class="font-mono text-[11px] text-ink-3 mt-2 leading-relaxed">
+        {{ humanize_tokens(cur_cache_write) }} écrits · {{ humanize_tokens(cur_cache_read) }} relus
+      </p>
+    </div>
   </div>
 
-  {# ── Détail journalier du mois ─────────────────────── #}
+  {# ── Détail journalier du mois (tokens facturés) ────── #}
   <div class="gary-card">
-    <p class="gary-eyebrow mb-4">Tokens par jour — {{ current_month_label }}</p>
+    <p class="gary-eyebrow mb-4">Tokens facturés par jour — {{ current_month_label }}</p>
     {% if daily_max_tokens > 0 %}
       <div class="flex items-end gap-1 h-[140px]">
         {% for d in daily %}
           <div class="flex-1 flex flex-col items-center gap-1 group">
-            <div class="w-full bg-ink rounded-t-2"
-                 style="height: {{ (d.total_tokens * 120 / daily_max_tokens) | round(1) if daily_max_tokens else 0 }}px; min-height: 1px;"
-                 title="{{ d.day.strftime('%d/%m') }} · {{ humanize_tokens(d.total_tokens) }} tokens · {{ fr_eur(d.cost_eur) }}">
+            <div class="w-full rounded-t-2 transition-colors duration-1 ease-out"
+                 style="background: var(--mint); height: {{ (d.billable_tokens * 120 / daily_max_tokens) | round(1) if daily_max_tokens else 0 }}px; min-height: 1px;"
+                 title="{{ d.day.strftime('%d/%m') }} · {{ humanize_tokens(d.billable_tokens) }} tokens facturés · {{ humanize_tokens(d.cache_write_tokens + d.cache_read_tokens) }} cache · {{ fr_eur(d.cost_eur) }}">
             </div>
             <span class="font-mono text-[9px] text-ink-3">{{ d.day.day }}</span>
           </div>
         {% endfor %}
       </div>
     {% else %}
-      <p class="font-hand text-[20px] text-ink-2">Pas d'activité ce mois.</p>
+      <p class="text-sm text-ink-3">Pas d'activité ce mois.</p>
     {% endif %}
   </div>
 
   {# ── Tableau historique mensuel ────────────────────── #}
   <div class="gary-card !p-0 overflow-hidden">
-    <div class="px-5 py-4" style="border-bottom: 1.25px solid var(--gary-ink);">
+    <div class="px-5 py-4 border-b border-line">
       <p class="gary-eyebrow">Historique mensuel — 12 derniers mois</p>
     </div>
-    <table class="w-full">
-      <thead>
-        <tr class="text-left font-mono text-[11px] uppercase tracking-wider text-ink-3">
-          <th class="px-5 py-3">Mois</th>
-          <th class="px-5 py-3 text-right">Coût €</th>
-          <th class="px-5 py-3 text-right">Tokens</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for m in months %}
-          <tr class="border-t border-stroke text-[14px]">
-            <td class="px-5 py-3 font-sans">{{ fr_month_label(m.year, m.month) }}</td>
-            <td class="px-5 py-3 text-right font-mono">{{ fr_eur(m.cost_eur) }}</td>
-            <td class="px-5 py-3 text-right font-mono text-ink-2">{{ humanize_tokens(m.total_tokens) }}</td>
+    <div class="overflow-x-auto">
+      <table class="gary-table">
+        <thead>
+          <tr>
+            <th>Mois</th>
+            <th class="text-right">Coût €</th>
+            <th class="text-right">Tokens facturés</th>
+            <th class="text-right">Cache (write + read)</th>
           </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {% for m in months %}
+            <tr>
+              <td class="font-sans">{{ fr_month_label(m.year, m.month) }}</td>
+              <td class="text-right gary-num">{{ fr_eur(m.cost_eur) }}</td>
+              <td class="text-right gary-num text-ink">{{ humanize_tokens(m.billable_tokens) }}</td>
+              <td class="text-right gary-num text-ink-3">
+                {{ humanize_tokens(m.cache_write_tokens + m.cache_read_tokens) }}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </div>
 
 </div>

@@ -141,11 +141,18 @@ async def admin_tokens(
     delta_label = variation_label(cost_current, cost_previous)
 
     months = await monthly_costs(db, n_months=12)
-    chart_data = [(fr_month_label(m.year, m.month), m.total_tokens, m.cost_eur) for m in months]
-    chart_tokens = [m.total_tokens for m in months]
+    # Le chart affiche les tokens *facturés* (input + output) — pas les replays
+    # du cache, qui gonflent artificiellement le compte sans représenter de
+    # nouvelle consommation utile.
+    chart_data = [
+        (fr_month_label(m.year, m.month), m.billable_tokens, m.cost_eur) for m in months
+    ]
+    chart_tokens = [m.billable_tokens for m in months]
     chart_max_tokens = max(chart_tokens) if chart_tokens else 0
 
     rows = await cost_per_tenant_for_month(db, cur_y, cur_m)
+    total_billable = sum(r.billable_tokens for r in rows)
+    total_cache = sum(r.cache_write_tokens + r.cache_read_tokens for r in rows)
 
     return templates.TemplateResponse(
         request,
@@ -160,6 +167,8 @@ async def admin_tokens(
             "chart_tokens": chart_tokens,
             "chart_max_tokens": chart_max_tokens,
             "rows": rows,
+            "total_billable": total_billable,
+            "total_cache": total_cache,
         },
     )
 
@@ -191,7 +200,7 @@ async def admin_tokens_detail(
     daily = await daily_costs_for_tenant(db, tenant_uuid, cur_y, cur_m)
     months = await monthly_costs_for_tenant(db, tenant_uuid, n_months=12)
 
-    daily_max_tokens = max((d.total_tokens for d in daily), default=0)
+    daily_max_tokens = max((d.billable_tokens for d in daily), default=0)
 
     return templates.TemplateResponse(
         request,

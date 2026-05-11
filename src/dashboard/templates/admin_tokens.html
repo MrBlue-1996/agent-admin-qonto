@@ -3,7 +3,7 @@
 {% block header_right %}
 <div class="flex items-center gap-2">
   <form method="get" action="/dashboard/admin/logout">
-    <button type="submit" class="text-[12px] font-mono uppercase tracking-wider text-ink-3 hover:text-ink px-2">
+    <button type="submit" class="text-[12px] font-mono uppercase tracking-mono-up text-ink-3 hover:text-ink px-2">
       Déconnexion
     </button>
   </form>
@@ -18,11 +18,11 @@
         <span class="gary-pulse" aria-hidden="true"></span>
         Admin · consommation IA
       </p>
-      <h1 class="font-sans font-extrabold text-ink leading-[0.95] tracking-display"
-          style="font-size: clamp(40px, 4.6vw, 64px);">
+      <h1 class="font-sans font-extrabold text-ink leading-[1.05] tracking-display"
+          style="font-size: clamp(38px, 4.4vw, 60px);">
         Conso <span class="gary-highlight">tokens</span>
       </h1>
-      <p class="font-hand text-[26px] text-ink-2 leading-snug mt-2">
+      <p class="text-lead text-ink-2 mt-3">
         Combien ça te coûte en IA, par client.
       </p>
     </div>
@@ -32,7 +32,7 @@
   <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
     <div class="gary-card">
       <p class="gary-eyebrow">Coût IA — {{ current_month_label }}</p>
-      <p class="font-sans font-bold text-ink text-[34px] leading-none mt-3 tracking-display">
+      <p class="font-mono font-medium text-ink text-[30px] leading-none mt-3" style="letter-spacing: -0.02em;">
         {{ fr_eur(cost_current) }}
       </p>
       <p class="font-mono text-[11px] text-ink-3 mt-2">
@@ -42,37 +42,55 @@
 
     <div class="gary-card">
       <p class="gary-eyebrow">Clients actifs ce mois</p>
-      <p class="font-sans font-bold text-ink text-[34px] leading-none mt-3 tracking-display">
+      <p class="font-mono font-medium text-ink text-[30px] leading-none mt-3" style="letter-spacing: -0.02em;">
         {{ rows | length }}
       </p>
       <p class="font-mono text-[11px] text-ink-3 mt-2">
-        Tenants ayant au moins un appel LLM en {{ current_month_label }}
+        Tenants avec au moins un appel LLM en {{ current_month_label }}
       </p>
     </div>
 
     <div class="gary-card">
-      <p class="gary-eyebrow">Volume mois</p>
-      <p class="font-sans font-bold text-ink text-[34px] leading-none mt-3 tracking-display">
-        {{ humanize_tokens(chart_tokens[-1] if chart_tokens else 0) }}
+      <p class="gary-eyebrow">Tokens facturés ce mois</p>
+      <p class="font-mono font-medium text-ink text-[30px] leading-none mt-3" style="letter-spacing: -0.02em;">
+        {{ humanize_tokens(total_billable) }}
       </p>
-      <p class="font-mono text-[11px] text-ink-3 mt-2">
-        Tokens cumulés (input + output + cache)
+      <p class="font-mono text-[11px] text-ink-3 mt-2 leading-relaxed">
+        input + output (hors cache : {{ humanize_tokens(total_cache) }} en cache write + read)
       </p>
     </div>
   </div>
 
-  {# ── Graphique mensuel ────────────────────────────── #}
+  {# ── Note explicative sur le cache ───────────────────── #}
+  <div class="rounded-2 px-4 py-3 flex items-start gap-3"
+       style="background: var(--info-tint); border: 1px solid oklch(85% 0.06 230); color: oklch(35% 0.10 230);">
+    <span class="flex-shrink-0 mt-0.5" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/>
+        <path d="M12 16v-4"/>
+        <path d="M12 8h.01"/>
+      </svg>
+    </span>
+    <div>
+      <p class="font-sans font-semibold text-[14px] text-ink">Les "tokens facturés" excluent le cache</p>
+      <p class="font-sans text-[13px] text-ink-2 mt-1 leading-relaxed">
+        Anthropic facture la relecture du cache à 10% du prix d'un input. À chaque tool-call, le système prompt est rejoué depuis le cache — utile pour ne pas le compter comme une nouvelle consommation. Le coût en €, lui, inclut bien toutes les catégories.
+      </p>
+    </div>
+  </div>
+
+  {# ── Graphique mensuel (tokens facturés) ─────────────── #}
   <div class="gary-card">
-    <p class="gary-eyebrow mb-4">Tokens par mois — 12 derniers mois</p>
+    <p class="gary-eyebrow mb-4">Tokens facturés par mois — 12 derniers mois</p>
     {% if chart_max_tokens > 0 %}
       <div class="flex items-end gap-2 h-[180px]">
         {% for label, tokens, cost in chart_data %}
           <div class="flex-1 flex flex-col items-center gap-1 group">
-            <span class="font-mono text-[10px] text-ink-3 opacity-0 group-hover:opacity-100 transition-opacity">
+            <span class="font-mono text-[10px] text-ink-3 opacity-0 group-hover:opacity-100 transition-opacity duration-1 ease-out">
               {{ humanize_tokens(tokens) }}
             </span>
-            <div class="w-full bg-ink rounded-t-2"
-                 style="height: {{ (tokens * 160 / chart_max_tokens) | round(1) if chart_max_tokens else 0 }}px; min-height: 2px;"
+            <div class="w-full rounded-t-2 transition-colors duration-1 ease-out"
+                 style="background: var(--mint); height: {{ (tokens * 160 / chart_max_tokens) | round(1) if chart_max_tokens else 0 }}px; min-height: 2px;"
                  title="{{ label }} · {{ humanize_tokens(tokens) }} tokens · {{ fr_eur(cost) }}">
             </div>
             <span class="font-mono text-[10px] text-ink-3 mt-1">
@@ -82,7 +100,7 @@
         {% endfor %}
       </div>
     {% else %}
-      <p class="font-hand text-[22px] text-ink-2 leading-snug">
+      <p class="text-sm text-ink-3 leading-relaxed">
         Aucune donnée à afficher pour l'instant.
       </p>
     {% endif %}
@@ -90,43 +108,49 @@
 
   {# ── Tableau par client ───────────────────────────── #}
   <div class="gary-card !p-0 overflow-hidden">
-    <div class="px-5 py-4" style="border-bottom: 1.25px solid var(--gary-ink);">
+    <div class="px-5 py-4 border-b border-line">
       <p class="gary-eyebrow">Coût par client — {{ current_month_label }}</p>
     </div>
 
     {% if rows %}
-      <table class="w-full">
-        <thead>
-          <tr class="text-left font-mono text-[11px] uppercase tracking-wider text-ink-3">
-            <th class="px-5 py-3">Client</th>
-            <th class="px-5 py-3 text-right">Coût €</th>
-            <th class="px-5 py-3 text-right">Tokens</th>
-            <th class="px-5 py-3 text-right">Appels</th>
-            <th class="px-5 py-3"></th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for row in rows %}
-            <tr class="border-t border-stroke text-[14px]">
-              <td class="px-5 py-3 font-sans font-medium text-ink">{{ row.tenant_name }}</td>
-              <td class="px-5 py-3 text-right font-mono">{{ fr_eur(row.cost_eur) }}</td>
-              <td class="px-5 py-3 text-right font-mono text-ink-2">{{ humanize_tokens(row.total_tokens) }}</td>
-              <td class="px-5 py-3 text-right font-mono text-ink-2">{{ row.calls }}</td>
-              <td class="px-5 py-3 text-right">
-                {% if row.tenant_id %}
-                  <a href="/dashboard/admin/tokens/{{ row.tenant_id }}"
-                     class="font-mono text-[12px] uppercase tracking-wider text-ink-2 hover:text-ink">
-                    Détail →
-                  </a>
-                {% endif %}
-              </td>
+      <div class="overflow-x-auto">
+        <table class="gary-table">
+          <thead>
+            <tr>
+              <th>Client</th>
+              <th class="text-right">Coût €</th>
+              <th class="text-right">Tokens facturés</th>
+              <th class="text-right">Cache (write + read)</th>
+              <th class="text-right">Appels</th>
+              <th></th>
             </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              <tr>
+                <td class="font-sans font-medium text-ink">{{ row.tenant_name }}</td>
+                <td class="text-right gary-num">{{ fr_eur(row.cost_eur) }}</td>
+                <td class="text-right gary-num text-ink">{{ humanize_tokens(row.billable_tokens) }}</td>
+                <td class="text-right gary-num text-ink-3">
+                  {{ humanize_tokens(row.cache_write_tokens + row.cache_read_tokens) }}
+                </td>
+                <td class="text-right gary-num text-ink-2">{{ row.calls }}</td>
+                <td class="text-right">
+                  {% if row.tenant_id %}
+                    <a href="/dashboard/admin/tokens/{{ row.tenant_id }}"
+                       class="font-mono text-[12px] uppercase tracking-mono-up text-ink-3 hover:text-mint-deep">
+                      Détail →
+                    </a>
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     {% else %}
       <div class="px-5 py-10 text-center">
-        <p class="font-hand text-[22px] text-ink-2">Aucune conso ce mois pour l'instant.</p>
+        <p class="text-lead text-ink-3">Aucune conso ce mois pour l'instant.</p>
       </div>
     {% endif %}
   </div>
