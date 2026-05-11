@@ -356,7 +356,10 @@ TOOLS = [
     },
     {
         "name": "qonto_product_find",
-        "description": "Search Qonto products/articles by name.",
+        "description": (
+            "Cherche un article dans la bibliothèque Qonto par titre (recherche fuzzy côté Qonto). "
+            "Renvoie tous les articles dont le nom matche."
+        ),
         "input_schema": {
             "type": "object",
             "properties": {"name": {"type": "string"}},
@@ -365,11 +368,48 @@ TOOLS = [
     },
     {
         "name": "qonto_product_create",
-        "description": "Create a new Qonto product/article.",
+        "description": (
+            "Crée un article dans la bibliothèque Qonto, OU retourne l'article existant si "
+            "un article du même titre existe déjà (vérification anti-doublon automatique côté code, "
+            "comparaison normalisée sans accents et casse ignorée). "
+            "La réponse contient un champ `existed: true|false` qui dit si l'article a été créé "
+            "ou retrouvé. Utilise cet outil dès que tu dois ajouter un article au catalogue d'un "
+            "devis/facture : il garantit qu'il n'y aura pas de doublon dans la bibliothèque."
+        ),
         "input_schema": {
             "type": "object",
-            "properties": {"product_data": {"type": "object"}},
-            "required": ["product_data"],
+            "properties": {
+                "title": {
+                    "type": "string",
+                    "description": "Titre de l'article (ex: 'Étalonnage', 'Tournage', 'Cadreur').",
+                },
+                "unit_price_value": {
+                    "type": "string",
+                    "description": "Prix unitaire HT en euros, sous forme de chaîne sans symbole € (ex: '650.00', '1500').",
+                },
+                "vat_rate": {
+                    "type": "string",
+                    "description": "Taux de TVA en décimal (ex: '0.20' pour 20%, '0.085' pour 8.5%, '0' pour exonéré).",
+                },
+                "product_type": {
+                    "type": "string",
+                    "enum": ["service", "good"],
+                    "description": "'service' pour une prestation (tournage, montage, conseil…), 'good' pour un bien matériel.",
+                },
+                "currency": {
+                    "type": "string",
+                    "description": "Devise ISO (défaut 'EUR').",
+                },
+                "unit": {
+                    "type": "string",
+                    "description": "Unité optionnelle (ex: 'day', 'hour', 'unit').",
+                },
+                "description": {
+                    "type": "string",
+                    "description": "Description longue optionnelle de l'article.",
+                },
+            },
+            "required": ["title", "unit_price_value", "vat_rate", "product_type"],
         },
     },
     {
