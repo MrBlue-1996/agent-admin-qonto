@@ -6,6 +6,7 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agent.tools._library_resolver import resolve_items_to_library
+from src.agent.tools._projections import project_quote_list
 from src.dashboard.sync import fire_and_forget_sync_invoice, fire_and_forget_sync_quote
 from src.websocket.protocol import WSCommand
 from src.websocket.server import ws_manager
@@ -166,12 +167,12 @@ async def qonto_validate_quote(tenant_id: str, quote_id: str) -> dict:
 async def qonto_list_quotes(tenant_id: str, **filters) -> dict:
     """List quotes. Read-only — no confirmation needed."""
     query = {k: str(v) for k, v in filters.items() if v is not None}
-    query.setdefault("per_page", "100")
+    query.setdefault("per_page", "25")
     command = WSCommand(id=str(uuid.uuid4()), method="GET", endpoint="/quotes", query=query)
     response = await ws_manager.send_command(tenant_id, command)
     if response.error:
         return {"error": response.error}
-    return response.data
+    return project_quote_list(response.data)
 
 
 async def qonto_get_quote(tenant_id: str, quote_id: str) -> dict:

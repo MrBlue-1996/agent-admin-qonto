@@ -3,8 +3,19 @@ import logging
 
 from telegram.ext import ContextTypes
 
+from src.agent.formatters import (
+    format_invoice_list,
+    format_pending_payments,
+    format_quote_list,
+    format_recap,
+)
 from src.agent.loop import run_agent
 from src.agent.tools.memory import save_memo
+from src.agent.tools.qonto_reports import (
+    qonto_list_invoices,
+    qonto_list_quotes,
+    qonto_pending_payments,
+)
 from src.agent.tools.transcribe import transcribe_voice
 from src.billing.stripe_checkout import create_checkout_session
 from src.db import async_session_factory
@@ -148,6 +159,78 @@ async def handle_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         ),
         disable_web_page_preview=True,
     )
+
+
+async def _ensure_active(update: Update, context: ContextTypes.DEFAULT_TYPE) -> str | None:
+    """Return the active tenant_id (str) for the user, or None after sending a gate message."""
+    if not update.effective_user or not update.effective_chat:
+        return None
+
+    chat_id = update.effective_chat.id
+
+    async with async_session_factory() as session:
+        tenant, _user = await get_or_create_tenant(
+            session,
+            update.effective_user.id,
+            update.effective_user.first_name or "inconnu",
+        )
+
+        if tenant.onboarding_step != "active":
+            msg = GATE_MESSAGES.get(tenant.onboarding_step, GATE_MESSAGES["new"])
+            await context.bot.send_message(chat_id=chat_id, text=msg)
+            return None
+
+        return str(tenant.id)
+
+
+async def handle_solde(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Slash command: /solde → totals of unpaid invoices and pending quotes.
+
+    Bypasses the LLM — direct API call + Python formatting. Conversation
+    history is not touched so the agent loop stays unaware of slash usage.
+    """
+    tenant_id = await _ensure_active(update, context)
+    if tenant_id is None:
+        return
+
+    data = await qonto_pending_payments(tenant_id)
+    text = format_pending_payments(data)
+    await context.bot.send_message(chat_id=update.effective_chat.id, text=text)
+
+
+async def handle_factures(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Slash command: /factures → list of unpaid invoices."""
+    tenant_id = await _ensure_active(update, context)
+    if tenant_id is None:
+        return
+
+    data = await qonto_list_invoices(tenant_id, status="unpaid")
+    text = format_invoice_list(data)
+    await context.bot.send_message(chat_id=update.effective_chat.id, text=text)
+
+
+async def handle_devis(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Slash command: /devis → list of pending quotes."""
+    tenant_id = await _ensure_active(update, context)
+    if tenant_id is None:
+        return
+
+    data = await qonto_list_quotes(tenant_id, status="pending")
+    text = format_quote_list(data)
+    await context.bot.send_message(chat_id=update.effective_chat.id, text=text)
+
+
+async def handle_recap(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Slash command: /recap → solde + top unpaid invoices + top pending quotes."""
+    tenant_id = await _ensure_active(update, context)
+    if tenant_id is None:
+        return
+
+    pending = await qonto_pending_payments(tenant_id)
+    invoices = await qonto_list_invoices(tenant_id, status="unpaid")
+    quotes = await qonto_list_quotes(tenant_id, status="pending")
+    text = format_recap(pending, invoices, quotes)
+    await context.bot.send_message(chat_id=update.effective_chat.id, text=text)
 
 
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

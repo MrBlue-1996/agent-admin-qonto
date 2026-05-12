@@ -182,7 +182,7 @@ async def test_list_quotes_sends_get():
         assert command.method == "GET"
         assert command.endpoint == "/quotes"
         assert command.query["status"] == "draft"
-        assert command.query["per_page"] == "100"
+        assert command.query["per_page"] == "25"
         assert result == quotes_data
 
 
