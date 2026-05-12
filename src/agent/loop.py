@@ -395,7 +395,9 @@ TOOLS = [
                 },
                 "unit_price_value": {
                     "type": "string",
-                    "description": "Prix unitaire HT en euros, sous forme de chaîne sans symbole € (ex: '650.00', '1500').",
+                    "description": (
+                        "Prix unitaire HT en euros, chaîne sans symbole € (ex: '650.00', '1500')."
+                    ),
                 },
                 "vat_rate": {
                     "type": "string",
@@ -404,7 +406,9 @@ TOOLS = [
                 "product_type": {
                     "type": "string",
                     "enum": ["service", "good"],
-                    "description": "'service' pour une prestation (tournage, montage, conseil…), 'good' pour un bien matériel.",
+                    "description": (
+                        "'service' pour une prestation (tournage, conseil…), 'good' pour un bien matériel."
+                    ),
                 },
                 "currency": {
                     "type": "string",
