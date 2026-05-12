@@ -25,9 +25,5 @@ async def generate_embedding(
 ) -> list[float]:
     """Return the embedding vector for *text*."""
     response = await _client().embeddings.create(model=_EMBEDDING_MODEL, input=text)
-    asyncio.create_task(
-        record_openai_embedding(
-            response, tenant_id=tenant_id, model=_EMBEDDING_MODEL, context=context
-        )
-    )
+    asyncio.create_task(record_openai_embedding(response, tenant_id=tenant_id, model=_EMBEDDING_MODEL, context=context))
     return response.data[0].embedding

@@ -60,7 +60,9 @@ async def test_resolver_uses_semantic_match_for_synonyms(fake_library):
 @pytest.mark.asyncio
 async def test_resolver_creates_when_no_match(fake_library):
     """Quand le sémantique retourne create_new, on appelle qonto_product_create."""
-    items = [{"title": "Maquillage", "quantity": 1, "unit_price": {"value": "250", "currency": "EUR"}, "vat_rate": "0.20"}]
+    items = [
+        {"title": "Maquillage", "quantity": 1, "unit_price": {"value": "250", "currency": "EUR"}, "vat_rate": "0.20"}
+    ]
 
     with (
         patch("src.agent.tools._library_resolver.list_all_products", AsyncMock(return_value=fake_library)),

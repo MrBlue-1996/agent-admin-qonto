@@ -44,9 +44,9 @@ class TenantCostRow:
     tenant_id: uuid.UUID | None
     tenant_name: str
     cost_eur: Decimal
-    billable_tokens: int      # input + output, ce que l'utilisateur "consomme" intuitivement
-    cache_write_tokens: int   # cache_creation_input_tokens (système prompt mis en cache, payé à 1.25× input)
-    cache_read_tokens: int    # cache_read_input_tokens (relecture du cache à chaque appel, payé à 0.10× input)
+    billable_tokens: int  # input + output, ce que l'utilisateur "consomme" intuitivement
+    cache_write_tokens: int  # cache_creation_input_tokens (système prompt mis en cache, payé à 1.25× input)
+    cache_read_tokens: int  # cache_read_input_tokens (relecture du cache à chaque appel, payé à 0.10× input)
     calls: int
 
     @property
@@ -90,10 +90,7 @@ def _billable_tokens_expr():
     confond l'utilisateur. Le coût reste exact, lui, parce qu'il est calculé
     par catégorie au moment de l'insert (cf. observability/pricing.py).
     """
-    return (
-        func.coalesce(func.sum(LLMUsageLog.input_tokens), 0)
-        + func.coalesce(func.sum(LLMUsageLog.output_tokens), 0)
-    )
+    return func.coalesce(func.sum(LLMUsageLog.input_tokens), 0) + func.coalesce(func.sum(LLMUsageLog.output_tokens), 0)
 
 
 def _cache_write_tokens_expr():
@@ -114,9 +111,7 @@ async def total_cost_eur_for_month(db: AsyncSession, year: int, month: int) -> D
     return usd_to_eur(total_usd)
 
 
-async def total_cost_eur_for_month_for_tenant(
-    db: AsyncSession, tenant_id: uuid.UUID, year: int, month: int
-) -> Decimal:
+async def total_cost_eur_for_month_for_tenant(db: AsyncSession, tenant_id: uuid.UUID, year: int, month: int) -> Decimal:
     start, end = _month_bounds(year, month)
     stmt = select(func.coalesce(func.sum(LLMUsageLog.cost_usd), 0)).where(
         LLMUsageLog.tenant_id == tenant_id,
@@ -188,9 +183,7 @@ async def monthly_costs(db: AsyncSession, n_months: int = 12) -> list[MonthCell]
     ]
 
 
-async def cost_per_tenant_for_month(
-    db: AsyncSession, year: int, month: int
-) -> list[TenantCostRow]:
+async def cost_per_tenant_for_month(db: AsyncSession, year: int, month: int) -> list[TenantCostRow]:
     """Liste des tenants ayant consommé sur le mois donné, triée par coût décroissant.
 
     Inclut les lignes sans tenant_id (système) sous le label « (système) ».
@@ -360,6 +353,7 @@ def previous_month(year: int, month: int) -> tuple[int, int]:
 
 
 # Helpers used directly by the routes.
+
 
 def current_month() -> tuple[int, int]:
     today = datetime.now(UTC).date()

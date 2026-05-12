@@ -184,9 +184,7 @@ def _apply_quote_fields(snapshot: QuoteSnapshot, raw: dict[str, Any], now: datet
     snapshot.status = raw.get("status", "pending")
     invoice_ids = _invoice_ids_from_quote_raw(raw)
     snapshot.converted_invoice_qonto_id = (
-        invoice_ids[0]
-        if invoice_ids
-        else _ref_id(raw, "invoice", "converted_invoice_id", "invoice_id")
+        invoice_ids[0] if invoice_ids else _ref_id(raw, "invoice", "converted_invoice_id", "invoice_id")
     )
     snapshot.quote_url = raw.get("quote_url") or raw.get("pdf_url")
     snapshot.synced_at = now

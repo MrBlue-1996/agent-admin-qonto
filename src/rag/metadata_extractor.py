@@ -54,11 +54,7 @@ async def extract_metadata_with_summary(
             max_tokens=300,
             messages=[{"role": "user", "content": EXTRACTION_PROMPT.format(text=text)}],
         )
-        asyncio.create_task(
-            record_anthropic(
-                response, tenant_id=tenant_id, model=model, context="metadata_extractor"
-            )
-        )
+        asyncio.create_task(record_anthropic(response, tenant_id=tenant_id, model=model, context="metadata_extractor"))
         raw = response.content[0].text
         data = json.loads(raw)
     except (json.JSONDecodeError, IndexError, KeyError) as exc:

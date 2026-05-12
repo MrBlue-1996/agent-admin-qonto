@@ -191,11 +191,7 @@ async def extract_profile(
         system=EXTRACTION_SYSTEM,
         messages=[{"role": "user", "content": description}],
     )
-    asyncio.create_task(
-        record_anthropic(
-            response, tenant_id=tenant_id, model=model, context="onboarding_profile"
-        )
-    )
+    asyncio.create_task(record_anthropic(response, tenant_id=tenant_id, model=model, context="onboarding_profile"))
     try:
         text = response.content[0].text if response.content else ""
         return json.loads(text)

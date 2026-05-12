@@ -34,7 +34,5 @@ async def transcribe_voice(
         duration = float(getattr(response, "duration", 0) or 0)
     except (TypeError, ValueError):
         duration = 0.0
-    asyncio.create_task(
-        record_openai_transcription(duration, tenant_id=tenant_id, context="voice_message")
-    )
+    asyncio.create_task(record_openai_transcription(duration, tenant_id=tenant_id, context="voice_message"))
     return response.text
