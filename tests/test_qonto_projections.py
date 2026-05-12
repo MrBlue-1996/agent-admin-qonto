@@ -102,8 +102,5 @@ def test_pending_payments_works_with_projected_payload():
         ]
     }
     projected = project_invoice_list(payload)
-    total = sum(
-        float(inv.get("total_amount", {}).get("value", "0"))
-        for inv in projected.get("client_invoices", [])
-    )
+    total = sum(float(inv.get("total_amount", {}).get("value", "0")) for inv in projected.get("client_invoices", []))
     assert total == 1500.50

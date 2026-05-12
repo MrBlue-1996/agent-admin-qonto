@@ -70,11 +70,7 @@ async def enrich_client_context_from_conversation(
                 }
             ],
         )
-        asyncio.create_task(
-            record_anthropic(
-                response, tenant_id=tenant_id, model=model, context="client_enrichment"
-            )
-        )
+        asyncio.create_task(record_anthropic(response, tenant_id=tenant_id, model=model, context="client_enrichment"))
         raw = response.content[0].text if response.content else ""
     except Exception:
         logger.exception("Haiku enrichment call failed")

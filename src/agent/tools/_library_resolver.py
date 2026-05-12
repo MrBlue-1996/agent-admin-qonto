@@ -220,11 +220,7 @@ async def resolve_items_to_library(tenant_id: str, items: list[dict]) -> list[di
         title = str(item.get("title") or "")
         wanted = _normalize_title(title)
         match = next(
-            (
-                p
-                for p in library
-                if _normalize_title(_extract_product_title(p)) == wanted
-            ),
+            (p for p in library if _normalize_title(_extract_product_title(p)) == wanted),
             None,
         )
         if match and match.get("id"):

@@ -53,11 +53,7 @@ async def enrich_tenant_profile(
                 }
             ],
         )
-        asyncio.create_task(
-            record_anthropic(
-                response, tenant_id=tenant_id, model=model, context="tenant_enrichment"
-            )
-        )
+        asyncio.create_task(record_anthropic(response, tenant_id=tenant_id, model=model, context="tenant_enrichment"))
 
         raw = response.content[0].text if response.content else ""
         new_facts = parse_haiku_json(raw)

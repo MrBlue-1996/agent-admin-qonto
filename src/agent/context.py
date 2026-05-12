@@ -66,9 +66,7 @@ def _recent_refs_block(messages: list[ConversationMessage]) -> str:
     return "\n".join(lines)
 
 
-async def build_context(
-    session: AsyncSession, tenant_id: uuid.UUID
-) -> tuple[str | None, str, list[dict]]:
+async def build_context(session: AsyncSession, tenant_id: uuid.UUID) -> tuple[str | None, str, list[dict]]:
     """Return ``(profile_text, dynamic_text, chat_messages)`` for the Anthropic API.
 
     Splitting the prior single ``extra_system`` blob lets the caller place the

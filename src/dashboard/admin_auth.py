@@ -123,9 +123,7 @@ async def create_admin_session(db: AsyncSession) -> str:
 async def verify_admin_session(db: AsyncSession, cookie_token: str | None) -> bool:
     if not cookie_token:
         return False
-    stmt = select(AdminSession).where(
-        AdminSession.cookie_token_hash == _hash_cookie(cookie_token)
-    )
+    stmt = select(AdminSession).where(AdminSession.cookie_token_hash == _hash_cookie(cookie_token))
     row = (await db.execute(stmt)).scalar_one_or_none()
     if row is None:
         return False
@@ -137,9 +135,7 @@ async def verify_admin_session(db: AsyncSession, cookie_token: str | None) -> bo
 async def delete_admin_session(db: AsyncSession, cookie_token: str | None) -> None:
     if not cookie_token:
         return
-    stmt = select(AdminSession).where(
-        AdminSession.cookie_token_hash == _hash_cookie(cookie_token)
-    )
+    stmt = select(AdminSession).where(AdminSession.cookie_token_hash == _hash_cookie(cookie_token))
     row = (await db.execute(stmt)).scalar_one_or_none()
     if row is not None:
         await db.delete(row)

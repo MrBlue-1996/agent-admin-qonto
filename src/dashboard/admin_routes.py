@@ -144,9 +144,7 @@ async def admin_tokens(
     # Le chart affiche les tokens *facturés* (input + output) — pas les replays
     # du cache, qui gonflent artificiellement le compte sans représenter de
     # nouvelle consommation utile.
-    chart_data = [
-        (fr_month_label(m.year, m.month), m.billable_tokens, m.cost_eur) for m in months
-    ]
+    chart_data = [(fr_month_label(m.year, m.month), m.billable_tokens, m.cost_eur) for m in months]
     chart_tokens = [m.billable_tokens for m in months]
     chart_max_tokens = max(chart_tokens) if chart_tokens else 0
 
@@ -189,9 +187,7 @@ async def admin_tokens_detail(
     except ValueError:
         raise HTTPException(status_code=404, detail="Tenant invalide.") from None
 
-    tenant = (
-        await db.execute(select(Tenant).where(Tenant.id == tenant_uuid))
-    ).scalar_one_or_none()
+    tenant = (await db.execute(select(Tenant).where(Tenant.id == tenant_uuid))).scalar_one_or_none()
     if tenant is None:
         raise HTTPException(status_code=404, detail="Tenant introuvable.")
 

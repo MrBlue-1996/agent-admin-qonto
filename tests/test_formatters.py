@@ -133,11 +133,7 @@ def test_recap_combines_all():
             {"id": "i-1", "number": "FA-1", "total_amount": {"value": "1000"}, "due_date": "2026-05-31"}
         ]
     }
-    quotes = {
-        "quotes": [
-            {"id": "q-1", "number": "D-1", "total_amount": {"value": "500"}, "expiry_date": "2026-06-30"}
-        ]
-    }
+    quotes = {"quotes": [{"id": "q-1", "number": "D-1", "total_amount": {"value": "500"}, "expiry_date": "2026-06-30"}]}
 
     text = format_recap(pending, invoices, quotes)
     assert "1 500 €" in text

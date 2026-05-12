@@ -73,6 +73,7 @@ def mount_static(app) -> None:
         name="dashboard-static",
     )
 
+
 _INVOICE_TABLE_LIMIT = 50
 
 
@@ -464,7 +465,10 @@ async def dashboard_login_email(
     sender = get_email_sender()
     sent_count = await send_magic_link_via_email(db, email, sender)
     logger.info("dashboard_login_email: sent=%d for email=%s", sent_count, email)
-    return RedirectResponse(url="login?sent=1", status_code=303)
+    # `../login?sent=1` remonte d'un niveau depuis /dashboard/login/email vers
+    # /dashboard/login. Un path absolu comme /dashboard/login casse derrière le
+    # reverse-proxy Caddy qui réécrit /<x> vers /dashboard/<x> sur l'app.
+    return RedirectResponse(url="../login?sent=1", status_code=303)
 
 
 @router.get("/logout")

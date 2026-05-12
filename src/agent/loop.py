@@ -395,9 +395,7 @@ TOOLS = [
                 },
                 "unit_price_value": {
                     "type": "string",
-                    "description": (
-                        "Prix unitaire HT en euros, chaîne sans symbole € (ex: '650.00', '1500')."
-                    ),
+                    "description": ("Prix unitaire HT en euros, chaîne sans symbole € (ex: '650.00', '1500')."),
                 },
                 "vat_rate": {
                     "type": "string",
@@ -671,9 +669,7 @@ def _build_system_blocks(profile_text: str | None, dynamic_text: str) -> list[di
         {"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}},
     ]
     if profile_text:
-        blocks.append(
-            {"type": "text", "text": profile_text, "cache_control": {"type": "ephemeral"}}
-        )
+        blocks.append({"type": "text", "text": profile_text, "cache_control": {"type": "ephemeral"}})
     if dynamic_text:
         blocks.append({"type": "text", "text": dynamic_text})
     return blocks
@@ -728,9 +724,7 @@ async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: s
             want_thinking=want_thinking,
         )
     )
-    asyncio.create_task(
-        record_anthropic(response, tenant_id=tenant_id, model=model, context="agent_loop")
-    )
+    asyncio.create_task(record_anthropic(response, tenant_id=tenant_id, model=model, context="agent_loop"))
 
     refs: list[str] = []
 
@@ -795,11 +789,7 @@ async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: s
                 want_thinking=want_thinking,
             )
         )
-        asyncio.create_task(
-            record_anthropic(
-                response, tenant_id=tenant_id, model=model, context="agent_loop_tool"
-            )
-        )
+        asyncio.create_task(record_anthropic(response, tenant_id=tenant_id, model=model, context="agent_loop_tool"))
 
     assistant_text = ""
     for block in response.content:
