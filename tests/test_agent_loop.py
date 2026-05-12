@@ -10,6 +10,7 @@ from src.agent.loop import (
     _WRITE_TOOLS,
     SYSTEM_PROMPT,
     TOOLS,
+    _build_system_blocks,
     _extract_ref,
     run_agent,
 )
@@ -33,9 +34,10 @@ async def test_build_context_returns_last_40(db_session):
         )
     await db_session.commit()
 
-    extra_system, chat = await build_context(db_session, tenant_id)
+    profile_text, dynamic_text, chat = await build_context(db_session, tenant_id)
 
-    assert extra_system == ""
+    assert profile_text is None
+    assert dynamic_text == ""
     assert len(chat) == 40
     assert chat[0]["content"] == "message 10"
     assert chat[-1]["content"] == "message 49"
@@ -48,9 +50,10 @@ async def test_build_context_returns_last_40(db_session):
 async def test_build_context_empty_tenant(db_session):
     tenant_id = uuid.uuid4()
 
-    extra_system, chat = await build_context(db_session, tenant_id)
+    profile_text, dynamic_text, chat = await build_context(db_session, tenant_id)
 
-    assert extra_system == ""
+    assert profile_text is None
+    assert dynamic_text == ""
     assert chat == []
 
 
@@ -63,10 +66,11 @@ async def test_build_context_injects_profile(db_session):
     db_session.add(ConversationMessage(tenant_id=tenant_id, role="user", content="hello"))
     await db_session.commit()
 
-    extra_system, chat = await build_context(db_session, tenant_id)
+    profile_text, _dynamic, chat = await build_context(db_session, tenant_id)
 
-    assert "Profil business" in extra_system
-    assert json.dumps(profile_data) in extra_system
+    assert profile_text is not None
+    assert "Profil business" in profile_text
+    assert json.dumps(profile_data) in profile_text
     assert chat[-1]["content"] == "hello"
     for entry in chat:
         assert entry["role"] in ("user", "assistant")
@@ -79,9 +83,9 @@ async def test_build_context_no_profile(db_session):
     db_session.add(ConversationMessage(tenant_id=tenant_id, role="user", content="hello"))
     await db_session.commit()
 
-    extra_system, chat = await build_context(db_session, tenant_id)
+    profile_text, _dynamic, chat = await build_context(db_session, tenant_id)
 
-    assert "Profil business" not in extra_system
+    assert profile_text is None
     assert chat[-1]["content"] == "hello"
 
 
@@ -93,9 +97,9 @@ async def test_build_context_profile_without_json(db_session):
     db_session.add(ConversationMessage(tenant_id=tenant_id, role="user", content="hello"))
     await db_session.commit()
 
-    extra_system, _chat = await build_context(db_session, tenant_id)
+    profile_text, _dynamic, _chat = await build_context(db_session, tenant_id)
 
-    assert "Profil business" not in extra_system
+    assert profile_text is None
 
 
 def test_recent_refs_block_parses_and_dedupes():
@@ -199,6 +203,37 @@ def test_system_prompt_has_six_rules():
         line for line in SYSTEM_PROMPT.splitlines() if line.strip().startswith(("1.", "2.", "3.", "4.", "5.", "6."))
     ]
     assert len(lines) == 6
+
+
+# ── _build_system_blocks ─────────────────────────────────────────────
+
+
+def test_build_system_blocks_caches_base_prompt_only_when_no_profile():
+    blocks = _build_system_blocks(None, "")
+    assert len(blocks) == 1
+    assert blocks[0]["text"] == SYSTEM_PROMPT
+    assert blocks[0]["cache_control"] == {"type": "ephemeral"}
+
+
+def test_build_system_blocks_caches_profile_as_second_breakpoint():
+    blocks = _build_system_blocks("Profil business: {...}", "")
+    assert len(blocks) == 2
+    assert blocks[0]["text"] == SYSTEM_PROMPT
+    assert blocks[0]["cache_control"] == {"type": "ephemeral"}
+    assert blocks[1]["text"] == "Profil business: {...}"
+    assert blocks[1]["cache_control"] == {"type": "ephemeral"}
+
+
+def test_build_system_blocks_appends_dynamic_uncached():
+    blocks = _build_system_blocks("Profil business: x", "refs and rag here")
+    assert len(blocks) == 3
+    assert blocks[2]["text"] == "refs and rag here"
+    assert "cache_control" not in blocks[2]
+
+
+def test_build_system_blocks_skips_empty_dynamic():
+    blocks = _build_system_blocks(None, "")
+    assert len(blocks) == 1
 
 
 # ── TOOLS / _WRITE_TOOLS consistency ─────────────────────────────────
@@ -346,7 +381,7 @@ async def test_run_agent_no_tools():
 
     with (
         patch("src.agent.loop.anthropic.AsyncAnthropic") as mock_cls,
-        patch("src.agent.loop.build_context", new_callable=AsyncMock, return_value=("", [])),
+        patch("src.agent.loop.build_context", new_callable=AsyncMock, return_value=(None, "", [])),
     ):
         mock_cls.return_value.messages.create = mock_create
         result = await run_agent(session, tenant_id, "salut")
@@ -376,7 +411,7 @@ async def test_run_agent_tool_loop_with_ref():
 
     with (
         patch("src.agent.loop.anthropic.AsyncAnthropic") as mock_cls,
-        patch("src.agent.loop.build_context", new_callable=AsyncMock, return_value=("", [])),
+        patch("src.agent.loop.build_context", new_callable=AsyncMock, return_value=(None, "", [])),
         patch.dict("src.agent.loop._TOOL_DISPATCH", {"qonto_create_quote": lambda t, s, i: mock_dispatch()}),
     ):
         mock_cls.return_value.messages.create = mock_create
@@ -404,7 +439,7 @@ async def test_run_agent_read_tool_no_ref():
 
     with (
         patch("src.agent.loop.anthropic.AsyncAnthropic") as mock_cls,
-        patch("src.agent.loop.build_context", new_callable=AsyncMock, return_value=("", [])),
+        patch("src.agent.loop.build_context", new_callable=AsyncMock, return_value=(None, "", [])),
         patch.dict("src.agent.loop._TOOL_DISPATCH", {"qonto_list_quotes": lambda t, s, i: mock_dispatch()}),
     ):
         mock_cls.return_value.messages.create = mock_create
@@ -412,6 +447,41 @@ async def test_run_agent_read_tool_no_ref():
 
     assert result == "Voici vos devis."
     assert "[ref:" not in result
+
+
+@pytest.mark.asyncio
+async def test_run_agent_persists_only_text_messages_no_tool_blocks():
+    """ConversationMessage.content must be a plain string (final user msg + final
+    assistant text). Intermediate tool_use / tool_result blocks live only in the
+    in-flight `messages` list and are dropped between turns. This keeps the
+    history compact when the agent rebuilds context on the next message.
+    """
+    tenant_id = uuid.uuid4()
+    session = _mock_session()
+
+    tool_response = _make_response(
+        [_tool_use_block("tu-x", "qonto_list_quotes", {})],
+        stop_reason="tool_use",
+    )
+    final_response = _make_response([_text_block("Voici vos devis.")], stop_reason="end_turn")
+
+    mock_create = AsyncMock(side_effect=[tool_response, final_response])
+    # Return a large payload that would be expensive to persist verbatim.
+    big_payload = {"quotes": [{"id": f"q-{i}"} for i in range(50)]}
+    mock_dispatch = AsyncMock(return_value=big_payload)
+
+    with (
+        patch("src.agent.loop.anthropic.AsyncAnthropic") as mock_cls,
+        patch("src.agent.loop.build_context", new_callable=AsyncMock, return_value=(None, "", [])),
+        patch.dict("src.agent.loop._TOOL_DISPATCH", {"qonto_list_quotes": lambda t, s, i: mock_dispatch()}),
+    ):
+        mock_cls.return_value.messages.create = mock_create
+        await run_agent(session, tenant_id, "liste mes devis")
+
+    persisted_contents = [call.args[0].content for call in session.add.call_args_list]
+    for content in persisted_contents:
+        assert isinstance(content, str), f"Expected str, got {type(content)}: {content!r}"
+        assert "q-0" not in content, "Tool-result payload leaked into ConversationMessage.content"
 
 
 @pytest.mark.asyncio
@@ -430,7 +500,7 @@ async def test_run_agent_unknown_tool():
 
     with (
         patch("src.agent.loop.anthropic.AsyncAnthropic") as mock_cls,
-        patch("src.agent.loop.build_context", new_callable=AsyncMock, return_value=("", [])),
+        patch("src.agent.loop.build_context", new_callable=AsyncMock, return_value=(None, "", [])),
     ):
         mock_cls.return_value.messages.create = mock_create
         result = await run_agent(session, tenant_id, "fais un truc")

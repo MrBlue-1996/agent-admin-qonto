@@ -66,16 +66,20 @@ def _recent_refs_block(messages: list[ConversationMessage]) -> str:
     return "\n".join(lines)
 
 
-async def build_context(session: AsyncSession, tenant_id: uuid.UUID) -> tuple[str, list[dict]]:
-    """Return ``(extra_system, chat_messages)`` for the Anthropic API.
+async def build_context(
+    session: AsyncSession, tenant_id: uuid.UUID
+) -> tuple[str | None, str, list[dict]]:
+    """Return ``(profile_text, dynamic_text, chat_messages)`` for the Anthropic API.
+
+    Splitting the prior single ``extra_system`` blob lets the caller place the
+    per-tenant profile in its own cached system block. The profile changes at
+    most a few times per day so it stays in the prompt cache between requests,
+    while the per-request dynamic block (refs + RAG hits) is sent uncached.
 
     ``chat_messages`` are the last 40 ConversationMessages in chronological
-    order, all with role ``user`` or ``assistant``.
-
-    ``extra_system`` is concatenated to the agent's base system prompt by the
-    caller. It carries (in order): a "recent refs" block (objects created in
-    this conversation), the tenant business profile, and top-5 RAG hits when
-    the most recent message is from the user.
+    order. ``profile_text`` is the rendered tenant business profile or ``None``.
+    ``dynamic_text`` carries the "recent refs" block and top-5 RAG hits joined
+    by blank lines.
     """
     result = await session.execute(
         select(ConversationMessage)
@@ -87,16 +91,17 @@ async def build_context(session: AsyncSession, tenant_id: uuid.UUID) -> tuple[st
     messages = list(reversed(messages))
     chat_messages: list[dict] = [{"role": m.role, "content": m.content} for m in messages]
 
-    system_parts: list[str] = []
+    profile_row = await session.execute(select(TenantProfile).where(TenantProfile.tenant_id == tenant_id))
+    profile = profile_row.scalar_one_or_none()
+    profile_text: str | None = None
+    if profile and profile.profile_json:
+        profile_text = f"Profil business du tenant: {json.dumps(profile.profile_json)}"
+
+    dynamic_parts: list[str] = []
 
     refs_block = _recent_refs_block(messages)
     if refs_block:
-        system_parts.append(refs_block)
-
-    profile_row = await session.execute(select(TenantProfile).where(TenantProfile.tenant_id == tenant_id))
-    profile = profile_row.scalar_one_or_none()
-    if profile and profile.profile_json:
-        system_parts.append(f"Profil business du tenant: {json.dumps(profile.profile_json)}")
+        dynamic_parts.append(refs_block)
 
     last_user_content: str | None = None
     for msg in reversed(chat_messages):
@@ -109,13 +114,9 @@ async def build_context(session: AsyncSession, tenant_id: uuid.UUID) -> tuple[st
             rag_results = await search_memory(session, tenant_id, last_user_content, limit=5)
             if rag_results:
                 rag_text = "\n".join(f"- {r}" for r in rag_results)
-                system_parts.append(f"Contexte mémoire pertinent:\n{rag_text}")
+                dynamic_parts.append(f"Contexte mémoire pertinent:\n{rag_text}")
         except Exception:
-            # search_memory failed (likely a SQL error against memory_embeddings).
-            # The Postgres transaction is now aborted; rollback so the caller's
-            # later session.commit() doesn't fail with "current transaction is
-            # aborted, commands ignored until end of transaction block".
             logger.exception("RAG search failed while building agent context; rolling back to recover the session")
             await session.rollback()
 
-    return "\n\n".join(system_parts), chat_messages
+    return profile_text, "\n\n".join(dynamic_parts), chat_messages

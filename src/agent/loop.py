@@ -13,6 +13,7 @@ from src.agent.client_enrichment import (
     enrich_client_context_from_tool,
 )
 from src.agent.context import build_context
+from src.agent.enrichment_guard import should_enrich_client, should_enrich_tenant
 from src.agent.router import select_model
 from src.agent.tenant_enrichment import enrich_tenant_profile
 from src.agent.tools.export import export_data
@@ -394,7 +395,9 @@ TOOLS = [
                 },
                 "unit_price_value": {
                     "type": "string",
-                    "description": "Prix unitaire HT en euros, sous forme de chaîne sans symbole € (ex: '650.00', '1500').",
+                    "description": (
+                        "Prix unitaire HT en euros, chaîne sans symbole € (ex: '650.00', '1500')."
+                    ),
                 },
                 "vat_rate": {
                     "type": "string",
@@ -403,7 +406,9 @@ TOOLS = [
                 "product_type": {
                     "type": "string",
                     "enum": ["service", "good"],
-                    "description": "'service' pour une prestation (tournage, montage, conseil…), 'good' pour un bien matériel.",
+                    "description": (
+                        "'service' pour une prestation (tournage, conseil…), 'good' pour un bien matériel."
+                    ),
                 },
                 "currency": {
                     "type": "string",
@@ -654,18 +659,23 @@ async def _track_proxy_failure(tenant_id: uuid.UUID) -> None:
         logger.warning("Failed to track proxy failure for tenant %s", tenant_id)
 
 
-def _build_system_blocks(extra_system: str) -> list[dict]:
-    """Build the system field as cached + dynamic blocks.
+def _build_system_blocks(profile_text: str | None, dynamic_text: str) -> list[dict]:
+    """Build the system field as 3 blocks with two cache breakpoints.
 
-    cache_control on SYSTEM_PROMPT so the static base hits the prompt cache;
-    extra_system (profile + RAG hits + recent refs) is left uncached as it
-    varies per-request.
+    1. SYSTEM_PROMPT — identical across tenants → highest cache hit rate.
+    2. profile_text — per-tenant but stable across the day → second breakpoint
+       so SYSTEM_PROMPT stays cached even when the profile differs.
+    3. dynamic_text — refs + RAG hits, varies per request → uncached.
     """
     blocks: list[dict] = [
         {"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}},
     ]
-    if extra_system:
-        blocks.append({"type": "text", "text": extra_system})
+    if profile_text:
+        blocks.append(
+            {"type": "text", "text": profile_text, "cache_control": {"type": "ephemeral"}}
+        )
+    if dynamic_text:
+        blocks.append({"type": "text", "text": dynamic_text})
     return blocks
 
 
@@ -701,13 +711,13 @@ def _build_create_kwargs(
 
 
 async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: str) -> str:
-    extra_system, history = await build_context(session, tenant_id)
+    profile_text, dynamic_text, history = await build_context(session, tenant_id)
     model = select_model(user_message)
     want_thinking = model == _SONNET_MODEL
 
     client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
 
-    system_blocks = _build_system_blocks(extra_system)
+    system_blocks = _build_system_blocks(profile_text, dynamic_text)
     messages = history + [{"role": "user", "content": user_message}]
 
     response = await client.messages.create(
@@ -811,7 +821,9 @@ async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: s
         {"role": "user", "content": user_message},
         {"role": "assistant", "content": assistant_text},
     ]
-    asyncio.create_task(enrich_tenant_profile(tenant_id, last_exchange, current_profile, session))
-    asyncio.create_task(enrich_client_context_from_conversation(tenant_id, messages, session))
+    if should_enrich_tenant(user_message):
+        asyncio.create_task(enrich_tenant_profile(tenant_id, last_exchange, current_profile, session))
+    if should_enrich_client(user_message):
+        asyncio.create_task(enrich_client_context_from_conversation(tenant_id, messages, session))
 
     return assistant_text

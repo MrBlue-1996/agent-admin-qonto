@@ -33,7 +33,7 @@ async def test_list_invoices_sends_get():
     assert command.method == "GET"
     assert command.endpoint == "/invoices"
     assert command.query["page"] == "1"
-    assert command.query["per_page"] == "100"
+    assert command.query["per_page"] == "25"
     assert result == mock_response.data
 
 
@@ -133,7 +133,7 @@ async def test_list_quotes_sends_get():
     assert command.method == "GET"
     assert command.endpoint == "/quotes"
     assert command.query["page"] == "1"
-    assert command.query["per_page"] == "100"
+    assert command.query["per_page"] == "25"
     assert result == mock_response.data
 
 

@@ -2,8 +2,13 @@
 
 import uuid
 
+from src.agent.tools._projections import project_invoice_list, project_quote_list
 from src.websocket.protocol import WSCommand
 from src.websocket.server import ws_manager
+
+# 25 covers the vast majority of cases; the model can request page 2+ if needed.
+# Keeping per_page low caps the tokens spent on tool_results.
+_LIST_PAGE_SIZE = 25
 
 
 async def qonto_list_invoices(
@@ -13,7 +18,7 @@ async def qonto_list_invoices(
     page: int = 1,
 ) -> dict:
     """List invoices with optional filters. Read-only — no confirmation needed."""
-    query = {"page": str(page), "per_page": "100"}
+    query = {"page": str(page), "per_page": str(_LIST_PAGE_SIZE)}
     if status:
         query["status"] = status
     if client_id:
@@ -28,7 +33,7 @@ async def qonto_list_invoices(
     response = await ws_manager.send_command(tenant_id, command)
     if response.error:
         return {"error": response.error}
-    return response.data
+    return project_invoice_list(response.data)
 
 
 async def qonto_list_quotes(
@@ -38,7 +43,7 @@ async def qonto_list_quotes(
     page: int = 1,
 ) -> dict:
     """List quotes with optional filters. Read-only."""
-    query = {"page": str(page), "per_page": "100"}
+    query = {"page": str(page), "per_page": str(_LIST_PAGE_SIZE)}
     if status:
         query["status"] = status
     if client_id:
@@ -53,7 +58,7 @@ async def qonto_list_quotes(
     response = await ws_manager.send_command(tenant_id, command)
     if response.error:
         return {"error": response.error}
-    return response.data
+    return project_quote_list(response.data)
 
 
 async def qonto_pending_payments(tenant_id: str) -> dict:
