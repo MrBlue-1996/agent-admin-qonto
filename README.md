@@ -61,7 +61,7 @@ RAILWAY (1 proxy par client, ~5$/mois)
 | Plan | Prix | Usage |
 |---|---|---|
 | Solo | 9,90 €/mois | 50 écritures Qonto/mois + RAG |
-| Pro | 9,90 €/mois | Écritures illimitées + RAG étendu |
+| Pro | 19,90 €/mois | Écritures illimitées + RAG étendu + Gmail + Calendar |
 
 Le tarif couvre le proxy Railway client, le LLM, Whisper, et l'infra mutualisée.
 
