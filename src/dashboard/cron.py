@@ -6,8 +6,8 @@ Wired into `src/main.py::lifespan`. Deux boucles longues durée :
     tenant actif. Rattrape les changements externes type « client a payé par
     virement » qu'aucun hook ne peut détecter.
   - `monthly_recap_loop` : check toutes les 30 min ; si on est à J-1 fin de mois
-    entre 18h et 20h Europe/Paris, envoie le récap mensuel sur Telegram (avec
-    dedup pour ne pas envoyer 2 fois).
+    entre 18h et 20h America/Montreal, envoie le récap mensuel sur Telegram
+    (avec dedup pour ne pas envoyer 2 fois).
 
 Les deux boucles attrapent toutes les exceptions par tenant : un tenant qui
 plante n'arrête pas la boucle pour les autres.
@@ -26,13 +26,13 @@ from src.models.tenant import Tenant
 
 logger = logging.getLogger(__name__)
 
-PARIS = ZoneInfo("Europe/Paris")
+MONTREAL = ZoneInfo("America/Montreal")
 
 # Heure cible du resync quotidien (UTC).
 _DAILY_RESYNC_HOUR_UTC = 6
-# Fenêtre d'envoi du récap mensuel, en heure Europe/Paris.
-_RECAP_WINDOW_START_HOUR_PARIS = 18
-_RECAP_WINDOW_END_HOUR_PARIS = 20
+# Fenêtre d'envoi du récap mensuel, en heure de Montréal.
+_RECAP_WINDOW_START_HOUR_MONTREAL = 18
+_RECAP_WINDOW_END_HOUR_MONTREAL = 20
 # Cadence de check du récap mensuel.
 _RECAP_CHECK_INTERVAL_SECONDS = 30 * 60
 
@@ -90,18 +90,18 @@ async def daily_full_resync_loop() -> None:
         logger.info("dashboard daily resync: done")
 
 
-def _is_recap_window(now_paris: datetime) -> bool:
+def _is_recap_window(now_montreal: datetime) -> bool:
     """True si on est dans la fenêtre d'envoi du récap.
 
     Conditions cumulées :
-      - heure Paris dans [18h, 20h[
+      - heure Montréal dans [18h, 20h[
       - aujourd'hui = avant-dernier jour du mois (« J-1 avant la fin »)
     Pour mai (31 jours) : 30 mai. Pour février non-bissextile : 27 février.
     """
-    if not _RECAP_WINDOW_START_HOUR_PARIS <= now_paris.hour < _RECAP_WINDOW_END_HOUR_PARIS:
+    if not _RECAP_WINDOW_START_HOUR_MONTREAL <= now_montreal.hour < _RECAP_WINDOW_END_HOUR_MONTREAL:
         return False
-    last_day = calendar.monthrange(now_paris.year, now_paris.month)[1]
-    return now_paris.day == last_day - 1
+    last_day = calendar.monthrange(now_montreal.year, now_montreal.month)[1]
+    return now_montreal.day == last_day - 1
 
 
 async def monthly_recap_loop() -> None:
@@ -114,10 +114,10 @@ async def monthly_recap_loop() -> None:
     logger.info("dashboard monthly recap loop started")
     while True:
         try:
-            now_paris = datetime.now(PARIS)
-            if _is_recap_window(now_paris):
-                logger.info("dashboard monthly recap: window hit at %s Paris", now_paris.isoformat())
-                await send_monthly_recaps_if_due(now_paris)
+            now_montreal = datetime.now(MONTREAL)
+            if _is_recap_window(now_montreal):
+                logger.info("dashboard monthly recap: window hit at %s Montréal", now_montreal.isoformat())
+                await send_monthly_recaps_if_due(now_montreal)
         except Exception:
             logger.exception("monthly_recap_loop iteration failed")
 
