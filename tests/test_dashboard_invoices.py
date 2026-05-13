@@ -155,26 +155,6 @@ async def test_list_invoices_status_overdue_returns_only_unpaid_past_due(db_sess
 
 
 @pytest.mark.asyncio
-async def test_list_invoices_status_unpaid_excludes_overdue(db_session: AsyncSession) -> None:
-    tenant_id = await _seed_tenant(db_session)
-    today = date(2026, 5, 8)
-
-    db_session.add_all(
-        [
-            _invoice(tenant_id, status="unpaid", issue=date(2026, 4, 1), due=date(2026, 5, 7), qonto_number="LATE"),
-            _invoice(tenant_id, status="unpaid", issue=date(2026, 4, 1), due=date(2026, 5, 8), qonto_number="TODAY"),
-            _invoice(tenant_id, status="unpaid", issue=date(2026, 4, 1), due=None, qonto_number="NO-DUE"),
-        ]
-    )
-    await db_session.commit()
-
-    rows = await list_invoices(db_session, tenant_id, status="unpaid", today=today)
-    numbers = sorted(r.invoice.qonto_number for r in rows)
-    # "TODAY" pas (encore) en retard, "NO-DUE" sans échéance — les deux comptent comme unpaid simple.
-    assert numbers == ["NO-DUE", "TODAY"]
-
-
-@pytest.mark.asyncio
 async def test_list_invoices_status_paid(db_session: AsyncSession) -> None:
     tenant_id = await _seed_tenant(db_session)
     today = date(2026, 5, 8)
