@@ -17,7 +17,7 @@ from src.dashboard.kpis import VALID_STATUSES
 from src.models.dashboard import ClientSnapshot, InvoiceSnapshot, QuoteSnapshot
 
 # Valeurs acceptées pour le filtre `status` du tableau factures.
-ALLOWED_STATUS_FILTERS = ("all", "unpaid", "paid", "overdue")
+ALLOWED_STATUS_FILTERS = ("all", "paid", "overdue")
 
 
 @dataclass
@@ -83,16 +83,7 @@ async def list_invoices(
     )
 
     # Sous-filtre statut.
-    if status == "unpaid":
-        # Impayé strict = unpaid mais pas (encore) en retard.
-        stmt = stmt.where(
-            InvoiceSnapshot.status == "unpaid",
-            or_(
-                InvoiceSnapshot.due_date.is_(None),
-                InvoiceSnapshot.due_date >= today,
-            ),
-        )
-    elif status == "paid":
+    if status == "paid":
         stmt = stmt.where(InvoiceSnapshot.status == "paid")
     elif status == "overdue":
         stmt = stmt.where(
