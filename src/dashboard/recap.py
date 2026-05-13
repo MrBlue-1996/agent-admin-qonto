@@ -282,15 +282,15 @@ async def _list_active_tenants_with_users(db: AsyncSession) -> list[tuple[Tenant
     return result
 
 
-async def send_monthly_recaps_if_due(now_paris: datetime) -> None:
+async def send_monthly_recaps_if_due(now_montreal: datetime) -> None:
     """Pour chaque tenant actif : vérifie si un récap doit être envoyé pour le
     mois en cours, le calcule, l'envoie, et trace l'envoi.
 
     Idempotent grâce à `MonthlyRecapSent` (UNIQUE par tenant + year + month).
     """
-    year = now_paris.year
-    month = now_paris.month
-    today = now_paris.date()
+    year = now_montreal.year
+    month = now_montreal.month
+    today = now_montreal.date()
     dashboard_url = settings.dashboard_base_url or _DEFAULT_DASHBOARD_URL
 
     async with async_session_factory() as session:

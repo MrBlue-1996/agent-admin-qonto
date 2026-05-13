@@ -10,8 +10,9 @@ from __future__ import annotations
 import calendar
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,6 +20,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.config import settings
 from src.models.llm_usage import LLMUsageLog
 from src.models.tenant import Tenant
+
+# Toutes les agrégations d'affichage (mois courant, bornes, buckets jour/mois)
+# sont calées sur l'heure locale de Montréal. Le stockage en DB reste en UTC.
+MONTREAL = ZoneInfo("America/Montreal")
+_MONTREAL_TZ_NAME = "America/Montreal"
 
 
 def usd_to_eur(usd: Decimal | float | int | None) -> Decimal:
@@ -28,14 +34,14 @@ def usd_to_eur(usd: Decimal | float | int | None) -> Decimal:
 
 
 def _month_bounds(year: int, month: int) -> tuple[datetime, datetime]:
-    """Retourne (debut_mois_inclus, debut_mois_suivant_exclu) en UTC."""
-    start = datetime(year, month, 1, tzinfo=UTC)
+    """Retourne (debut_mois_inclus, debut_mois_suivant_exclu) en heure de Montréal."""
+    start = datetime(year, month, 1, tzinfo=MONTREAL)
     next_month = month + 1
     next_year = year
     if next_month == 13:
         next_month = 1
         next_year += 1
-    end = datetime(next_year, next_month, 1, tzinfo=UTC)
+    end = datetime(next_year, next_month, 1, tzinfo=MONTREAL)
     return start, end
 
 
@@ -127,7 +133,7 @@ async def monthly_costs(db: AsyncSession, n_months: int = 12) -> list[MonthCell]
 
     Les mois sans données apparaissent à 0 (utile pour le graphique).
     """
-    today = datetime.now(UTC).date()
+    today = datetime.now(MONTREAL).date()
     cur_year = today.year
     cur_month = today.month
 
@@ -144,8 +150,9 @@ async def monthly_costs(db: AsyncSession, n_months: int = 12) -> list[MonthCell]
     earliest_year, earliest_month = pairs[0]
     start, _ = _month_bounds(earliest_year, earliest_month)
 
-    year_expr = func.extract("year", LLMUsageLog.created_at)
-    month_expr = func.extract("month", LLMUsageLog.created_at)
+    created_local = func.timezone(_MONTREAL_TZ_NAME, LLMUsageLog.created_at)
+    year_expr = func.extract("year", created_local)
+    month_expr = func.extract("month", created_local)
 
     stmt = (
         select(
@@ -239,7 +246,10 @@ async def daily_costs_for_tenant(
     """
     start, end = _month_bounds(year, month)
 
-    day_expr = func.date_trunc("day", LLMUsageLog.created_at).label("day")
+    day_expr = func.date_trunc(
+        "day",
+        func.timezone(_MONTREAL_TZ_NAME, LLMUsageLog.created_at),
+    ).label("day")
     stmt = (
         select(
             day_expr,
@@ -290,7 +300,7 @@ async def monthly_costs_for_tenant(
     n_months: int = 12,
 ) -> list[MonthCell]:
     """Coût mensuel pour un tenant sur les n_months derniers mois (du plus ancien au plus récent)."""
-    today = datetime.now(UTC).date()
+    today = datetime.now(MONTREAL).date()
     pairs: list[tuple[int, int]] = []
     y, m = today.year, today.month
     for _ in range(n_months):
@@ -304,8 +314,9 @@ async def monthly_costs_for_tenant(
     earliest_year, earliest_month = pairs[0]
     start, _ = _month_bounds(earliest_year, earliest_month)
 
-    year_expr = func.extract("year", LLMUsageLog.created_at)
-    month_expr = func.extract("month", LLMUsageLog.created_at)
+    created_local = func.timezone(_MONTREAL_TZ_NAME, LLMUsageLog.created_at)
+    year_expr = func.extract("year", created_local)
+    month_expr = func.extract("month", created_local)
 
     stmt = (
         select(
@@ -356,7 +367,7 @@ def previous_month(year: int, month: int) -> tuple[int, int]:
 
 
 def current_month() -> tuple[int, int]:
-    today = datetime.now(UTC).date()
+    today = datetime.now(MONTREAL).date()
     return today.year, today.month
 
 
