@@ -52,8 +52,8 @@ Comportement :
 | `alembic/versions/<new>.py` | Migration `ADD COLUMN header` |
 | `src/dashboard/sync.py` | `_apply_quote_fields` capte `raw["header"]` |
 | `src/dashboard/invoices.py` | `InvoiceRow.quote_header`, query inclut `quote_alias.header` |
-| `src/dashboard/templates/dashboard.html` | Nouveau `<th>Objet</th>` |
-| `src/dashboard/templates/_factures_rows.html` | Nouvelle `<td>` avec troncature/tooltip + **deux** `colspan` 6→7 (ligne sentinelle HTMX et ligne « Aucune facture ») |
+| `src/dashboard/templates/dashboard.html` | Nouveau `<th>Objet</th>` + `colspan` 6→7 sur l'état vide (cas `{% else %}` quand `invoice_rows` est falsy) |
+| `src/dashboard/templates/_factures_rows.html` | Nouvelle `<td>` avec troncature/tooltip + **deux** `colspan` 6→7 (sentinelle HTMX et ligne « Aucune facture ne correspond ») |
 
 ## Tests
 
