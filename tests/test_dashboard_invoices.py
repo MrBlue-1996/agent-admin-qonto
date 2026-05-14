@@ -56,6 +56,7 @@ def _quote(
     qonto_id: str,
     qonto_number: str = "D-001",
     quote_url: str | None = None,
+    header: str | None = None,
 ) -> QuoteSnapshot:
     return QuoteSnapshot(
         tenant_id=tenant_id,
@@ -68,6 +69,7 @@ def _quote(
         status="accepted",
         converted_invoice_qonto_id=None,
         quote_url=quote_url,
+        header=header,
         synced_at=datetime.now(UTC),
     )
 
@@ -292,6 +294,49 @@ async def test_list_invoices_includes_invoice_url_and_quote_join(db_session: Asy
     assert row.invoice.invoice_url == "https://q.qonto.com/inv-A"
     assert row.quote_number == "D-007"
     assert row.quote_url == "https://q.qonto.com/q-1"
+
+
+@pytest.mark.asyncio
+async def test_list_invoices_includes_quote_header(db_session: AsyncSession) -> None:
+    """`list_invoices` renvoie le header du devis joint dans `quote_header`."""
+    tenant_id = await _seed_tenant(db_session)
+    today = date(2026, 5, 8)
+
+    db_session.add_all(
+        [
+            _quote(tenant_id, qonto_id="q-WITH", qonto_number="D-WITH", header="Vidéo TikTok"),
+            _quote(tenant_id, qonto_id="q-NULL", qonto_number="D-NULL", header=None),
+            _invoice(
+                tenant_id,
+                status="paid",
+                issue=date(2026, 4, 1),
+                qonto_number="F-WITH",
+                qonto_quote_id="q-WITH",
+            ),
+            _invoice(
+                tenant_id,
+                status="paid",
+                issue=date(2026, 4, 2),
+                qonto_number="F-NULL",
+                qonto_quote_id="q-NULL",
+            ),
+            _invoice(
+                tenant_id,
+                status="paid",
+                issue=date(2026, 4, 3),
+                qonto_number="F-NODEVIS",
+                qonto_quote_id=None,
+            ),
+        ]
+    )
+    await db_session.commit()
+
+    rows = await list_invoices(db_session, tenant_id, today=today)
+    by_num = {r.invoice.qonto_number: r for r in rows}
+
+    assert by_num["F-WITH"].quote_header == "Vidéo TikTok"
+    assert by_num["F-NULL"].quote_header is None
+    assert by_num["F-NODEVIS"].quote_header is None
 
 
 # -------- list_clients_for_filter --------

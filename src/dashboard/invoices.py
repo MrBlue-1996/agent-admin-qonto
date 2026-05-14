@@ -28,6 +28,7 @@ class InvoiceRow:
     client_name: str | None
     quote_number: str | None
     quote_url: str | None
+    quote_header: str | None
     is_overdue: bool
 
 
@@ -65,6 +66,7 @@ async def list_invoices(
             ClientSnapshot.name.label("client_name"),
             quote_alias.qonto_number.label("quote_number"),
             quote_alias.quote_url.label("quote_url"),
+            quote_alias.header.label("quote_header"),
         )
         .outerjoin(
             ClientSnapshot,
@@ -119,6 +121,7 @@ async def list_invoices(
             client_name=row.client_name,
             quote_number=row.quote_number,
             quote_url=row.quote_url,
+            quote_header=row.quote_header,
             is_overdue=is_overdue(row.InvoiceSnapshot.status, row.InvoiceSnapshot.due_date, today),
         )
         for row in rows
