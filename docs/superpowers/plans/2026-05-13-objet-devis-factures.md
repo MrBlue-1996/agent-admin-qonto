@@ -16,7 +16,7 @@
 
 **Files:**
 - Modify: `src/models/dashboard.py` (classe `QuoteSnapshot`, vers la ligne 107 après `quote_url`)
-- Create: `alembic/versions/20260513_015_add_quote_header.py`
+- Create: `alembic/versions/20260513_016_add_quote_header.py`
 
 - [ ] **Step 1.1 : Ajouter le champ sur le modèle**
 
@@ -31,7 +31,7 @@ Vérifier que `Text` figure dans la liste d'imports `from sqlalchemy import ...`
 
 - [ ] **Step 1.2 : Créer la migration Alembic**
 
-Créer `alembic/versions/20260513_015_add_quote_header.py` :
+Créer `alembic/versions/20260513_016_add_quote_header.py` :
 
 ```python
 """Add header column to quote_snapshots.
@@ -39,16 +39,16 @@ Créer `alembic/versions/20260513_015_add_quote_header.py` :
 Sert à afficher l'objet du devis (en-tête libre rempli sur Qonto) dans la
 colonne « Objet » du tableau Factures du dashboard.
 
-Revision ID: 015
-Revises: 014
+Revision ID: 016
+Revises: 015
 """
 
 import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "015"
-down_revision: str | None = "014"
+revision: str = "016"
+down_revision: str | None = "015"
 branch_labels: tuple[str, ...] | None = None
 depends_on: tuple[str, ...] | None = None
 
@@ -67,12 +67,12 @@ def downgrade() -> None:
 - [ ] **Step 1.3 : Vérifier que la migration s'applique sans erreur**
 
 Run: `/Users/YarmaVideos/Developer/agent-qonto/.venv/bin/alembic upgrade head`
-Expected: la sortie indique `Running upgrade 014 -> 015, Add header column to quote_snapshots`. Si Postgres n'est pas accessible en local, sauter (la migration sera vérifiée au déploiement VPS).
+Expected: la sortie indique `Running upgrade 015 -> 016, Add header column to quote_snapshots`. Si Postgres n'est pas accessible en local, sauter (la migration sera vérifiée au déploiement VPS).
 
 - [ ] **Step 1.4 : Commit**
 
 ```bash
-git add src/models/dashboard.py alembic/versions/20260513_015_add_quote_header.py
+git add src/models/dashboard.py alembic/versions/20260513_016_add_quote_header.py
 git commit -m "feat(dashboard): champ header sur QuoteSnapshot + migration"
 ```
 
@@ -388,7 +388,7 @@ gh pr merge --squash
 ssh root@187.77.219.70 "cd /opt/agent-qonto && git fetch && git checkout main && git pull && docker compose build app && docker compose up -d app"
 ```
 
-La migration Alembic 015 se joue automatiquement au démarrage du conteneur.
+La migration Alembic 016 se joue automatiquement au démarrage du conteneur.
 
 - [ ] **Step 5.3 : Vérifier que le VPS est à jour**
 

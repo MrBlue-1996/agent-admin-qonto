@@ -3,16 +3,16 @@
 Sert à afficher l'objet du devis (en-tête libre rempli sur Qonto) dans la
 colonne « Objet » du tableau Factures du dashboard.
 
-Revision ID: 015
-Revises: 014
+Revision ID: 016
+Revises: 015
 """
 
 import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "015"
-down_revision: str | None = "014"
+revision: str = "016"
+down_revision: str | None = "015"
 branch_labels: tuple[str, ...] | None = None
 depends_on: tuple[str, ...] | None = None
 
