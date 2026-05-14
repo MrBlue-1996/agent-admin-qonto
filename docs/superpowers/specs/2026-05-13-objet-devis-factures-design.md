@@ -42,6 +42,8 @@ Comportement :
 - `sync_quotes` fait déjà DELETE + INSERT à chaque resync : les `header` se remplissent automatiquement au prochain passage.
 - `sync_one_quote` passe par `_apply_quote_fields` également : OK pour les MAJ unitaires.
 
+**État transitoire après déploiement :** les `QuoteSnapshot` existants auront `header = NULL` tant que la resync complète n'a pas tourné. La colonne **Objet** affichera donc `—` partout entre le déploiement et la première resync (cron quotidien, ~13h max). C'est la raison du point 3 du plan de déploiement (déclencher la resync manuellement).
+
 ## Code à modifier
 
 | Fichier | Changement |
@@ -50,8 +52,8 @@ Comportement :
 | `alembic/versions/<new>.py` | Migration `ADD COLUMN header` |
 | `src/dashboard/sync.py` | `_apply_quote_fields` capte `raw["header"]` |
 | `src/dashboard/invoices.py` | `InvoiceRow.quote_header`, query inclut `quote_alias.header` |
-| `src/dashboard/templates/dashboard.html` | Nouveau `<th>Objet</th>` + `colspan` 6→7 |
-| `src/dashboard/templates/_factures_rows.html` | Nouvelle `<td>` avec troncature/tooltip + `colspan` 6→7 |
+| `src/dashboard/templates/dashboard.html` | Nouveau `<th>Objet</th>` |
+| `src/dashboard/templates/_factures_rows.html` | Nouvelle `<td>` avec troncature/tooltip + **deux** `colspan` 6→7 (ligne sentinelle HTMX et ligne « Aucune facture ») |
 
 ## Tests
 
