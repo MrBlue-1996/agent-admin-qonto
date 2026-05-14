@@ -232,3 +232,32 @@ async def test_link_invoices_to_quotes_sets_qonto_quote_id(db_session: AsyncSess
 
     assert refreshed1.qonto_quote_id == "quote-A"
     assert refreshed2.qonto_quote_id == "quote-B"
+
+
+def test_apply_quote_fields_captures_header() -> None:
+    """Le champ `header` du payload Qonto est posé sur le snapshot."""
+    snapshot = QuoteSnapshot(tenant_id=uuid.uuid4(), qonto_id="q-1")
+    raw = {
+        "number": "D-2026-001",
+        "issue_date": "2026-04-01",
+        "total_amount": {"value": "1000.00", "currency": "EUR"},
+        "status": "accepted",
+        "header": "Vidéo institutionnelle Q2",
+    }
+    _apply_quote_fields(snapshot, raw, datetime.now(UTC))
+
+    assert snapshot.header == "Vidéo institutionnelle Q2"
+
+
+def test_apply_quote_fields_header_missing_stays_none() -> None:
+    """Si Qonto ne renvoie pas `header`, le snapshot a `header = None`."""
+    snapshot = QuoteSnapshot(tenant_id=uuid.uuid4(), qonto_id="q-2")
+    raw = {
+        "number": "D-2026-002",
+        "issue_date": "2026-04-01",
+        "total_amount": {"value": "1000.00", "currency": "EUR"},
+        "status": "accepted",
+    }
+    _apply_quote_fields(snapshot, raw, datetime.now(UTC))
+
+    assert snapshot.header is None
