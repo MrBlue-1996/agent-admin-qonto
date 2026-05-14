@@ -164,6 +164,7 @@
             <th>Date</th>
             <th>N° facture</th>
             <th>N° devis</th>
+            <th>Objet</th>
             <th>Client</th>
             <th class="text-right">Montant TTC</th>
             <th>Statut</th>
@@ -176,7 +177,7 @@
             {% endwith %}
           {% else %}
             <tr>
-              <td colspan="6" class="px-5 py-12 text-center">
+              <td colspan="7" class="px-5 py-12 text-center">
                 <p class="text-lead text-ink-3">
                   {% if is_initial_sync %}
                     L'import est en cours, patience…

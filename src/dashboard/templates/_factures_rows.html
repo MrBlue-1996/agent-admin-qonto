@@ -34,6 +34,13 @@
           <span class="text-ink-3">—</span>
         {% endif %}
       </td>
+      <td class="font-sans text-[14px] text-ink max-w-[220px]">
+        {% if row.quote_header %}
+          <span title="{{ row.quote_header }}" class="block truncate">{{ row.quote_header }}</span>
+        {% else %}
+          <span class="text-ink-3">—</span>
+        {% endif %}
+      </td>
       <td class="font-sans text-[14px] text-ink">{{ row.client_name or "—" }}</td>
       <td class="text-right gary-num text-ink">
         {{ "{:,.2f}".format(row.invoice.amount_ttc_cents / 100).replace(",", " ") }} €
@@ -56,14 +63,14 @@
         hx-trigger="revealed"
         hx-swap="outerHTML"
         hx-target="this">
-      <td colspan="6" class="px-5 py-3 text-center font-mono text-[11px] text-ink-3 uppercase tracking-mono-up">
+      <td colspan="7" class="px-5 py-3 text-center font-mono text-[11px] text-ink-3 uppercase tracking-mono-up">
         Chargement…
       </td>
     </tr>
   {% endif %}
 {% elif is_first_batch %}
   <tr>
-    <td colspan="6" class="px-5 py-12 text-center">
+    <td colspan="7" class="px-5 py-12 text-center">
       <p class="text-lead text-ink-3">
         Aucune facture ne correspond à ces filtres.
       </p>
