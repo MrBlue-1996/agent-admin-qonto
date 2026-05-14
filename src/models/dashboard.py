@@ -13,6 +13,7 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    Text,
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -105,6 +106,7 @@ class QuoteSnapshot(Base):
     status: Mapped[str] = mapped_column(String(20))
     converted_invoice_qonto_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     quote_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    header: Mapped[str | None] = mapped_column(Text, nullable=True)
     synced_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(UTC),
