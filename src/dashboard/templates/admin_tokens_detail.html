@@ -56,6 +56,12 @@
       <p class="font-mono text-[11px] text-ink-3 mt-2 leading-relaxed">
         {{ humanize_tokens(cur_cache_write) }} écrits · {{ humanize_tokens(cur_cache_read) }} relus
       </p>
+      {% if cache_hit_pct is not none %}
+        {% set hit_color = 'text-emerald-600' if cache_hit_pct >= 70 else ('text-amber-600' if cache_hit_pct >= 40 else 'text-rose-600') %}
+        <p class="font-mono text-[11px] {{ hit_color }} mt-1 leading-relaxed">
+          Hit cache outils : {{ cache_hit_pct }} %
+        </p>
+      {% endif %}
     </div>
   </div>
 

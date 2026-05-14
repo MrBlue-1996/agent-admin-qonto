@@ -23,6 +23,7 @@ from src.dashboard.admin_auth import (
     require_admin,
 )
 from src.dashboard.admin_kpis import (
+    cache_hit_pct_for_tenant_agent_loop_tool,
     cost_per_tenant_for_month,
     current_month,
     daily_costs_for_tenant,
@@ -195,6 +196,7 @@ async def admin_tokens_detail(
     cost_current = await total_cost_eur_for_month_for_tenant(db, tenant_uuid, cur_y, cur_m)
     daily = await daily_costs_for_tenant(db, tenant_uuid, cur_y, cur_m)
     months = await monthly_costs_for_tenant(db, tenant_uuid, n_months=12)
+    cache_hit_pct = await cache_hit_pct_for_tenant_agent_loop_tool(db, tenant_uuid, cur_y, cur_m)
 
     daily_max_tokens = max((d.billable_tokens for d in daily), default=0)
 
@@ -209,5 +211,6 @@ async def admin_tokens_detail(
             "daily": daily,
             "daily_max_tokens": daily_max_tokens,
             "months": list(reversed(months)),
+            "cache_hit_pct": cache_hit_pct,
         },
     )

@@ -7,12 +7,15 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.agent.tools._projections import _INVOICE_LIST_FIELDS, _QUOTE_LIST_FIELDS, _project_item
 from src.agent.tools.company_search import search_company
 from src.models.client_context import ClientContext
 from src.websocket.protocol import WSCommand
 from src.websocket.server import ws_manager
 
 logger = logging.getLogger(__name__)
+
+_PUBLIC_REGISTRY_MAX_RESULTS = 3
 
 
 async def _fetch_client_quotes(tenant_id: str, client_id: str) -> list[dict]:
@@ -52,7 +55,10 @@ async def _bootstrap_client_context(
 ) -> dict[str, Any]:
     quotes = await _fetch_client_quotes(tenant_id, client_id)
     invoices = await _fetch_client_invoices(tenant_id, client_id)
-    context = {"quotes": quotes, "invoices": invoices}
+    context = {
+        "quotes": [_project_item(q, _QUOTE_LIST_FIELDS) for q in quotes if isinstance(q, dict)],
+        "invoices": [_project_item(inv, _INVOICE_LIST_FIELDS) for inv in invoices if isinstance(inv, dict)],
+    }
 
     record = ClientContext(
         tenant_id=tenant_uuid,
@@ -145,7 +151,7 @@ async def qonto_client_find(
     if not clients:
         # Client not in Qonto — return public registry results
         if public_results:
-            result["public_registry"] = public_results
+            result["public_registry"] = public_results[:_PUBLIC_REGISTRY_MAX_RESULTS]
         return result
 
     client = clients[0]
@@ -161,7 +167,7 @@ async def qonto_client_find(
         )
         if enriched:
             result["auto_enriched"] = enriched
-        result["public_registry"] = public_results
+        result["public_registry"] = public_results[:_PUBLIC_REGISTRY_MAX_RESULTS]
 
     if db is None or tenant_uuid is None:
         return result
