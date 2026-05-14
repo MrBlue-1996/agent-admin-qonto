@@ -294,6 +294,40 @@ async def daily_costs_for_tenant(
     return out
 
 
+async def cache_hit_pct_for_tenant_agent_loop_tool(
+    db: AsyncSession,
+    tenant_id: uuid.UUID,
+    year: int,
+    month: int,
+) -> float | None:
+    """Ratio cache_read / (cache_read + input_tokens) sur le contexte agent_loop_tool.
+
+    C'est l'indicateur clé de santé du cache prompt : sur les appels qui
+    suivent un appel d'outil, on devrait être à >70 %. En dessous, le
+    cache prompt ne fonctionne plus (tool_result trop gros, cache_control
+    mal placé, ou prompt qui change entre tours).
+
+    Renvoie None si aucun appel agent_loop_tool sur le mois.
+    """
+    start, end = _month_bounds(year, month)
+    stmt = select(
+        func.coalesce(func.sum(LLMUsageLog.input_tokens), 0).label("inp"),
+        func.coalesce(func.sum(LLMUsageLog.cache_read_input_tokens), 0).label("cache"),
+    ).where(
+        LLMUsageLog.tenant_id == tenant_id,
+        LLMUsageLog.context == "agent_loop_tool",
+        LLMUsageLog.created_at >= start,
+        LLMUsageLog.created_at < end,
+    )
+    row = (await db.execute(stmt)).one()
+    inp = int(row.inp or 0)
+    cache = int(row.cache or 0)
+    denom = inp + cache
+    if denom == 0:
+        return None
+    return round(cache / denom * 100, 1)
+
+
 async def monthly_costs_for_tenant(
     db: AsyncSession,
     tenant_id: uuid.UUID,
@@ -427,6 +461,7 @@ __all__ = [
     "DailyCostRow",
     "MonthCell",
     "TenantCostRow",
+    "cache_hit_pct_for_tenant_agent_loop_tool",
     "cost_per_tenant_for_month",
     "current_month",
     "daily_costs_for_tenant",

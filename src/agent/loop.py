@@ -502,6 +502,7 @@ _WRITE_TOOLS = frozenset(
 )
 
 _MAX_TOOL_ROUNDS = 15
+_TOOL_RESULT_WARN_BYTES = 50_000  # ~12.5k tokens à 4 chars/token
 
 _PROXY_ERRORS = frozenset({"Proxy not connected", "Proxy disconnected", "Proxy timeout"})
 _PROXY_MSG = (
@@ -685,6 +686,32 @@ def _build_tools_with_cache() -> list[dict]:
 _TOOLS_CACHED = _build_tools_with_cache()
 
 
+def _with_message_cache_breakpoint(messages: list[dict]) -> list[dict]:
+    """Mark the last block of the last message with ephemeral cache_control.
+
+    Lets Anthropic cache the full conversational prefix (system + tools +
+    history + tool_results). Without this, massive tool_results (e.g. 300k
+    tokens from qonto_client_find) are rebilled full price on every agent
+    turn instead of being read from cache.
+
+    Returns a shallow copy — does not mutate the input.
+    """
+    if not messages:
+        return messages
+
+    last = messages[-1]
+    content = last["content"]
+
+    if isinstance(content, str):
+        new_content: list = [{"type": "text", "text": content, "cache_control": {"type": "ephemeral"}}]
+    elif isinstance(content, list) and content and isinstance(content[-1], dict):
+        new_content = [*content[:-1], {**content[-1], "cache_control": {"type": "ephemeral"}}]
+    else:
+        return messages
+
+    return [*messages[:-1], {**last, "content": new_content}]
+
+
 def _build_create_kwargs(
     *,
     model: str,
@@ -696,7 +723,7 @@ def _build_create_kwargs(
         "model": model,
         "system": system_blocks,
         "tools": _TOOLS_CACHED,
-        "messages": messages,
+        "messages": _with_message_cache_breakpoint(messages),
     }
     if want_thinking:
         kwargs["thinking"] = {"type": "enabled", "budget_tokens": _THINKING_BUDGET_TOKENS}
@@ -771,11 +798,19 @@ async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: s
 
             _maybe_enrich(str(tenant_id), block.name, result, session)
 
+            content_json = json.dumps(result, default=str)
+            if len(content_json) > _TOOL_RESULT_WARN_BYTES:
+                logger.warning(
+                    "Large tool_result tenant=%s tool=%s bytes=%d — check projection",
+                    tenant_id,
+                    block.name,
+                    len(content_json),
+                )
             tool_results.append(
                 {
                     "type": "tool_result",
                     "tool_use_id": block.id,
-                    "content": json.dumps(result, default=str),
+                    "content": content_json,
                 }
             )
 

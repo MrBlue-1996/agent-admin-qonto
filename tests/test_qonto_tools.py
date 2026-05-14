@@ -82,7 +82,8 @@ async def test_client_create_returns_error_on_proxy_failure():
 
 
 @pytest.mark.asyncio
-async def test_client_find_bootstraps_context_on_first_call():
+async def test_client_find_bootstraps_projected_context_on_first_call():
+    """Bootstrap stores only projected fields — no items/address/footer/locale."""
     tenant_uuid = uuid.uuid4()
     client_id = "cli_123"
 
@@ -91,6 +92,36 @@ async def test_client_find_bootstraps_context_on_first_call():
     mock_execute_result = MagicMock()
     mock_execute_result.scalar_one_or_none.return_value = None
     mock_db.execute = AsyncMock(return_value=mock_execute_result)
+
+    full_quote = {
+        "id": "q1",
+        "number": "DEV-001",
+        "status": "draft",
+        "issue_date": "2026-05-01",
+        "expiry_date": "2026-06-01",
+        "client_id": client_id,
+        "total_amount": {"value": "1000.00", "currency": "EUR", "sub_total": "833.33"},
+        # Fields that must be stripped — they bloat the LLM prompt without value.
+        "items": [{"title": "Long item desc " * 50}],
+        "address": {"line_1": "1 rue", "line_2": "BP 99", "city": "Paris"},
+        "footer": "Mentions légales très longues " * 20,
+        "locale": "fr-FR",
+        "payment_methods": ["bank_transfer", "card"],
+    }
+    full_invoice = {
+        "id": "inv1",
+        "number": "FAC-001",
+        "status": "paid",
+        "issue_date": "2026-04-01",
+        "due_date": "2026-05-01",
+        "finalized_at": "2026-04-01",
+        "paid_at": "2026-04-15",
+        "client_id": client_id,
+        "total_amount": {"value": "500.00", "currency": "EUR"},
+        "items": [{"title": "Big item"}],
+        "address": {"line_1": "1 rue"},
+        "footer": "Footer",
+    }
 
     with (
         patch("src.agent.tools.qonto_clients.ws_manager") as mock_ws,
@@ -105,17 +136,9 @@ async def test_client_find_bootstraps_context_on_first_call():
                     data={"clients": [{"id": client_id, "name": "ACME Corp"}]},
                 )
             if cmd.endpoint == "/quotes":
-                return WSResponse(
-                    id=cmd.id,
-                    status=200,
-                    data={"quotes": [{"id": "q1", "amount": "1000.00"}]},
-                )
+                return WSResponse(id=cmd.id, status=200, data={"quotes": [full_quote]})
             if cmd.endpoint == "/invoices":
-                return WSResponse(
-                    id=cmd.id,
-                    status=200,
-                    data={"invoices": [{"id": "inv1", "amount": "500.00"}]},
-                )
+                return WSResponse(id=cmd.id, status=200, data={"invoices": [full_invoice]})
             return WSResponse(id=cmd.id, status=404, error="Not found")
 
         mock_ws.send_command = AsyncMock(side_effect=route_command)
@@ -125,8 +148,55 @@ async def test_client_find_bootstraps_context_on_first_call():
         result = await qonto_client_find("tenant-1", "ACME", db=mock_db, tenant_uuid=tenant_uuid)
 
     assert result["clients"] == [{"id": client_id, "name": "ACME Corp"}]
-    assert result["client_context"]["quotes"] == [{"id": "q1", "amount": "1000.00"}]
-    assert result["client_context"]["invoices"] == [{"id": "inv1", "amount": "500.00"}]
+    ctx_quote = result["client_context"]["quotes"][0]
+    ctx_invoice = result["client_context"]["invoices"][0]
+    # Projection kept the useful fields…
+    assert ctx_quote["id"] == "q1"
+    assert ctx_quote["number"] == "DEV-001"
+    assert ctx_quote["status"] == "draft"
+    assert ctx_quote["total_amount"] == {"value": "1000.00", "currency": "EUR"}  # slim_amount
+    assert ctx_invoice["id"] == "inv1"
+    assert ctx_invoice["paid_at"] == "2026-04-15"
+    assert ctx_invoice["total_amount"] == {"value": "500.00", "currency": "EUR"}
+    # …and dropped the bloat.
+    for field in ("items", "address", "footer", "locale", "payment_methods"):
+        assert field not in ctx_quote, f"quote should not contain {field}"
+        assert field not in ctx_invoice, f"invoice should not contain {field}"
+
+
+@pytest.mark.asyncio
+async def test_client_find_truncates_public_registry_to_three():
+    """When the public registry returns many matches, we cap at 3 to bound prompt size."""
+    tenant_uuid = uuid.uuid4()
+    many_companies = [
+        {"nom": f"Match {i}", "siren": f"{100000000 + i}", "adresse": "x", "tva_intracommunautaire": ""}
+        for i in range(10)
+    ]
+
+    mock_db = AsyncMock()
+    mock_db.add = MagicMock()
+    mock_execute_result = MagicMock()
+    mock_execute_result.scalar_one_or_none.return_value = None
+    mock_db.execute = AsyncMock(return_value=mock_execute_result)
+
+    with (
+        patch("src.agent.tools.qonto_clients.ws_manager") as mock_ws,
+        patch("src.agent.tools.qonto_clients.search_company", AsyncMock(return_value={"results": many_companies})),
+    ):
+
+        async def route_command(_tenant_id, cmd):
+            if cmd.endpoint == "/clients":
+                return WSResponse(id=cmd.id, status=200, data={"clients": []})
+            return WSResponse(id=cmd.id, status=404, error="Not found")
+
+        mock_ws.send_command = AsyncMock(side_effect=route_command)
+
+        from src.agent.tools.qonto_clients import qonto_client_find
+
+        result = await qonto_client_find("tenant-1", "Match", db=mock_db, tenant_uuid=tenant_uuid)
+
+    assert "public_registry" in result
+    assert len(result["public_registry"]) == 3
 
 
 @pytest.mark.asyncio
