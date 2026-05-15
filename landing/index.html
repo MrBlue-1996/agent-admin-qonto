@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Gary — ta facture en deux minutes, à la voix.</title>
-<meta name="description" content="Gary — assistant IA voice-first sur Telegram. Tu dictes, il prépare devis et factures, tu valides, il envoie. Pour freelances français branchés Qonto." />
+<title>Gary, ta facture en deux minutes, à la voix.</title>
+<meta name="description" content="Gary, assistant IA voice-first sur Telegram. Tu dictes, il prépare devis et factures, tu valides, il envoie. Pour freelances français branchés Qonto." />
 <link rel="icon" type="image/svg+xml" href="/design-system/v3/mark-gary.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -373,53 +373,162 @@ a{ color: inherit; text-decoration: none; }
   max-width: 38ch; line-height: 1.5;
 }
 
-/* ── 4-step grid ───────────────────────────────── */
-.steps{
-  display: grid; grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
+/* ── Story (récit éditorial, ex-4-step grid) ───── */
+.story{
+  display: flex; flex-direction: column;
+  border-top: 1px solid var(--line);
 }
-@media (max-width: 1000px){
-  .steps{ grid-template-columns: repeat(2, 1fr); }
+.story-row{
+  display: grid;
+  grid-template-columns: minmax(56px, auto) minmax(0, 1fr) minmax(160px, 260px);
+  column-gap: 48px;
+  row-gap: 16px;
+  align-items: start;
+  padding-block: 56px;
+  border-bottom: 1px solid var(--line);
 }
-@media (max-width: 540px){
-  .steps{ grid-template-columns: 1fr; }
+.story-row .num{
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: clamp(40px, 4.4vw, 60px);
+  line-height: 0.95;
+  letter-spacing: -0.025em;
+  color: var(--mint-deep);
+  font-feature-settings: "tnum";
 }
-.step{
+.story-row .body{
+  padding-top: 6px;
+  max-width: 55ch;
+}
+.story-row .body h3{
+  font-weight: 700;
+  font-size: clamp(22px, 2.4vw, 30px);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  margin: 0 0 10px;
+  color: var(--ink);
+}
+.story-row .body p{
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--ink-2);
+}
+.story-row .visual{
+  align-self: center;
+  display: flex; flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+@media (max-width: 880px){
+  .story-row{
+    grid-template-columns: auto 1fr;
+    column-gap: 20px;
+    padding-block: 36px;
+  }
+  .story-row .num{ font-size: 32px; }
+  .story-row .body{ padding-top: 2px; }
+  .story-row .visual{
+    grid-column: 1 / -1;
+    align-items: flex-start;
+    margin-top: 4px;
+  }
+}
+
+/* Étape 01 — waveform statique */
+.visual-wave .wf-static{
+  display: inline-flex; align-items: center;
+  gap: 3px; height: 40px;
+}
+.visual-wave .wf-static span{
+  display: inline-block;
+  width: 3px;
+  background: var(--mint);
+  border-radius: 1.5px;
+}
+.visual-wave .caption{
+  font-family: var(--font-mono); font-size: 11px;
+  letter-spacing: 0.04em; color: var(--ink-3);
+}
+
+/* Étape 02 — mini doc */
+.visual-doc{ align-items: flex-end; }
+@media (max-width: 880px){ .visual-doc{ align-items: flex-start; } }
+.doc-mock{
+  width: 220px;
+  padding: 14px 16px;
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: var(--r-3);
-  padding: 24px;
-  box-shadow: var(--elev-1);
-  display: flex; flex-direction: column; gap: 12px;
-  transition: box-shadow var(--dur-2) var(--ease-out),
-              transform var(--dur-2) var(--ease-out),
-              border-color var(--dur-2) var(--ease-out);
-  min-height: 200px;
-}
-.step:hover{
-  box-shadow: var(--elev-3);
-  transform: translateY(-1px);
-  border-color: var(--line-2);
-}
-.step .num{
-  font-family: var(--font-mono); font-size: 12px;
-  letter-spacing: 0.06em; color: var(--ink-3);
-}
-.step .icon{
-  width: 40px; height: 40px;
   border-radius: var(--r-2);
+  box-shadow: var(--elev-1);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.doc-head{
+  display: flex; justify-content: space-between;
+  font-family: var(--font-mono); font-size: 10px;
+  letter-spacing: 0.06em; color: var(--ink-3);
+  text-transform: uppercase;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.doc-line{
+  height: 7px;
+  background: var(--bg-2);
+  border-radius: 2px;
+  width: 100%;
+}
+.doc-line.short{ width: 62%; }
+.doc-line.mid{ width: 84%; }
+.doc-total{
+  display: flex; justify-content: space-between;
+  align-items: baseline;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font-size: 13px; font-weight: 600;
+  color: var(--ink);
+}
+.doc-total .amt{
+  font-family: var(--font-mono);
+  letter-spacing: -0.01em;
+}
+
+/* Étape 03 — chip envoyé */
+.visual-send .send-chip{
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 14px;
   background: var(--mint-tint);
-  color: var(--mint-deep);
-  display: flex; align-items: center; justify-content: center;
+  border: 1px solid oklch(85% 0.08 165);
+  border-radius: var(--r-pill);
+  font-size: 13px; font-weight: 500;
+  color: var(--mint-ink);
 }
-.step h3{
-  font-weight: 600; font-size: 19px;
-  letter-spacing: -0.015em; line-height: 1.25;
-  margin: 0;
+.visual-send .send-chip .dot{
+  width: 6px; height: 6px;
+  border-radius: 50%; background: var(--mint);
 }
-.step p{
-  margin: 0; font-size: 14px; line-height: 1.5;
+.visual-send .send-meta{
+  font-family: var(--font-mono); font-size: 11px;
+  letter-spacing: 0.04em; color: var(--ink-3);
+}
+
+/* Étape 04 — stat pipeline */
+.visual-pipe{
+  font-family: var(--font-mono); font-size: 13px;
   color: var(--ink-2);
+}
+.visual-pipe .pipe-line{
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 4px 0;
+}
+.visual-pipe .pipe-line strong{
+  min-width: 22px;
+  font-weight: 700; font-size: 18px;
+  color: var(--ink);
+  font-feature-settings: "tnum";
+  letter-spacing: -0.01em;
+}
+.visual-pipe .pipe-line.muted strong{
+  color: var(--ink-3);
 }
 
 /* ── 3-step setup ──────────────────────────────── */
@@ -473,8 +582,40 @@ a{ color: inherit; text-decoration: none; }
   content: "›"; font-family: var(--font-mono);
   color: var(--mint-deep); font-weight: 700;
 }
+.setup-card.is-feature{
+  border-color: var(--mint-deep);
+  box-shadow: 0 8px 24px -12px oklch(48% 0.15 165 / 0.22),
+              0 2px 6px -1px oklch(48% 0.15 165 / 0.08);
+}
+.setup-card.is-feature:hover{
+  box-shadow: 0 16px 32px -12px oklch(48% 0.15 165 / 0.28),
+              0 4px 8px -2px oklch(48% 0.15 165 / 0.10);
+}
+.setup-flag{
+  align-self: flex-start;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 12px;
+  background: var(--mint);
+  color: oklch(99% 0.01 165);
+  border: 1px solid var(--mint-deep);
+  border-radius: var(--r-pill);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  box-shadow: 0 2px 6px -1px oklch(48% 0.15 165 / 0.25);
+}
+.setup-flag .dot{
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: oklch(99% 0.01 165);
+  box-shadow: 0 0 0 2px oklch(99% 0.01 165 / 0.25);
+}
 
-/* ── Pricing ───────────────────────────────────── */
+/* ── Pricing (moment Committed mint) ──────────── */
+.section--mint{
+  background: var(--mint-tint);
+}
 .pricing{
   display: grid; grid-template-columns: 1fr 1fr;
   gap: 56px; align-items: center;
@@ -482,9 +623,13 @@ a{ color: inherit; text-decoration: none; }
 @media (max-width: 880px){ .pricing{ grid-template-columns: 1fr; gap: 32px; } }
 .pricing-side h2{
   font-weight: 800;
-  font-size: clamp(32px, 4.2vw, 52px);
-  line-height: 1.05; letter-spacing: -0.04em;
+  font-size: clamp(36px, 4.6vw, 60px);
+  line-height: 1.04; letter-spacing: -0.045em;
   margin: 12px 0 16px;
+  color: var(--ink);
+}
+.pricing-side h2 .accent{
+  color: var(--mint-deep);
 }
 .pricing-side p{
   font-size: 17px; line-height: 1.5;
@@ -497,37 +642,42 @@ a{ color: inherit; text-decoration: none; }
   border: 1px solid var(--line);
   border-radius: var(--r-4);
   padding: 36px;
-  box-shadow: var(--elev-2);
+  box-shadow: var(--elev-3);
   position: relative;
 }
 .price-card .ribbon{
   position: absolute; top: 24px; right: 24px;
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 4px 10px; border-radius: var(--r-pill);
-  background: var(--mint-tint);
-  color: var(--mint-ink);
-  border: 1px solid oklch(85% 0.08 165);
+  padding: 5px 12px; border-radius: var(--r-pill);
+  background: var(--mint);
+  color: oklch(99% 0.01 165);
+  border: 1px solid var(--mint-deep);
   font-family: var(--font-mono); font-size: 11px;
   letter-spacing: 0.06em; text-transform: uppercase;
   font-weight: 500;
+  box-shadow: 0 2px 6px -1px oklch(48% 0.15 165 / 0.25);
 }
 .price-card .ribbon::before{
   content: ""; width: 6px; height: 6px;
-  border-radius: 50%; background: var(--mint);
+  border-radius: 50%; background: oklch(99% 0.01 165);
 }
 .price-amount{
-  display: flex; align-items: baseline; gap: 6px;
+  display: flex; align-items: baseline; gap: 8px;
   margin-block: 8px 4px;
+  flex-wrap: wrap;
 }
 .price-amount .num{
   font-weight: 800;
-  font-size: 72px; line-height: 1;
+  font-size: clamp(54px, 8vw, 72px);
+  line-height: 1;
   letter-spacing: -0.04em;
   font-family: var(--font-sans);
+  white-space: nowrap;
 }
 .price-amount .per{
   font-family: var(--font-mono); font-size: 13px;
   color: var(--ink-3); letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 .price-trial{
   display: inline-block;
@@ -796,7 +946,7 @@ a{ color: inherit; text-decoration: none; }
           <div class="preview-card">
             <div class="row head"><span>Devis · Dupont</span><span>D-0142</span></div>
             <div class="row"><span>Refonte identité</span><span>1×</span></div>
-            <div class="row"><span>Acompte 30%</span><span>—</span></div>
+            <div class="row"><span>Acompte 30%</span><span>756 €</span></div>
             <div class="row tot"><span>Total TTC</span><b>2 520 €</b></div>
           </div>
           <div class="meta">à l'instant</div>
@@ -816,52 +966,61 @@ a{ color: inherit; text-decoration: none; }
     <p class="desc">Quatre étapes, toujours dans le même ordre. Tu parles, Gary prépare, tu valides, c'est envoyé.</p>
   </div>
 
-  <div class="steps">
-    <div class="step">
+  <div class="story">
+    <div class="story-row">
       <span class="num">01</span>
-      <span class="icon" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="9" y="3" width="6" height="12" rx="3"/>
-          <path d="M5 11a7 7 0 0 0 14 0"/>
-          <path d="M12 18v3"/>
-        </svg>
-      </span>
-      <h3>Tu envoies un vocal</h3>
-      <p>« Devis ACME, 3 jours tournage, 800 € HT, TVA 20, acompte 30 ». En français, en marchant, entre deux clients.</p>
+      <div class="body">
+        <h3>Tu envoies un vocal</h3>
+        <p>« Devis ACME, 3 jours tournage, 800 € HT, TVA 20, acompte 30 ». En français, en marchant, entre deux clients.</p>
+      </div>
+      <div class="visual visual-wave" aria-hidden="true">
+        <span class="wf-static">
+          <span style="height: 8px"></span><span style="height: 16px"></span><span style="height: 26px"></span><span style="height: 12px"></span><span style="height: 30px"></span><span style="height: 18px"></span><span style="height: 22px"></span><span style="height: 10px"></span><span style="height: 28px"></span><span style="height: 14px"></span><span style="height: 24px"></span><span style="height: 8px"></span><span style="height: 18px"></span><span style="height: 20px"></span><span style="height: 10px"></span>
+        </span>
+        <span class="caption">0:14 · « devis ACME, 3 jours… »</span>
+      </div>
     </div>
-    <div class="step">
+
+    <div class="story-row">
       <span class="num">02</span>
-      <span class="icon" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-          <path d="M14 2v6h6"/>
-          <path d="M9 13h6"/>
-          <path d="M9 17h4"/>
-        </svg>
-      </span>
-      <h3>Gary prépare le devis</h3>
-      <p>Dix secondes plus tard, c'est rédigé. Mentions légales, numéro, ligne par ligne. Tu confirmes ou tu corriges d'une voix.</p>
+      <div class="body">
+        <h3>Gary prépare le devis</h3>
+        <p>Dix secondes plus tard, c'est rédigé. Mentions légales, numéro, ligne par ligne. Tu confirmes ou tu corriges d'une voix.</p>
+      </div>
+      <div class="visual visual-doc" aria-hidden="true">
+        <div class="doc-mock">
+          <div class="doc-head"><span>D-0142</span><span>ACME</span></div>
+          <div class="doc-line"></div>
+          <div class="doc-line mid"></div>
+          <div class="doc-line short"></div>
+          <div class="doc-total"><span>TTC</span><span class="amt">2 520 €</span></div>
+        </div>
+      </div>
     </div>
-    <div class="step">
+
+    <div class="story-row">
       <span class="num">03</span>
-      <span class="icon" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M22 2 11 13"/>
-          <path d="m22 2-7 20-4-9-9-4 20-7z"/>
-        </svg>
-      </span>
-      <h3>Envoi via Qonto</h3>
-      <p>Numérotation auto, PDF, et envoi direct. Quand le client signe, Gary génère la facture sans qu'on lui demande.</p>
+      <div class="body">
+        <h3>Envoi via Qonto</h3>
+        <p>Numérotation auto, PDF, et envoi direct. Quand le client signe, Gary génère la facture sans qu'on lui demande.</p>
+      </div>
+      <div class="visual visual-send" aria-hidden="true">
+        <span class="send-chip"><span class="dot"></span>envoyé · 09:23</span>
+        <span class="send-meta">D-0142 → contact@acme.fr</span>
+      </div>
     </div>
-    <div class="step">
+
+    <div class="story-row">
       <span class="num">04</span>
-      <span class="icon" aria-hidden="true">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 12h4l3-9 4 18 3-9h4"/>
-        </svg>
-      </span>
-      <h3>Suivi en un message</h3>
-      <p>Payé, en retard, en attente. Plus jamais de tableur. Tu demandes l'état du portefeuille, Gary répond.</p>
+      <div class="body">
+        <h3>Suivi en un message</h3>
+        <p>Payé, en retard, en attente. Plus jamais de tableur. Tu demandes l'état du portefeuille, Gary répond.</p>
+      </div>
+      <div class="visual visual-pipe" aria-hidden="true">
+        <div class="pipe-line"><strong>4</strong><span>payés</span></div>
+        <div class="pipe-line"><strong>2</strong><span>en attente</span></div>
+        <div class="pipe-line muted"><strong>0</strong><span>retard</span></div>
+      </div>
     </div>
   </div>
 </section>
@@ -883,7 +1042,8 @@ a{ color: inherit; text-decoration: none; }
       <p>Un clic depuis ton téléphone. Aucun téléchargement, aucune création de compte tiers.</p>
       <div class="quote">hello Gary</div>
     </div>
-    <div class="setup-card">
+    <div class="setup-card is-feature">
+      <span class="setup-flag"><span class="dot"></span>ta clé reste chez toi</span>
       <div class="num">2</div>
       <h3>Connecte Qonto</h3>
       <p>Via un proxy isolé que tu déploies en 5 minutes. Ta clé API ne quitte jamais ton compte, jamais chez nous.</p>
@@ -899,32 +1059,34 @@ a{ color: inherit; text-decoration: none; }
 </section>
 
 <!-- ────────────────────────────────────────── Tarif ── -->
-<section id="pricing" class="container section">
-  <div class="pricing">
-    <div class="pricing-side">
-      <span class="eyebrow">Un tarif. Tout dedans.</span>
-      <h2>Le prix d'un déjeuner par mois.</h2>
-      <p>Pas de limite sur les vocaux, pas de frais cachés, pas de paliers cachés derrière un appel commercial. Le prix Railway pour le proxy (~5 €) reste chez toi, pas chez nous.</p>
-    </div>
-
-    <div class="price-card">
-      <div class="ribbon">Beta</div>
-      <span class="eyebrow">Solo</span>
-      <div class="price-amount">
-        <span class="num">9,90 €</span>
-        <span class="per">/ mois HT</span>
+<section id="pricing" class="section section--mint">
+  <div class="container">
+    <div class="pricing">
+      <div class="pricing-side">
+        <span class="eyebrow">Un tarif. Tout dedans.</span>
+        <h2>Le prix d'un <span class="accent">déjeuner</span> par mois.</h2>
+        <p>Pas de limite sur les vocaux, pas de frais cachés, pas de paliers cachés derrière un appel commercial. Le prix Railway pour le proxy (~5 €) reste chez toi, pas chez nous.</p>
       </div>
-      <span class="price-trial">Essai gratuit · aucune carte requise</span>
-      <ul class="price-list">
-        <li>Devis et factures illimités</li>
-        <li>Vocaux illimités, en français</li>
-        <li>Mémoire client + tarifs apprise au fil de l'eau</li>
-        <li>Suivi des paiements en un message</li>
-        <li>Support direct sur Telegram</li>
-      </ul>
-      <a class="btn btn--primary btn--lg" href="https://t.me/mon_agent_qonto_bot" style="width: 100%">
-        Essayer gratuitement<span class="arrow">→</span>
-      </a>
+
+      <div class="price-card">
+        <div class="ribbon">Beta</div>
+        <span class="eyebrow">Solo</span>
+        <div class="price-amount">
+          <span class="num">9,90 €</span>
+          <span class="per">/ mois HT</span>
+        </div>
+        <span class="price-trial">Essai gratuit · aucune carte requise</span>
+        <ul class="price-list">
+          <li>Devis et factures illimités</li>
+          <li>Vocaux illimités, en français</li>
+          <li>Mémoire client + tarifs apprise au fil de l'eau</li>
+          <li>Suivi des paiements en un message</li>
+          <li>Support direct sur Telegram</li>
+        </ul>
+        <a class="btn btn--primary btn--lg" href="https://t.me/mon_agent_qonto_bot" style="width: 100%">
+          Essayer gratuitement<span class="arrow">→</span>
+        </a>
+      </div>
     </div>
   </div>
 </section>
