@@ -43,7 +43,7 @@ async def _fetch_client_invoices(tenant_id: str, client_id: str) -> list[dict]:
     if response.error:
         return []
     data = response.data or {}
-    return data.get("invoices", []) if isinstance(data, dict) else []
+    return data.get("client_invoices", []) if isinstance(data, dict) else []
 
 
 async def _bootstrap_client_context(

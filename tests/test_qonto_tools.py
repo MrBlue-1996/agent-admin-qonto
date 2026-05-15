@@ -138,7 +138,7 @@ async def test_client_find_bootstraps_projected_context_on_first_call():
             if cmd.endpoint == "/quotes":
                 return WSResponse(id=cmd.id, status=200, data={"quotes": [full_quote]})
             if cmd.endpoint == "/invoices":
-                return WSResponse(id=cmd.id, status=200, data={"invoices": [full_invoice]})
+                return WSResponse(id=cmd.id, status=200, data={"client_invoices": [full_invoice]})
             return WSResponse(id=cmd.id, status=404, error="Not found")
 
         mock_ws.send_command = AsyncMock(side_effect=route_command)

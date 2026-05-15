@@ -107,6 +107,47 @@ async def test_ws_connect_passes_bearer_token_in_header_not_url(monkeypatch):
     assert kwargs.get("additional_headers") == {"Authorization": "Bearer test-token-xyz"}
 
 
+# ---------------------------------------------------------------------------
+# Endpoint rewriting — /invoices → /client_invoices
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_invoices_endpoint_is_rewritten_to_client_invoices():
+    """The Qonto API uses /client_invoices, but agent tools send /invoices.
+
+    execute_command must translate /invoices → /client_invoices before
+    calling api_fetch so the request hits the correct Qonto path.
+    """
+    with patch("src.ws_client.api_fetch", AsyncMock(return_value={"client_invoices": []})) as mock_api:
+        cmd = WSCommand(id="inv1", method="GET", endpoint="/invoices", query={"page": "1"})
+        resp = await execute_command(cmd)
+
+    assert resp.status == 200
+    mock_api.assert_awaited_once_with("GET", "/client_invoices", body=None, query={"page": "1"})
+
+
+@pytest.mark.asyncio
+async def test_invoices_subpath_is_rewritten():
+    """/invoices/{id}/finalize must become /client_invoices/{id}/finalize."""
+    with patch("src.ws_client.api_fetch", AsyncMock(return_value={"client_invoice": {}})) as mock_api:
+        cmd = WSCommand(id="inv2", method="POST", endpoint="/invoices/inv-42/finalize")
+        resp = await execute_command(cmd)
+
+    assert resp.status == 200
+    mock_api.assert_awaited_once_with("POST", "/client_invoices/inv-42/finalize", body=None, query=None)
+
+
+@pytest.mark.asyncio
+async def test_quotes_endpoint_is_not_rewritten():
+    """/quotes is already the correct Qonto API path — no rewriting."""
+    with patch("src.ws_client.api_fetch", AsyncMock(return_value={"quotes": []})) as mock_api:
+        cmd = WSCommand(id="q2", method="GET", endpoint="/quotes")
+        await execute_command(cmd)
+
+    mock_api.assert_awaited_once_with("GET", "/quotes", body=None, query=None)
+
+
 @pytest.mark.asyncio
 async def test_ws_connect_returns_early_when_url_unset(monkeypatch):
     """Without CENTRAL_WS_URL the proxy must not attempt to connect or

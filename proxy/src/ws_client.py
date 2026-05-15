@@ -39,6 +39,22 @@ class WSResponse(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+# Endpoint rewriting
+# ---------------------------------------------------------------------------
+
+_ENDPOINT_REWRITES: dict[str, str] = {
+    "/invoices": "/client_invoices",
+}
+
+
+def _rewrite_endpoint(endpoint: str) -> str:
+    for prefix, target in _ENDPOINT_REWRITES.items():
+        if endpoint == prefix or endpoint.startswith(prefix + "/"):
+            return target + endpoint[len(prefix):]
+    return endpoint
+
+
+# ---------------------------------------------------------------------------
 # Command execution and connection loop
 # ---------------------------------------------------------------------------
 
@@ -60,7 +76,7 @@ async def execute_command(command: WSCommand) -> WSResponse:
     try:
         result = await api_fetch(
             command.method,
-            command.endpoint,
+            _rewrite_endpoint(command.endpoint),
             body=command.body,
             query=command.query,
         )
