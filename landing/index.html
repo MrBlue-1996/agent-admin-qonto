@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Gary, ta facture en deux minutes, à la voix.</title>
-<meta name="description" content="Gary, assistant IA voice-first sur Telegram. Tu dictes, il prépare devis et factures, tu valides, il envoie. Pour freelances français branchés Qonto." />
+<title>Gary, tes devis en deux minutes, à la voix.</title>
+<meta name="description" content="Gary, assistant Qonto sur Telegram. Tu dictes ce que tu veux facturer, il prépare le devis, tu valides, il envoie via Qonto. Pour indépendants français." />
 <link rel="icon" type="image/svg+xml" href="/design-system/v3/mark-gary.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -855,6 +855,347 @@ a{ color: inherit; text-decoration: none; }
 .phone-body .bubble:nth-child(2){ animation: bubble-in 0.4s 850ms var(--ease-out) backwards; }
 .phone-body .bubble:nth-child(3){ animation: bubble-in 0.4s 1100ms var(--ease-out) backwards; }
 
+/* ── Démo (section nouvelle) ───────────────────── */
+.demo{
+  padding-block: 72px 16px;
+  display: grid; grid-template-columns: 0.95fr 1.05fr;
+  gap: 56px; align-items: center;
+}
+@media (max-width: 880px){
+  .demo{ grid-template-columns: 1fr; padding-block: 32px 0; gap: 32px; }
+}
+.demo-side h2{
+  font-weight: 800;
+  font-size: clamp(28px, 3.6vw, 44px);
+  line-height: 1.06; letter-spacing: -0.035em;
+  margin: 14px 0 16px;
+}
+.demo-side .desc{
+  font-size: 16px; line-height: 1.55;
+  color: var(--ink-2);
+  max-width: 44ch;
+  margin: 0 0 24px;
+}
+.demo-frame{
+  position: relative;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  box-shadow: var(--elev-2);
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  padding: 24px;
+  display: flex; flex-direction: column; justify-content: center;
+}
+.demo-scene{
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 18px;
+  align-items: center;
+}
+@media (max-width: 720px){
+  .demo-scene{ grid-template-columns: 1fr; gap: 14px; }
+}
+.demo-step{
+  display: flex; flex-direction: column; gap: 10px;
+  align-items: flex-start;
+  animation: demo-fade 0.6s var(--ease-out) backwards;
+}
+.demo-step--voice    { animation-delay: 100ms; }
+.demo-step--preview  { animation-delay: 350ms; }
+.demo-step--sent     { animation-delay: 600ms; }
+@keyframes demo-fade {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.demo-caption{
+  font-family: var(--font-mono); font-size: 11px;
+  color: var(--ink-3); letter-spacing: 0.04em;
+}
+.demo-bubble{
+  background: var(--mint); color: oklch(99% 0.01 165);
+  border-radius: 12px;
+  padding: 9px 12px;
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 12px;
+  width: 100%;
+}
+.demo-bubble--voice{ min-width: 0; }
+.demo-bubble .play{
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: oklch(99% 0.01 165);
+  color: var(--mint-deep);
+  display: grid; place-items: center;
+  flex-shrink: 0;
+}
+.demo-bubble .play::before{
+  content: ""; border-style: solid;
+  border-width: 4px 0 4px 7px;
+  border-color: transparent transparent transparent currentColor;
+  margin-left: 2px;
+}
+.demo-bubble .wf{
+  display: flex; gap: 2px; align-items: center;
+  height: 20px; flex: 1; min-width: 0;
+}
+.demo-bubble .wf span{
+  width: 2px;
+  background: oklch(99% 0.01 165);
+  border-radius: 1px;
+  opacity: 0.85;
+  animation: wf 1.2s ease-in-out infinite;
+}
+.demo-bubble .dur{
+  font-family: var(--font-mono); font-size: 10px;
+  letter-spacing: 0.04em;
+}
+.demo-doc{
+  width: 100%;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 11px;
+  display: flex; flex-direction: column; gap: 3px;
+}
+.demo-doc .row{ display: flex; justify-content: space-between; gap: 8px; }
+.demo-doc .row.head{
+  font-family: var(--font-mono); font-size: 9.5px;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  color: var(--ink-3);
+  padding-bottom: 5px;
+  border-bottom: 1px dashed var(--line-2);
+}
+.demo-doc .row.tot{
+  padding-top: 5px;
+  border-top: 1px solid var(--line);
+  margin-top: 3px;
+  font-weight: 600;
+}
+.demo-doc .row.tot b{
+  font-family: var(--font-mono);
+  letter-spacing: -0.02em;
+  font-size: 13px;
+}
+.demo-chip{
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 14px;
+  background: var(--mint-tint);
+  border: 1px solid oklch(85% 0.08 165);
+  border-radius: var(--r-pill);
+  font-size: 12.5px; font-weight: 500;
+  color: var(--mint-ink);
+}
+.demo-chip .dot{
+  width: 6px; height: 6px;
+  border-radius: 50%; background: var(--mint);
+}
+.demo-badge{
+  position: absolute; top: 14px; right: 14px;
+  font-family: var(--font-mono); font-size: 10.5px;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--ink-3);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  padding: 4px 10px;
+}
+
+/* ── Sécurité (section nouvelle) ──────────────── */
+.security{ padding-block: 80px; }
+.security-grid{
+  display: grid; grid-template-columns: 1.05fr 0.95fr;
+  gap: 56px; align-items: center;
+}
+@media (max-width: 880px){
+  .security-grid{ grid-template-columns: 1fr; gap: 32px; }
+}
+.security-flow{
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: 14px;
+  padding: 28px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r-3);
+  box-shadow: var(--elev-1);
+}
+.security-node{
+  flex: 1; min-width: 110px;
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 14px 16px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-2);
+}
+.security-node.is-yours{
+  background: var(--mint-tint);
+  border-color: oklch(85% 0.08 165);
+}
+.security-node.is-qonto{
+  background: var(--indigo-tint);
+  border-color: oklch(85% 0.05 265);
+}
+.security-node-label{
+  font-weight: 600; font-size: 14px;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+.security-node-meta{
+  font-family: var(--font-mono); font-size: 11px;
+  color: var(--ink-3); letter-spacing: 0.04em;
+}
+.security-arrow{
+  font-family: var(--font-mono); font-size: 16px;
+  color: var(--ink-3);
+}
+@media (max-width: 720px){
+  .security-flow{ flex-direction: column; align-items: stretch; }
+  .security-node{ width: 100%; }
+  .security-arrow{ transform: rotate(90deg); text-align: center; }
+}
+.security-list{
+  list-style: none; padding: 0; margin: 0;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.security-list li{
+  position: relative;
+  padding-left: 28px;
+  font-size: 16px; line-height: 1.5;
+  color: var(--ink);
+}
+.security-list li::before{
+  content: ""; position: absolute; left: 0; top: 4px;
+  width: 18px; height: 18px;
+  border-radius: var(--r-1);
+  background: var(--mint-tint);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'><path d='M2.5 6L5 8.5L9.5 4' stroke='%2331836a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+/* ── Créateur (section nouvelle) ──────────────── */
+.maker{
+  padding-block: 80px;
+  background: var(--bg-2);
+  border-radius: var(--r-4);
+  margin-block: 16px;
+}
+.maker-inner{ max-width: 720px; margin: 0 auto; }
+.maker-inner h2{
+  font-weight: 800;
+  font-size: clamp(28px, 3.6vw, 44px);
+  line-height: 1.06; letter-spacing: -0.035em;
+  margin: 12px 0 28px;
+}
+.maker-body{
+  display: flex; flex-direction: column; gap: 18px;
+  margin-bottom: 28px;
+}
+.maker-body p{
+  margin: 0;
+  font-size: 17px; line-height: 1.6;
+  color: var(--ink);
+}
+.maker-body p:first-child{
+  font-size: 18px;
+  color: var(--ink);
+  font-weight: 500;
+}
+.maker-sign{
+  display: inline-flex; align-items: center; gap: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.maker-mark{
+  width: 28px; height: 28px;
+  border-radius: var(--r-pill);
+  background: var(--mint-tint);
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--mint-deep);
+}
+.maker-name{
+  font-family: var(--font-mono); font-size: 12.5px;
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
+}
+
+/* ── FAQ (section nouvelle) ───────────────────── */
+.faq{ padding-block: 80px; }
+.faq-list{
+  border-top: 1px solid var(--line);
+}
+.faq-item{
+  border-bottom: 1px solid var(--line);
+}
+.faq-item summary{
+  list-style: none;
+  cursor: pointer;
+  padding: 24px 0;
+  font-weight: 600; font-size: 18px;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 24px;
+  transition: color var(--dur-1) var(--ease-out);
+}
+.faq-item summary::-webkit-details-marker{ display: none; }
+.faq-item summary::after{
+  content: "+";
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: 24px;
+  color: var(--ink-3);
+  transition: transform var(--dur-2) var(--ease-out),
+              color var(--dur-1) var(--ease-out);
+  line-height: 1;
+}
+.faq-item[open] summary::after{
+  content: "−";
+  color: var(--mint-deep);
+}
+.faq-item summary:hover{ color: var(--mint-deep); }
+.faq-item summary:focus-visible{
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 4px;
+  border-radius: var(--r-1);
+}
+.faq-item p{
+  margin: 0 0 24px;
+  padding-right: 48px;
+  font-size: 16px; line-height: 1.6;
+  color: var(--ink-2);
+  max-width: 64ch;
+  animation: faq-reveal var(--dur-3) var(--ease-out);
+}
+@keyframes faq-reveal {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Lien secondaire dans Final CTA ───────────── */
+.final-secondary{
+  display: inline-block;
+  margin-left: 16px;
+  font-family: var(--font-mono); font-size: 12.5px;
+  letter-spacing: 0.04em;
+  color: oklch(78% 0.008 265);
+  border-bottom: 1px solid oklch(50% 0.012 265);
+  padding-bottom: 1px;
+  transition: color var(--dur-1) var(--ease-out),
+              border-color var(--dur-1) var(--ease-out);
+}
+.final-secondary:hover{
+  color: var(--mint-soft);
+  border-color: var(--mint-soft);
+}
+@media (max-width: 720px){
+  .final-secondary{
+    display: block;
+    margin: 16px 0 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce){
   *, *::before, *::after{
     animation-duration: 0.01ms !important;
@@ -892,6 +1233,7 @@ a{ color: inherit; text-decoration: none; }
       <a href="#how">Comment ça marche</a>
       <a href="#setup">Setup</a>
       <a href="#pricing">Tarif</a>
+      <a href="#faq">FAQ</a>
     </nav>
     <a class="btn btn--primary btn--sm" href="https://t.me/mon_agent_qonto_bot">
       Démarrer<span class="arrow">→</span>
@@ -902,16 +1244,16 @@ a{ color: inherit; text-decoration: none; }
 <!-- ──────────────────────────────────────── Hero ── -->
 <section class="container hero">
   <div>
-    <span class="eyebrow"><span class="eyebrow-pulse"></span>En écoute · pour freelances Qonto</span>
-    <h1>Ta facture en <span class="accent">deux minutes</span>, à la voix.</h1>
+    <span class="eyebrow"><span class="eyebrow-pulse"></span>En écoute · pour indépendants Qonto</span>
+    <h1>Tes devis en <span class="accent">deux minutes</span>. À la voix.</h1>
     <p class="hero-sub">
-      Gary, un assistant IA sur Telegram qui connaît tes clients et tes tarifs. Tu dictes, il prépare le devis ou la facture, tu valides, il envoie via Qonto.
+      Tu dictes ce que tu veux facturer. Gary prépare, tu valides, il envoie via Qonto. Tes clients, tes tarifs, retenus au fil de l'eau.
     </p>
     <div class="hero-cta">
       <a class="btn btn--primary btn--lg" href="https://t.me/mon_agent_qonto_bot">
         Démarrer sur Telegram<span class="arrow">→</span>
       </a>
-      <a class="btn btn--lg" href="#how">Voir comment</a>
+      <a class="btn btn--lg" href="#demo">Voir une démo · 60 sec</a>
     </div>
     <div class="hero-meta">
       <span class="dot"></span>aucune carte bancaire requise
@@ -956,6 +1298,46 @@ a{ color: inherit; text-decoration: none; }
   </div>
 </section>
 
+<!-- ──────────────────────────────────────── Démo ── -->
+<section id="demo" class="container demo">
+  <div class="demo-side">
+    <span class="eyebrow">Voir le workflow</span>
+    <h2>Soixante secondes, montre en main.</h2>
+    <p class="desc">Un vocal, un devis prêt, un envoi Qonto. C'est exactement ce que tu vas faire dans Telegram, deux minutes après ton inscription.</p>
+    <a class="btn btn--primary" href="https://t.me/mon_agent_qonto_bot">
+      Plutôt l'essayer en vrai<span class="arrow">→</span>
+    </a>
+  </div>
+  <div class="demo-frame" aria-label="Aperçu animé du workflow Gary">
+    <div class="demo-scene">
+      <div class="demo-step demo-step--voice">
+        <div class="demo-bubble demo-bubble--voice">
+          <span class="play"></span>
+          <span class="wf">
+            <span style="height:6px"></span><span style="height:11px"></span><span style="height:18px"></span><span style="height:8px"></span><span style="height:14px"></span><span style="height:16px"></span><span style="height:6px"></span><span style="height:12px"></span><span style="height:18px"></span><span style="height:9px"></span><span style="height:14px"></span><span style="height:7px"></span><span style="height:11px"></span><span style="height:15px"></span><span style="height:8px"></span>
+          </span>
+          <span class="dur">0:14</span>
+        </div>
+        <span class="demo-caption">Léa dicte son devis</span>
+      </div>
+      <div class="demo-step demo-step--preview">
+        <div class="demo-doc">
+          <div class="row head"><span>Devis · ACME</span><span>D-0143</span></div>
+          <div class="row"><span>Tournage 3 jours</span><span>2 400 €</span></div>
+          <div class="row"><span>Acompte 30%</span><span>720 €</span></div>
+          <div class="row tot"><span>Total TTC</span><b>2 880 €</b></div>
+        </div>
+        <span class="demo-caption">Gary prépare en 10 sec</span>
+      </div>
+      <div class="demo-step demo-step--sent">
+        <div class="demo-chip"><span class="dot"></span>envoyé · 09:23</div>
+        <span class="demo-caption">Validé, parti chez ACME</span>
+      </div>
+    </div>
+    <span class="demo-badge">aperçu · 0:14</span>
+  </div>
+</section>
+
 <!-- ──────────────────────────── Comment ça marche ── -->
 <section id="how" class="container section">
   <div class="section-head">
@@ -971,7 +1353,7 @@ a{ color: inherit; text-decoration: none; }
       <span class="num">01</span>
       <div class="body">
         <h3>Tu envoies un vocal</h3>
-        <p>« Devis ACME, 3 jours tournage, 800 € HT, TVA 20, acompte 30 ». En français, en marchant, entre deux clients.</p>
+        <p>« Devis ACME, 3 jours tournage, 800 € HT, TVA 20, acompte 30. » En français, entre deux clients, en marchant.</p>
       </div>
       <div class="visual visual-wave" aria-hidden="true">
         <span class="wf-static">
@@ -985,7 +1367,7 @@ a{ color: inherit; text-decoration: none; }
       <span class="num">02</span>
       <div class="body">
         <h3>Gary prépare le devis</h3>
-        <p>Dix secondes plus tard, c'est rédigé. Mentions légales, numéro, ligne par ligne. Tu confirmes ou tu corriges d'une voix.</p>
+        <p>Dix secondes plus tard, c'est rédigé. Mentions légales, numéro, ligne par ligne. Tu confirmes ou tu corriges, à la voix.</p>
       </div>
       <div class="visual visual-doc" aria-hidden="true">
         <div class="doc-mock">
@@ -1025,6 +1407,46 @@ a{ color: inherit; text-decoration: none; }
   </div>
 </section>
 
+<!-- ────────────────────────────────────── Sécurité ── -->
+<section id="security" class="container section security">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">Sécurité</span>
+      <h2>Ta clé Qonto ne quitte jamais ton compte.</h2>
+    </div>
+    <p class="desc">Pas chez nous. Pas dans un coffre partagé. Chez toi, sur un proxy isolé que tu héberges.</p>
+  </div>
+
+  <div class="security-grid">
+    <div class="security-flow" aria-hidden="true">
+      <div class="security-node">
+        <span class="security-node-label">Ton téléphone</span>
+        <span class="security-node-meta">Telegram</span>
+      </div>
+      <span class="security-arrow">→</span>
+      <div class="security-node">
+        <span class="security-node-label">Gary</span>
+        <span class="security-node-meta">notre serveur</span>
+      </div>
+      <span class="security-arrow">→</span>
+      <div class="security-node is-yours">
+        <span class="security-node-label">Ton proxy</span>
+        <span class="security-node-meta">Railway, chez toi</span>
+      </div>
+      <span class="security-arrow">→</span>
+      <div class="security-node is-qonto">
+        <span class="security-node-label">Qonto</span>
+        <span class="security-node-meta">ta banque</span>
+      </div>
+    </div>
+    <ul class="security-list">
+      <li>Ta clé API vit sur ton proxy Railway, hébergé sur ton compte personnel.</li>
+      <li>Gary appelle ton proxy, ne voit jamais la clé, ne la stocke jamais.</li>
+      <li>Tu révoques l'accès depuis Qonto, l'accès s'éteint la seconde d'après.</li>
+    </ul>
+  </div>
+</section>
+
 <!-- ────────────────────────────────────────── Setup ── -->
 <section id="setup" class="container section">
   <div class="section-head">
@@ -1043,10 +1465,10 @@ a{ color: inherit; text-decoration: none; }
       <div class="quote">hello Gary</div>
     </div>
     <div class="setup-card is-feature">
-      <span class="setup-flag"><span class="dot"></span>ta clé reste chez toi</span>
+      <span class="setup-flag"><span class="dot"></span>guide pas à pas</span>
       <div class="num">2</div>
       <h3>Connecte Qonto</h3>
-      <p>Via un proxy isolé que tu déploies en 5 minutes. Ta clé API ne quitte jamais ton compte, jamais chez nous.</p>
+      <p>Tu déploies un proxy isolé sur ton compte Railway en cinq minutes. On te guide écran par écran, rien à coder.</p>
       <div class="quote">clé · vérifiée ✓</div>
     </div>
     <div class="setup-card">
@@ -1058,6 +1480,25 @@ a{ color: inherit; text-decoration: none; }
   </div>
 </section>
 
+<!-- ───────────────────────────────────── Créateur ── -->
+<section id="maker" class="container section maker">
+  <div class="maker-inner">
+    <span class="eyebrow">Le créateur</span>
+    <h2>Pourquoi Gary existe.</h2>
+    <div class="maker-body">
+      <p>Je suis Yannick. Je tourne et je monte des vidéos en freelance depuis bientôt dix ans. Je facture sur Qonto.</p>
+      <p>Pendant des années, mes devis traînaient quatre jours dans mes notes avant que je les tape. Pas par flemme. Parce que rentrer le soir, ouvrir un tableur, recopier les mêmes infos client, c'est exactement ce qu'on n'a pas envie de faire après une journée de tournage.</p>
+      <p>J'ai construit Gary pour moi d'abord. Aujourd'hui il prépare mes devis pendant que je remballe le matériel. Je le partage parce que je sais qu'on est nombreux à avoir le même problème, peu importe le métier.</p>
+    </div>
+    <div class="maker-sign">
+      <span class="maker-mark">
+        <svg width="22" height="22" viewBox="0 0 64 64"><use href="#mark"/></svg>
+      </span>
+      <span class="maker-name">Yannick · YARMA VIDEOS</span>
+    </div>
+  </div>
+</section>
+
 <!-- ────────────────────────────────────────── Tarif ── -->
 <section id="pricing" class="section section--mint">
   <div class="container">
@@ -1065,7 +1506,7 @@ a{ color: inherit; text-decoration: none; }
       <div class="pricing-side">
         <span class="eyebrow">Un tarif. Tout dedans.</span>
         <h2>Le prix d'un <span class="accent">déjeuner</span> par mois.</h2>
-        <p>Pas de limite sur les vocaux, pas de frais cachés, pas de paliers cachés derrière un appel commercial. Le prix Railway pour le proxy (~5 €) reste chez toi, pas chez nous.</p>
+        <p>Tu rentabilises au premier devis envoyé le jour même au lieu de jeudi. Pas de palier, pas d'appel commercial. Le prix Railway pour le proxy (~5 €) reste chez toi, pas chez nous.</p>
       </div>
 
       <div class="price-card">
@@ -1091,15 +1532,46 @@ a{ color: inherit; text-decoration: none; }
   </div>
 </section>
 
+<!-- ──────────────────────────────────────── FAQ ── -->
+<section id="faq" class="container section faq">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">Questions fréquentes</span>
+      <h2>Ce qu'on nous demande.</h2>
+    </div>
+    <p class="desc">Les quatre questions qui reviennent. Réponses directes, sans détour.</p>
+  </div>
+
+  <div class="faq-list">
+    <details class="faq-item">
+      <summary>Ma clé API Qonto est en sécurité ?</summary>
+      <p>Ta clé reste sur ton proxy Railway, hébergé sur ton compte. Gary l'appelle, ne la stocke pas, ne la voit pas. Tu la révoques quand tu veux, l'accès s'éteint la seconde d'après.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Gary peut se tromper sur un montant ?</summary>
+      <p>Oui, comme n'importe quel humain qui transcrit un vocal. C'est pour ça qu'il te montre toujours le document avant d'envoyer. Aucune écriture Qonto sans ton OK explicite.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Et si je veux arrêter ?</summary>
+      <p>Tu arrêtes l'abonnement depuis Telegram, en un message. Pas d'engagement, pas d'appel commercial. Tes données Qonto restent chez toi, rien à exporter.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Gary remplace mon comptable ?</summary>
+      <p>Non. Gary fait des devis et des factures dans Qonto. La compta annuelle, les déclarations, les conseils fiscaux, c'est toujours pour ton comptable.</p>
+    </details>
+  </div>
+</section>
+
 <!-- ─────────────────────────────────── Final CTA ── -->
 <section class="container final">
   <div class="final-card">
     <div>
       <h2>Le devis que tu remets <em>à demain</em>, Gary le fait <em>maintenant</em>.</h2>
-      <p>Envoie une note vocale entre deux clients. Tu valides depuis le canapé. Le client reçoit avant le café.</p>
+      <p>Plus de soir à rattraper la paperasse. Plus de relance « tu m'envoies le devis ? ». Plus de fichier modèle à dupliquer. Un vocal de trente secondes, et c'est parti.</p>
       <a class="btn btn--primary btn--lg" href="https://t.me/mon_agent_qonto_bot">
         Démarrer sur Telegram<span class="arrow">→</span>
       </a>
+      <a class="final-secondary" href="#demo">ou voir une démo · 60 sec</a>
     </div>
     <div class="final-quote">
       <div class="voicememo">
