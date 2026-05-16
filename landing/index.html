@@ -855,225 +855,6 @@ a{ color: inherit; text-decoration: none; }
 .phone-body .bubble:nth-child(2){ animation: bubble-in 0.4s 850ms var(--ease-out) backwards; }
 .phone-body .bubble:nth-child(3){ animation: bubble-in 0.4s 1100ms var(--ease-out) backwards; }
 
-/* ── Démo (section nouvelle) ───────────────────── */
-.demo{
-  padding-block: 72px 16px;
-  display: grid; grid-template-columns: 0.95fr 1.05fr;
-  gap: 56px; align-items: center;
-}
-@media (max-width: 880px){
-  .demo{ grid-template-columns: 1fr; padding-block: 32px 0; gap: 32px; }
-}
-.demo-side h2{
-  font-weight: 800;
-  font-size: clamp(28px, 3.6vw, 44px);
-  line-height: 1.06; letter-spacing: -0.035em;
-  margin: 14px 0 16px;
-}
-.demo-side .desc{
-  font-size: 16px; line-height: 1.55;
-  color: var(--ink-2);
-  max-width: 44ch;
-  margin: 0 0 24px;
-}
-.demo-frame{
-  position: relative;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--r-3);
-  box-shadow: var(--elev-2);
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
-  padding: 24px;
-  display: flex; flex-direction: column; justify-content: center;
-}
-.demo-scene{
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 18px;
-  align-items: center;
-}
-@media (max-width: 720px){
-  .demo-scene{ grid-template-columns: 1fr; gap: 14px; }
-}
-.demo-step{
-  display: flex; flex-direction: column; gap: 10px;
-  align-items: flex-start;
-  animation: demo-fade 0.6s var(--ease-out) backwards;
-}
-.demo-step--voice    { animation-delay: 100ms; }
-.demo-step--preview  { animation-delay: 350ms; }
-.demo-step--sent     { animation-delay: 600ms; }
-@keyframes demo-fade {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-.demo-caption{
-  font-family: var(--font-mono); font-size: 11px;
-  color: var(--ink-3); letter-spacing: 0.04em;
-}
-.demo-bubble{
-  background: var(--mint); color: oklch(99% 0.01 165);
-  border-radius: 12px;
-  padding: 9px 12px;
-  display: inline-flex; align-items: center; gap: 8px;
-  font-size: 12px;
-  width: 100%;
-}
-.demo-bubble--voice{ min-width: 0; }
-.demo-bubble .play{
-  width: 22px; height: 22px;
-  border-radius: 50%;
-  background: oklch(99% 0.01 165);
-  color: var(--mint-deep);
-  display: grid; place-items: center;
-  flex-shrink: 0;
-}
-.demo-bubble .play::before{
-  content: ""; border-style: solid;
-  border-width: 4px 0 4px 7px;
-  border-color: transparent transparent transparent currentColor;
-  margin-left: 2px;
-}
-.demo-bubble .wf{
-  display: flex; gap: 2px; align-items: center;
-  height: 20px; flex: 1; min-width: 0;
-}
-.demo-bubble .wf span{
-  width: 2px;
-  background: oklch(99% 0.01 165);
-  border-radius: 1px;
-  opacity: 0.85;
-  animation: wf 1.2s ease-in-out infinite;
-}
-.demo-bubble .dur{
-  font-family: var(--font-mono); font-size: 10px;
-  letter-spacing: 0.04em;
-}
-.demo-doc{
-  width: 100%;
-  background: var(--bg-2);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px 12px;
-  font-size: 11px;
-  display: flex; flex-direction: column; gap: 3px;
-}
-.demo-doc .row{ display: flex; justify-content: space-between; gap: 8px; }
-.demo-doc .row.head{
-  font-family: var(--font-mono); font-size: 9.5px;
-  text-transform: uppercase; letter-spacing: 0.06em;
-  color: var(--ink-3);
-  padding-bottom: 5px;
-  border-bottom: 1px dashed var(--line-2);
-}
-.demo-doc .row.tot{
-  padding-top: 5px;
-  border-top: 1px solid var(--line);
-  margin-top: 3px;
-  font-weight: 600;
-}
-.demo-doc .row.tot b{
-  font-family: var(--font-mono);
-  letter-spacing: -0.02em;
-  font-size: 13px;
-}
-.demo-chip{
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 8px 14px;
-  background: var(--mint-tint);
-  border: 1px solid oklch(85% 0.08 165);
-  border-radius: var(--r-pill);
-  font-size: 12.5px; font-weight: 500;
-  color: var(--mint-ink);
-}
-.demo-chip .dot{
-  width: 6px; height: 6px;
-  border-radius: 50%; background: var(--mint);
-}
-.demo-badge{
-  position: absolute; top: 14px; right: 14px;
-  font-family: var(--font-mono); font-size: 10.5px;
-  letter-spacing: 0.06em; text-transform: uppercase;
-  color: var(--ink-3);
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: var(--r-pill);
-  padding: 4px 10px;
-}
-
-/* ── Sécurité (section nouvelle) ──────────────── */
-.security{ padding-block: 80px; }
-.security-grid{
-  display: grid; grid-template-columns: 1.05fr 0.95fr;
-  gap: 56px; align-items: center;
-}
-@media (max-width: 880px){
-  .security-grid{ grid-template-columns: 1fr; gap: 32px; }
-}
-.security-flow{
-  display: flex; flex-wrap: wrap; align-items: center;
-  gap: 14px;
-  padding: 28px;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--r-3);
-  box-shadow: var(--elev-1);
-}
-.security-node{
-  flex: 1; min-width: 110px;
-  display: flex; flex-direction: column; gap: 4px;
-  padding: 14px 16px;
-  background: var(--bg-2);
-  border: 1px solid var(--line);
-  border-radius: var(--r-2);
-}
-.security-node.is-yours{
-  background: var(--mint-tint);
-  border-color: oklch(85% 0.08 165);
-}
-.security-node.is-qonto{
-  background: var(--indigo-tint);
-  border-color: oklch(85% 0.05 265);
-}
-.security-node-label{
-  font-weight: 600; font-size: 14px;
-  color: var(--ink);
-  letter-spacing: -0.01em;
-}
-.security-node-meta{
-  font-family: var(--font-mono); font-size: 11px;
-  color: var(--ink-3); letter-spacing: 0.04em;
-}
-.security-arrow{
-  font-family: var(--font-mono); font-size: 16px;
-  color: var(--ink-3);
-}
-@media (max-width: 720px){
-  .security-flow{ flex-direction: column; align-items: stretch; }
-  .security-node{ width: 100%; }
-  .security-arrow{ transform: rotate(90deg); text-align: center; }
-}
-.security-list{
-  list-style: none; padding: 0; margin: 0;
-  display: flex; flex-direction: column; gap: 16px;
-}
-.security-list li{
-  position: relative;
-  padding-left: 28px;
-  font-size: 16px; line-height: 1.5;
-  color: var(--ink);
-}
-.security-list li::before{
-  content: ""; position: absolute; left: 0; top: 4px;
-  width: 18px; height: 18px;
-  border-radius: var(--r-1);
-  background: var(--mint-tint);
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'><path d='M2.5 6L5 8.5L9.5 4' stroke='%2331836a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/></svg>");
-  background-repeat: no-repeat;
-  background-position: center;
-}
-
 /* ── Créateur (section nouvelle) ──────────────── */
 .maker{
   padding-block: 80px;
@@ -1173,29 +954,6 @@ a{ color: inherit; text-decoration: none; }
   to   { opacity: 1; transform: translateY(0); }
 }
 
-/* ── Lien secondaire dans Final CTA ───────────── */
-.final-secondary{
-  display: inline-block;
-  margin-left: 16px;
-  font-family: var(--font-mono); font-size: 12.5px;
-  letter-spacing: 0.04em;
-  color: oklch(78% 0.008 265);
-  border-bottom: 1px solid oklch(50% 0.012 265);
-  padding-bottom: 1px;
-  transition: color var(--dur-1) var(--ease-out),
-              border-color var(--dur-1) var(--ease-out);
-}
-.final-secondary:hover{
-  color: var(--mint-soft);
-  border-color: var(--mint-soft);
-}
-@media (max-width: 720px){
-  .final-secondary{
-    display: block;
-    margin: 16px 0 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce){
   *, *::before, *::after{
     animation-duration: 0.01ms !important;
@@ -1253,7 +1011,7 @@ a{ color: inherit; text-decoration: none; }
       <a class="btn btn--primary btn--lg" href="https://t.me/mon_agent_qonto_bot">
         Démarrer sur Telegram<span class="arrow">→</span>
       </a>
-      <a class="btn btn--lg" href="#demo">Voir une démo · 60 sec</a>
+      <a class="btn btn--lg" href="#how">Voir comment</a>
     </div>
     <div class="hero-meta">
       <span class="dot"></span>aucune carte bancaire requise
@@ -1298,46 +1056,6 @@ a{ color: inherit; text-decoration: none; }
   </div>
 </section>
 
-<!-- ──────────────────────────────────────── Démo ── -->
-<section id="demo" class="container demo">
-  <div class="demo-side">
-    <span class="eyebrow">Voir le workflow</span>
-    <h2>Soixante secondes, montre en main.</h2>
-    <p class="desc">Un vocal, un devis prêt, un envoi Qonto. C'est exactement ce que tu vas faire dans Telegram, deux minutes après ton inscription.</p>
-    <a class="btn btn--primary" href="https://t.me/mon_agent_qonto_bot">
-      Plutôt l'essayer en vrai<span class="arrow">→</span>
-    </a>
-  </div>
-  <div class="demo-frame" aria-label="Aperçu animé du workflow Gary">
-    <div class="demo-scene">
-      <div class="demo-step demo-step--voice">
-        <div class="demo-bubble demo-bubble--voice">
-          <span class="play"></span>
-          <span class="wf">
-            <span style="height:6px"></span><span style="height:11px"></span><span style="height:18px"></span><span style="height:8px"></span><span style="height:14px"></span><span style="height:16px"></span><span style="height:6px"></span><span style="height:12px"></span><span style="height:18px"></span><span style="height:9px"></span><span style="height:14px"></span><span style="height:7px"></span><span style="height:11px"></span><span style="height:15px"></span><span style="height:8px"></span>
-          </span>
-          <span class="dur">0:14</span>
-        </div>
-        <span class="demo-caption">Léa dicte son devis</span>
-      </div>
-      <div class="demo-step demo-step--preview">
-        <div class="demo-doc">
-          <div class="row head"><span>Devis · ACME</span><span>D-0143</span></div>
-          <div class="row"><span>Tournage 3 jours</span><span>2 400 €</span></div>
-          <div class="row"><span>Acompte 30%</span><span>720 €</span></div>
-          <div class="row tot"><span>Total TTC</span><b>2 880 €</b></div>
-        </div>
-        <span class="demo-caption">Gary prépare en 10 sec</span>
-      </div>
-      <div class="demo-step demo-step--sent">
-        <div class="demo-chip"><span class="dot"></span>envoyé · 09:23</div>
-        <span class="demo-caption">Validé, parti chez ACME</span>
-      </div>
-    </div>
-    <span class="demo-badge">aperçu · 0:14</span>
-  </div>
-</section>
-
 <!-- ──────────────────────────── Comment ça marche ── -->
 <section id="how" class="container section">
   <div class="section-head">
@@ -1345,7 +1063,7 @@ a{ color: inherit; text-decoration: none; }
       <span class="eyebrow">Le quotidien avec Gary</span>
       <h2>Comment ça marche.</h2>
     </div>
-    <p class="desc">Quatre étapes, toujours dans le même ordre. Tu parles, Gary prépare, tu valides, c'est envoyé.</p>
+    <p class="desc">Trois étapes, toujours dans le même ordre. Tu parles, Gary prépare, tu valides, c'est envoyé.</p>
   </div>
 
   <div class="story">
@@ -1392,58 +1110,6 @@ a{ color: inherit; text-decoration: none; }
       </div>
     </div>
 
-    <div class="story-row">
-      <span class="num">04</span>
-      <div class="body">
-        <h3>Suivi en un message</h3>
-        <p>Payé, en retard, en attente. Plus jamais de tableur. Tu demandes l'état du portefeuille, Gary répond.</p>
-      </div>
-      <div class="visual visual-pipe" aria-hidden="true">
-        <div class="pipe-line"><strong>4</strong><span>payés</span></div>
-        <div class="pipe-line"><strong>2</strong><span>en attente</span></div>
-        <div class="pipe-line muted"><strong>0</strong><span>retard</span></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ────────────────────────────────────── Sécurité ── -->
-<section id="security" class="container section security">
-  <div class="section-head">
-    <div>
-      <span class="eyebrow">Sécurité</span>
-      <h2>Ta clé Qonto ne quitte jamais ton compte.</h2>
-    </div>
-    <p class="desc">Pas chez nous. Pas dans un coffre partagé. Chez toi, sur un proxy isolé que tu héberges.</p>
-  </div>
-
-  <div class="security-grid">
-    <div class="security-flow" aria-hidden="true">
-      <div class="security-node">
-        <span class="security-node-label">Ton téléphone</span>
-        <span class="security-node-meta">Telegram</span>
-      </div>
-      <span class="security-arrow">→</span>
-      <div class="security-node">
-        <span class="security-node-label">Gary</span>
-        <span class="security-node-meta">notre serveur</span>
-      </div>
-      <span class="security-arrow">→</span>
-      <div class="security-node is-yours">
-        <span class="security-node-label">Ton proxy</span>
-        <span class="security-node-meta">Railway, chez toi</span>
-      </div>
-      <span class="security-arrow">→</span>
-      <div class="security-node is-qonto">
-        <span class="security-node-label">Qonto</span>
-        <span class="security-node-meta">ta banque</span>
-      </div>
-    </div>
-    <ul class="security-list">
-      <li>Ta clé API vit sur ton proxy Railway, hébergé sur ton compte personnel.</li>
-      <li>Gary appelle ton proxy, ne voit jamais la clé, ne la stocke jamais.</li>
-      <li>Tu révoques l'accès depuis Qonto, l'accès s'éteint la seconde d'après.</li>
-    </ul>
   </div>
 </section>
 
@@ -1465,10 +1131,10 @@ a{ color: inherit; text-decoration: none; }
       <div class="quote">hello Gary</div>
     </div>
     <div class="setup-card is-feature">
-      <span class="setup-flag"><span class="dot"></span>guide pas à pas</span>
+      <span class="setup-flag"><span class="dot"></span>ta clé reste chez toi</span>
       <div class="num">2</div>
       <h3>Connecte Qonto</h3>
-      <p>Tu déploies un proxy isolé sur ton compte Railway en cinq minutes. On te guide écran par écran, rien à coder.</p>
+      <p>Tu déploies un proxy isolé sur ton compte Railway en cinq minutes. Ta clé API ne quitte jamais ton compte, jamais chez nous.</p>
       <div class="quote">clé · vérifiée ✓</div>
     </div>
     <div class="setup-card">
@@ -1571,7 +1237,6 @@ a{ color: inherit; text-decoration: none; }
       <a class="btn btn--primary btn--lg" href="https://t.me/mon_agent_qonto_bot">
         Démarrer sur Telegram<span class="arrow">→</span>
       </a>
-      <a class="final-secondary" href="#demo">ou voir une démo · 60 sec</a>
     </div>
     <div class="final-quote">
       <div class="voicememo">
