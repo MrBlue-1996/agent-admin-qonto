@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <defs>
+    <pattern id="dots" x="0" y="0" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="1" cy="1" r="1" fill="oklch(22% 0.025 265 / 0.06)"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="630" fill="oklch(98.5% 0.004 95)"/>
+  <rect width="1200" height="630" fill="url(#dots)"/>
+
+  <g transform="translate(120, 110)" fill="oklch(60% 0.16 165)">
+    <rect x="0"   y="32" width="14" height="32" rx="7"/>
+    <rect x="24"  y="16" width="14" height="64" rx="7"/>
+    <rect x="48"  y="0"  width="14" height="96" rx="7"/>
+    <rect x="72"  y="20" width="14" height="56" rx="7"/>
+    <rect x="96"  y="36" width="14" height="24" rx="7"/>
+  </g>
+
+  <text x="120" y="280" font-family="Geist, sans-serif" font-weight="500" font-size="28" letter-spacing="3" fill="oklch(54% 0.014 265)" text-transform="uppercase">VOTRE ASSISTANT QONTO · 24/7</text>
+
+  <text x="120" y="400" font-family="Geist, sans-serif" font-weight="800" font-size="92" letter-spacing="-3.5" fill="oklch(22% 0.025 265)">Gérez vos factures</text>
+  <text x="120" y="500" font-family="Geist, sans-serif" font-weight="800" font-size="92" letter-spacing="-3.5">
+    <tspan fill="oklch(22% 0.025 265)">à la </tspan><tspan fill="oklch(48% 0.15 165)">voix</tspan><tspan fill="oklch(22% 0.025 265)">.</tspan>
+  </text>
+
+  <text x="120" y="585" font-family="Geist Mono, ui-monospace, monospace" font-weight="500" font-size="20" letter-spacing="2" fill="oklch(54% 0.014 265)">GARY · TELEGRAM · POUR FREELANCES QONTO</text>
+</svg>
