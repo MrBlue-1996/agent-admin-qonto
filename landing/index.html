@@ -198,6 +198,12 @@ a{ color: inherit; text-decoration: none; }
 }
 
 /* ── Hero ──────────────────────────────────────── */
+.hero-bg{
+  background:
+    radial-gradient(ellipse 800px 400px at 80% 0%, var(--mint-tint), transparent 60%),
+    radial-gradient(ellipse 600px 300px at 0% 100%, var(--indigo-tint), transparent 60%);
+  border-bottom: 1px solid var(--line);
+}
 .hero{
   padding-block: 80px 64px;
   display: grid;
@@ -964,6 +970,7 @@ a{ color: inherit; text-decoration: none; }
 </header>
 
 <!-- ──────────────────────────────────────── Hero ── -->
+<div class="hero-bg">
 <section class="container hero">
   <div>
     <h1>Gérez vos factures <span class="accent">à la voix</span>.</h1>
@@ -1018,6 +1025,7 @@ a{ color: inherit; text-decoration: none; }
     </div>
   </div>
 </section>
+</div>
 
 <!-- ──────────────────────────── Comment ça marche ── -->
 <section id="how" class="container section">
