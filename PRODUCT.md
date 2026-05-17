@@ -3,7 +3,7 @@
 ## Identity
 
 **Name** : Gary.
-**Public-facing** : "Gary" est l'agent IA, pas l'entreprise. Le sous-titre récurrent : *Ton assistant Qonto, 24/7.*
+**Public-facing** : "Gary" est l'agent IA, pas l'entreprise. Le sous-titre récurrent : *Votre assistant Qonto, 24/7.*
 **Not** : KARATA est juste un user/operator dans le système, jamais utilisé en marketing.
 
 ## Users
@@ -38,19 +38,26 @@ Ne jamais collapser les deux : un hero marketing peut être Committed/Drenched, 
 
 ## Tone
 
-- **Voix** : "tu", direct, jamais corporate.
-- **Style** : phrases courtes. Pas de superlatifs. Pas d'emojis dans les confirmations Qonto (les écritures sont sérieuses). Emojis sobres (✓ ✗ ←) acceptés ailleurs.
-- **Métaphores** : aucune. On dit ce qui se passe, pas ce que ça évoque.
-- **Pas de em dashes** dans toute l'UI et la copy. Virgule, deux-points, point.
+Deux registres distincts coexistent :
+
+- **Voix produit (Gary dans Telegram, confirmations, erreurs)** : "tu", direct, jamais corporate. Comme un collègue compétent qui ne perd pas de temps.
+- **Voix marketing (landing, site, communication externe)** : "vous", formel mais direct. Respect du visiteur B2B, sans corporate.
+
+**Communs aux deux registres** :
+- Phrases courtes. Pas de superlatifs.
+- Métaphores : aucune. On dit ce qui se passe, pas ce que ça évoque.
+- Pas de em dashes. Virgule, deux-points, point.
+- Pas d'anglicismes.
+- Pas d'emojis dans les confirmations Qonto (les écritures sont sérieuses). Emojis sobres (✓ ✗ ←) acceptés ailleurs.
 
 **Exemples** :
 
-| ✗ Pas comme ça | ✓ Comme ça |
-|---|---|
-| "Devis créé avec succès ! 🎉" | "Devis 1500 € HT prêt. Je l'envoie à Jean ?" |
-| "Oups, une erreur est survenue !" | "Qonto a refusé : TVA invalide. 0.085 ou 0.2 ?" |
-| "Découvrez Gary, votre allié business" | "Ton assistant Qonto, 24/7." |
-| "Empower your freelance journey" | (pas d'anglicismes) |
+| Contexte | ✗ Pas comme ça | ✓ Comme ça |
+|---|---|---|
+| Gary (produit) | "Devis créé avec succès ! 🎉" | "Devis 1500 € HT prêt. Je l'envoie à Jean ?" |
+| Gary (produit) | "Oups, une erreur est survenue !" | "Qonto a refusé : TVA invalide. 0.085 ou 0.2 ?" |
+| Marketing | "Découvrez Gary, votre allié business" | "Gérez vos factures à la voix." |
+| Marketing | "Empower your freelance journey" | (pas d'anglicismes) |
 
 ## Strategic principles
 
