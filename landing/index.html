@@ -824,11 +824,30 @@ a{ color: inherit; text-decoration: none; }
   position: relative;
 }
 .testimonial-author{
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
   font-family: var(--font-mono);
   font-size: 13px;
   letter-spacing: 0.04em;
   color: var(--ink-2);
   margin-bottom: 28px;
+}
+.testimonial-avatar{
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  background: var(--mint-tint);
+  color: var(--mint-deep);
+  border: 1px solid oklch(85% 0.08 165);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  flex-shrink: 0;
+  user-select: none;
 }
 .testimonial-cta{
   display: flex; justify-content: flex-start;
@@ -1104,7 +1123,10 @@ a{ color: inherit; text-decoration: none; }
     <blockquote class="testimonial-quote" cite="https://t.me/mon_agent_qonto_bot">
       Avec Gary, je n'attends plus d'être devant mon ordinateur pour faire mes devis. C'est un gain de temps incroyable. Et je peux même suivre l'évolution de mon CA.
     </blockquote>
-    <div class="testimonial-author">Jessica Adelson · community manager freelance</div>
+    <div class="testimonial-author">
+      <span class="testimonial-avatar" aria-hidden="true">JA</span>
+      <span>Jessica Adelson · community manager freelance</span>
+    </div>
     <div class="testimonial-cta">
       <a class="testimonial-link" href="https://t.me/mon_agent_qonto_bot">
         Démarrer comme Jessica<span class="arrow">→</span>
