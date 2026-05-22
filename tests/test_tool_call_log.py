@@ -16,7 +16,6 @@ from src.dashboard.cron import _seconds_until_next_purge, purge_tool_call_logs
 from src.models.tool_call_log import ToolCallLog
 from src.observability.tool_call_log import _build_row
 
-
 # --- _build_row : pur, sans DB --------------------------------------------
 
 

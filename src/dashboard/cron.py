@@ -174,6 +174,8 @@ async def purge_tool_call_logs_loop() -> None:
             async with async_session_factory() as session:
                 deleted = await purge_tool_call_logs(session)
                 await session.commit()
-            logger.info("tool_call_logs purge: deleted %d rows older than %d days", deleted, _TOOL_CALL_LOG_RETENTION_DAYS)
+            logger.info(
+                "tool_call_logs purge: deleted %d rows older than %d days", deleted, _TOOL_CALL_LOG_RETENTION_DAYS
+            )
         except Exception:
             logger.exception("tool_call_logs purge failed")
