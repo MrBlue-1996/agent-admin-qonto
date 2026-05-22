@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import time
 import uuid
 
 import anthropic
@@ -49,6 +50,7 @@ from src.config import settings
 from src.models.conversation import ConversationMessage
 from src.models.tenant_profile import TenantProfile
 from src.observability.llm_usage import record_anthropic
+from src.observability.tool_call_log import record_tool_call
 
 SYSTEM_PROMPT = (
     "Tu es un assistant Qonto pour freelances français. "
@@ -767,9 +769,11 @@ async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: s
 
         tool_results = []
         for block in tool_blocks:
+            t0 = time.perf_counter()
             dispatcher = _TOOL_DISPATCH.get(block.name)
             if dispatcher is None:
                 result = {"error": f"Unknown tool: {block.name}"}
+                status = "unknown_tool"
             else:
                 try:
                     result = await dispatcher(
@@ -777,9 +781,31 @@ async def run_agent(session: AsyncSession, tenant_id: uuid.UUID, user_message: s
                         (session, tenant_id),
                         block.input,
                     )
+                    status = "error" if isinstance(result, dict) and result.get("error") else "ok"
                 except Exception as exc:
                     logger.exception("Tool %s failed", block.name)
                     result = {"error": str(exc)}
+                    status = "error"
+
+            duration_ms = int((time.perf_counter() - t0) * 1000)
+            logger.info(
+                "tool_call tenant=%s tool=%s status=%s ms=%d",
+                tenant_id,
+                block.name,
+                status,
+                duration_ms,
+            )
+            asyncio.create_task(
+                record_tool_call(
+                    tenant_id=tenant_id,
+                    tool_name=block.name,
+                    tool_use_id=block.id,
+                    tool_input=block.input,
+                    result=result,
+                    status=status,
+                    duration_ms=duration_ms,
+                )
+            )
 
             if isinstance(result, dict) and result.get("error") in _PROXY_ERRORS:
                 asyncio.create_task(_track_proxy_failure(tenant_id))

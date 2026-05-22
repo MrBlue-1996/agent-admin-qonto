@@ -17,6 +17,7 @@ from src.models.proxy import ProxyConnection
 from src.models.subscription import Subscription
 from src.models.tenant import Base, Tenant, User
 from src.models.tenant_profile import TenantProfile
+from src.models.tool_call_log import ToolCallLog
 
 __all__ = [
     "AdminSession",
@@ -37,5 +38,6 @@ __all__ = [
     "Subscription",
     "Tenant",
     "TenantProfile",
+    "ToolCallLog",
     "User",
 ]

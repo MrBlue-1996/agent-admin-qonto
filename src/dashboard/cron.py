@@ -35,6 +35,9 @@ _RECAP_WINDOW_START_HOUR_MONTREAL = 18
 _RECAP_WINDOW_END_HOUR_MONTREAL = 20
 # Cadence de check du récap mensuel.
 _RECAP_CHECK_INTERVAL_SECONDS = 30 * 60
+# Rétention du journal des appels d'outils + heure de purge quotidienne (UTC).
+_TOOL_CALL_LOG_RETENTION_DAYS = 30
+_PURGE_HOUR_UTC = 4
 
 
 def _seconds_until_next_daily_resync(now: datetime | None = None) -> float:
@@ -126,3 +129,51 @@ async def monthly_recap_loop() -> None:
         except asyncio.CancelledError:
             logger.info("dashboard monthly recap loop cancelled")
             raise
+
+
+def _seconds_until_next_purge(now: datetime | None = None) -> float:
+    """Secondes jusqu'au prochain passage à `_PURGE_HOUR_UTC` UTC.
+
+    À l'heure pile, renvoie 24h pour ne pas tirer deux fois.
+    """
+    now = now or datetime.now(UTC)
+    target = now.replace(hour=_PURGE_HOUR_UTC, minute=0, second=0, microsecond=0)
+    if target <= now:
+        target += timedelta(days=1)
+    return (target - now).total_seconds()
+
+
+async def purge_tool_call_logs(session, now: datetime | None = None) -> int:
+    """Supprime les appels d'outils de plus de `_TOOL_CALL_LOG_RETENTION_DAYS` jours.
+
+    Prend la session en paramètre (testable) ; ne commit pas — l'appelant commit.
+    Renvoie le nombre de lignes supprimées.
+    """
+    from sqlalchemy import delete
+
+    from src.models.tool_call_log import ToolCallLog
+
+    cutoff = (now or datetime.now(UTC)) - timedelta(days=_TOOL_CALL_LOG_RETENTION_DAYS)
+    res = await session.execute(delete(ToolCallLog).where(ToolCallLog.created_at < cutoff))
+    return res.rowcount or 0
+
+
+async def purge_tool_call_logs_loop() -> None:
+    """Boucle infinie : chaque jour à `_PURGE_HOUR_UTC` UTC, purge le journal d'outils."""
+    logger.info("tool_call_logs purge loop started")
+    while True:
+        sleep_secs = _seconds_until_next_purge()
+        logger.info("tool_call_logs purge: next run in %.0fs (~%.1fh)", sleep_secs, sleep_secs / 3600)
+        try:
+            await asyncio.sleep(sleep_secs)
+        except asyncio.CancelledError:
+            logger.info("tool_call_logs purge loop cancelled")
+            raise
+
+        try:
+            async with async_session_factory() as session:
+                deleted = await purge_tool_call_logs(session)
+                await session.commit()
+            logger.info("tool_call_logs purge: deleted %d rows older than %d days", deleted, _TOOL_CALL_LOG_RETENTION_DAYS)
+        except Exception:
+            logger.exception("tool_call_logs purge failed")

@@ -21,13 +21,14 @@ bot_app = None
 _health_check_task = None
 _dashboard_resync_task = None
 _monthly_recap_task = None
+_tool_log_purge_task = None
 
 limiter = Limiter(key_func=get_remote_address)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-    global bot_app, _health_check_task, _dashboard_resync_task, _monthly_recap_task
+    global bot_app, _health_check_task, _dashboard_resync_task, _monthly_recap_task, _tool_log_purge_task
 
     logging.basicConfig(
         level=settings.log_level.upper(),
@@ -46,14 +47,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     _health_check_task = asyncio.create_task(health_check_loop())
 
-    from src.dashboard.cron import daily_full_resync_loop, monthly_recap_loop
+    from src.dashboard.cron import daily_full_resync_loop, monthly_recap_loop, purge_tool_call_logs_loop
 
     _dashboard_resync_task = asyncio.create_task(daily_full_resync_loop())
     _monthly_recap_task = asyncio.create_task(monthly_recap_loop())
+    _tool_log_purge_task = asyncio.create_task(purge_tool_call_logs_loop())
 
     yield
 
-    for task in (_health_check_task, _dashboard_resync_task, _monthly_recap_task):
+    for task in (_health_check_task, _dashboard_resync_task, _monthly_recap_task, _tool_log_purge_task):
         if task is not None:
             task.cancel()
             try:
