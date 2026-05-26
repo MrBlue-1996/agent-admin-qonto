@@ -45,6 +45,11 @@ class Settings(BaseSettings):
     # KPI interne. À ajuster manuellement si l'écart devient gênant.
     eur_usd_rate: float = 0.92
 
+    # Early bird promo : coupon Stripe appliqué aux N premiers tenants Solo.
+    # Laisser vide pour désactiver la promo.
+    stripe_early_bird_coupon: str = ""
+    early_bird_max: int = 10
+
 
 settings = Settings()
 

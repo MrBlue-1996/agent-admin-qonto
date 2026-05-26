@@ -75,7 +75,7 @@ async def handle_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
                 tenant.onboarding_step = "payment_pending"
                 await session.commit()
 
-            checkout_url = await create_checkout_session(update.effective_user.id)
+            checkout_url = await create_checkout_session(update.effective_user.id, db=session)
             await context.bot.send_message(
                 chat_id=chat_id,
                 text=f"Bienvenue {first_name} ! Je suis ton assistant Qonto.",

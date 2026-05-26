@@ -92,6 +92,120 @@ async def test_create_checkout_session_pro_plan():
 
 
 # ---------------------------------------------------------------------------
+# Early bird coupon
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_checkout_with_early_bird_coupon(db_session: AsyncSession):
+    """Solo checkout applies coupon when < early_bird_max subscriptions exist."""
+    mock_stripe_session = MagicMock()
+    mock_stripe_session.url = "https://checkout.stripe.com/pay/cs_promo"
+
+    with (
+        patch("src.billing.stripe_checkout.settings") as mock_settings,
+        patch(
+            "src.billing.stripe_checkout.stripe.checkout.Session.create", return_value=mock_stripe_session
+        ) as mock_create,
+    ):
+        mock_settings.stripe_early_bird_coupon = "EARLY_BIRD_3EUR"
+        mock_settings.early_bird_max = 10
+        mock_settings.webhook_base_url = "https://test.example.com"
+
+        url = await create_checkout_session(telegram_user_id=42, plan="solo", db=db_session)
+
+    assert url == "https://checkout.stripe.com/pay/cs_promo"
+    call_kwargs = mock_create.call_args.kwargs
+    assert call_kwargs["discounts"] == [{"coupon": "EARLY_BIRD_3EUR"}]
+
+
+@pytest.mark.asyncio
+async def test_checkout_no_coupon_when_quota_reached(db_session: AsyncSession):
+    """Solo checkout does NOT apply coupon when >= early_bird_max subscriptions exist."""
+    # Create 10 active subscriptions to fill the quota
+    for i in range(10):
+        tenant = Tenant(name=f"Tenant {i}")
+        db_session.add(tenant)
+        await db_session.flush()
+        sub = Subscription(
+            tenant_id=tenant.id,
+            stripe_customer_id=f"cus_{i}",
+            stripe_subscription_id=f"sub_{i}",
+            plan="solo",
+            status="active",
+            actions_used=0,
+            actions_limit=50,
+        )
+        db_session.add(sub)
+    await db_session.commit()
+
+    mock_stripe_session = MagicMock()
+    mock_stripe_session.url = "https://checkout.stripe.com/pay/cs_no_promo"
+
+    with (
+        patch("src.billing.stripe_checkout.settings") as mock_settings,
+        patch(
+            "src.billing.stripe_checkout.stripe.checkout.Session.create", return_value=mock_stripe_session
+        ) as mock_create,
+    ):
+        mock_settings.stripe_early_bird_coupon = "EARLY_BIRD_3EUR"
+        mock_settings.early_bird_max = 10
+        mock_settings.webhook_base_url = "https://test.example.com"
+
+        url = await create_checkout_session(telegram_user_id=42, plan="solo", db=db_session)
+
+    assert url == "https://checkout.stripe.com/pay/cs_no_promo"
+    call_kwargs = mock_create.call_args.kwargs
+    assert "discounts" not in call_kwargs
+
+
+@pytest.mark.asyncio
+async def test_checkout_no_coupon_for_pro_plan(db_session: AsyncSession):
+    """Pro checkout never applies early bird coupon."""
+    mock_stripe_session = MagicMock()
+    mock_stripe_session.url = "https://checkout.stripe.com/pay/cs_pro"
+
+    with (
+        patch("src.billing.stripe_checkout.settings") as mock_settings,
+        patch(
+            "src.billing.stripe_checkout.stripe.checkout.Session.create", return_value=mock_stripe_session
+        ) as mock_create,
+    ):
+        mock_settings.stripe_early_bird_coupon = "EARLY_BIRD_3EUR"
+        mock_settings.early_bird_max = 10
+        mock_settings.webhook_base_url = "https://test.example.com"
+
+        url = await create_checkout_session(telegram_user_id=42, plan="pro", db=db_session)
+
+    assert url == "https://checkout.stripe.com/pay/cs_pro"
+    call_kwargs = mock_create.call_args.kwargs
+    assert "discounts" not in call_kwargs
+
+
+@pytest.mark.asyncio
+async def test_checkout_no_coupon_when_not_configured():
+    """No coupon applied when STRIPE_EARLY_BIRD_COUPON is empty."""
+    mock_stripe_session = MagicMock()
+    mock_stripe_session.url = "https://checkout.stripe.com/pay/cs_no_config"
+
+    with (
+        patch("src.billing.stripe_checkout.settings") as mock_settings,
+        patch(
+            "src.billing.stripe_checkout.stripe.checkout.Session.create", return_value=mock_stripe_session
+        ) as mock_create,
+    ):
+        mock_settings.stripe_early_bird_coupon = ""
+        mock_settings.early_bird_max = 10
+        mock_settings.webhook_base_url = "https://test.example.com"
+
+        url = await create_checkout_session(telegram_user_id=42, plan="solo", db=None)
+
+    assert url == "https://checkout.stripe.com/pay/cs_no_config"
+    call_kwargs = mock_create.call_args.kwargs
+    assert "discounts" not in call_kwargs
+
+
+# ---------------------------------------------------------------------------
 # handle_stripe_webhook — checkout.session.completed
 # ---------------------------------------------------------------------------
 
