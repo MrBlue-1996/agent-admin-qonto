@@ -36,6 +36,18 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     )
     require_production_config()
 
+    # Le dict en mémoire WSManager.connections est vide au boot. La table
+    # proxy_connections.is_connected reflète l'ancienne session FastAPI et ment
+    # tant qu'aucun appel ne tente d'utiliser le WS. Les proxies vivants vont
+    # se reconnecter en quelques secondes (backoff capé à 5s côté Railway).
+    from sqlalchemy import update as _sa_update
+
+    from src.models.proxy import ProxyConnection as _ProxyConn
+
+    async with engine.begin() as _conn:
+        await _conn.execute(_sa_update(_ProxyConn).where(_ProxyConn.is_connected.is_(True)).values(is_connected=False))
+    logger.info("Reset is_connected=false on all proxy_connections at boot")
+
     if settings.telegram_bot_token:
         from src.telegram.bot import create_bot_app, setup_webhook
 
