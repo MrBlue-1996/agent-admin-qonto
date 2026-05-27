@@ -1,3 +1,5 @@
+import uuid
+
 import stripe
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,8 +16,18 @@ async def _count_active_subscriptions(db: AsyncSession) -> int:
     return result.scalar() or 0
 
 
-async def create_checkout_session(telegram_user_id: int, plan: str = "solo", db: AsyncSession | None = None) -> str:
-    """Create a Stripe Checkout session and return the session URL."""
+async def create_checkout_session(
+    tenant_id: uuid.UUID,
+    plan: str = "solo",
+    db: AsyncSession | None = None,
+    success_url: str | None = None,
+) -> str:
+    """Create a Stripe Checkout session and return the session URL.
+
+    `tenant_id` part en metadata : le webhook retrouve le compte par là (web-first).
+    `success_url` permet à l'inscription web d'enchaîner directement sur la connexion
+    Qonto ; sinon on retombe sur la page /billing/success.
+    """
     params = dict(
         payment_method_types=["card"],
         line_items=[
@@ -33,10 +45,10 @@ async def create_checkout_session(telegram_user_id: int, plan: str = "solo", db:
         ],
         mode="subscription",
         metadata={
-            "telegram_user_id": str(telegram_user_id),
+            "tenant_id": str(tenant_id),
             "plan": plan,
         },
-        success_url=f"{settings.webhook_base_url}/billing/success",
+        success_url=success_url or f"{settings.webhook_base_url}/billing/success",
         cancel_url=f"{settings.webhook_base_url}/billing/cancel",
     )
 

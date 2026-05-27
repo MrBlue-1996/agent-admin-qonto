@@ -62,17 +62,19 @@ async def _create_subscription(
 
 @pytest.mark.asyncio
 async def test_create_checkout_session_returns_url():
-    """create_checkout_session should return the Stripe session URL."""
+    """create_checkout_session should return the Stripe session URL and key on tenant_id."""
     mock_session = MagicMock()
     mock_session.url = "https://checkout.stripe.com/pay/cs_test_abc123"
+    tenant_id = uuid.uuid4()
 
     with patch("src.billing.stripe_checkout.stripe.checkout.Session.create", return_value=mock_session) as mock_create:
-        url = await create_checkout_session(telegram_user_id=42, plan="solo")
+        url = await create_checkout_session(tenant_id=tenant_id, plan="solo")
 
     assert url == "https://checkout.stripe.com/pay/cs_test_abc123"
     mock_create.assert_called_once()
     call_kwargs = mock_create.call_args.kwargs
-    assert call_kwargs["metadata"]["telegram_user_id"] == "42"
+    assert call_kwargs["metadata"]["tenant_id"] == str(tenant_id)
+    assert "telegram_user_id" not in call_kwargs["metadata"]
     assert call_kwargs["metadata"]["plan"] == "solo"
     assert call_kwargs["mode"] == "subscription"
 
@@ -84,11 +86,24 @@ async def test_create_checkout_session_pro_plan():
     mock_session.url = "https://checkout.stripe.com/pay/cs_pro"
 
     with patch("src.billing.stripe_checkout.stripe.checkout.Session.create", return_value=mock_session) as mock_create:
-        url = await create_checkout_session(telegram_user_id=99, plan="pro")
+        url = await create_checkout_session(tenant_id=uuid.uuid4(), plan="pro")
 
     assert url == "https://checkout.stripe.com/pay/cs_pro"
     call_kwargs = mock_create.call_args.kwargs
     assert call_kwargs["metadata"]["plan"] == "pro"
+
+
+@pytest.mark.asyncio
+async def test_create_checkout_session_custom_success_url():
+    """Web signup overrides success_url to send the user straight to Qonto connect."""
+    mock_session = MagicMock()
+    mock_session.url = "https://checkout.stripe.com/pay/cs_su"
+    connect_url = "https://bot.example/oauth/qonto/start?tk=abc"
+
+    with patch("src.billing.stripe_checkout.stripe.checkout.Session.create", return_value=mock_session) as mock_create:
+        await create_checkout_session(tenant_id=uuid.uuid4(), plan="solo", success_url=connect_url)
+
+    assert mock_create.call_args.kwargs["success_url"] == connect_url
 
 
 # ---------------------------------------------------------------------------
@@ -112,7 +127,7 @@ async def test_checkout_with_early_bird_coupon(db_session: AsyncSession):
         mock_settings.early_bird_max = 10
         mock_settings.webhook_base_url = "https://test.example.com"
 
-        url = await create_checkout_session(telegram_user_id=42, plan="solo", db=db_session)
+        url = await create_checkout_session(tenant_id=uuid.uuid4(), plan="solo", db=db_session)
 
     assert url == "https://checkout.stripe.com/pay/cs_promo"
     call_kwargs = mock_create.call_args.kwargs
@@ -152,7 +167,7 @@ async def test_checkout_no_coupon_when_quota_reached(db_session: AsyncSession):
         mock_settings.early_bird_max = 10
         mock_settings.webhook_base_url = "https://test.example.com"
 
-        url = await create_checkout_session(telegram_user_id=42, plan="solo", db=db_session)
+        url = await create_checkout_session(tenant_id=uuid.uuid4(), plan="solo", db=db_session)
 
     assert url == "https://checkout.stripe.com/pay/cs_no_promo"
     call_kwargs = mock_create.call_args.kwargs
@@ -175,7 +190,7 @@ async def test_checkout_no_coupon_for_pro_plan(db_session: AsyncSession):
         mock_settings.early_bird_max = 10
         mock_settings.webhook_base_url = "https://test.example.com"
 
-        url = await create_checkout_session(telegram_user_id=42, plan="pro", db=db_session)
+        url = await create_checkout_session(tenant_id=uuid.uuid4(), plan="pro", db=db_session)
 
     assert url == "https://checkout.stripe.com/pay/cs_pro"
     call_kwargs = mock_create.call_args.kwargs
@@ -198,7 +213,7 @@ async def test_checkout_no_coupon_when_not_configured():
         mock_settings.early_bird_max = 10
         mock_settings.webhook_base_url = "https://test.example.com"
 
-        url = await create_checkout_session(telegram_user_id=42, plan="solo", db=None)
+        url = await create_checkout_session(tenant_id=uuid.uuid4(), plan="solo", db=None)
 
     assert url == "https://checkout.stripe.com/pay/cs_no_config"
     call_kwargs = mock_create.call_args.kwargs
@@ -212,13 +227,13 @@ async def test_checkout_no_coupon_when_not_configured():
 
 @pytest.mark.asyncio
 async def test_webhook_checkout_completed_creates_subscription(db_session: AsyncSession):
-    """checkout.session.completed should create a Subscription record."""
-    tenant, user = await _create_tenant_and_user(db_session, telegram_user_id=111)
+    """checkout.session.completed (keyed on tenant_id) creates a Subscription, marks paid, no proxy."""
+    tenant, _user = await _create_tenant_and_user(db_session, telegram_user_id=111)
 
     fake_event = MagicMock()
     fake_event.type = "checkout.session.completed"
     fake_event.data.object = {
-        "metadata": {"telegram_user_id": "111", "plan": "solo"},
+        "metadata": {"tenant_id": str(tenant.id), "plan": "solo"},
         "customer": "cus_abc",
         "subscription": "sub_abc",
     }
@@ -226,7 +241,6 @@ async def test_webhook_checkout_completed_creates_subscription(db_session: Async
     with patch("src.billing.webhooks.stripe.Webhook.construct_event", return_value=fake_event):
         await handle_stripe_webhook(b"payload", "sig_header", db_session)
 
-    # Verify subscription was created
     from sqlalchemy import select
 
     result = await db_session.execute(select(Subscription).where(Subscription.tenant_id == tenant.id))
@@ -238,16 +252,27 @@ async def test_webhook_checkout_completed_creates_subscription(db_session: Async
     assert sub.stripe_subscription_id == "sub_abc"
     assert sub.actions_limit == 50
 
+    await db_session.refresh(tenant)
+    assert tenant.onboarding_step == "paid"
+
+    # Web-first: payment no longer provisions a Railway proxy token.
+    from src.models.proxy import ProxyConnection
+
+    proxy = (
+        await db_session.execute(select(ProxyConnection).where(ProxyConnection.tenant_id == tenant.id))
+    ).scalar_one_or_none()
+    assert proxy is None
+
 
 @pytest.mark.asyncio
 async def test_webhook_checkout_completed_pro_plan(db_session: AsyncSession):
     """checkout.session.completed with plan=pro sets actions_limit=-1."""
-    tenant, user = await _create_tenant_and_user(db_session, telegram_user_id=222)
+    tenant, _user = await _create_tenant_and_user(db_session, telegram_user_id=222)
 
     fake_event = MagicMock()
     fake_event.type = "checkout.session.completed"
     fake_event.data.object = {
-        "metadata": {"telegram_user_id": "222", "plan": "pro"},
+        "metadata": {"tenant_id": str(tenant.id), "plan": "pro"},
         "customer": "cus_pro",
         "subscription": "sub_pro",
     }

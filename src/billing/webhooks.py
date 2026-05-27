@@ -1,12 +1,16 @@
+import logging
+import uuid
+
 import stripe
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
-from src.models.proxy import ProxyConnection
 from src.models.subscription import Subscription
 from src.models.tenant import Tenant, User
-from src.security.tokens import generate_token, hash_token
+from src.telegram.onboarding import send_connect_qonto_message
+
+logger = logging.getLogger(__name__)
 
 PLAN_LIMITS = {
     "solo": 50,
@@ -43,128 +47,85 @@ def _to_plain_dict(obj):
 
 
 async def _handle_checkout_completed(checkout_session: dict, session: AsyncSession) -> None:
-    """Create a Subscription record after successful checkout."""
-    metadata = checkout_session.get("metadata", {})
-    telegram_user_id = int(metadata.get("telegram_user_id", 0))
-    plan = metadata.get("plan", "solo")
+    """Create/refresh the Subscription after checkout and mark the tenant paid.
 
-    # Find user by telegram_user_id
-    result = await session.execute(select(User).where(User.telegram_user_id == telegram_user_id))
-    user = result.scalar_one_or_none()
-    if user is None:
+    Web-first : le compte est retrouvé par `tenant_id` (metadata). Plus de token
+    proxy ; on pousse vers la connexion Qonto (message Telegram si un chat est déjà
+    relié, sinon le navigateur enchaîne via le success_url du Checkout).
+    """
+    metadata = checkout_session.get("metadata", {})
+    tenant_id_raw = metadata.get("tenant_id")
+    plan = metadata.get("plan", "solo")
+    if not tenant_id_raw:
+        return
+    try:
+        tenant_id = uuid.UUID(tenant_id_raw)
+    except (ValueError, TypeError):
         return
 
-    # Find tenant
-    tenant_result = await session.execute(select(Tenant).where(Tenant.id == user.tenant_id))
-    tenant = tenant_result.scalar_one_or_none()
+    tenant = (await session.execute(select(Tenant).where(Tenant.id == tenant_id))).scalar_one_or_none()
     if tenant is None:
         return
 
-    # Check if subscription already exists for this tenant
-    existing_result = await session.execute(select(Subscription).where(Subscription.tenant_id == tenant.id))
-    existing = existing_result.scalar_one_or_none()
+    existing = (
+        await session.execute(select(Subscription).where(Subscription.tenant_id == tenant.id))
+    ).scalar_one_or_none()
 
     stripe_customer_id = checkout_session.get("customer", "") or ""
     stripe_subscription_id = checkout_session.get("subscription", "") or ""
     actions_limit = PLAN_LIMITS.get(plan, 50)
 
     if existing is not None:
-        # Update existing subscription
         existing.stripe_customer_id = stripe_customer_id
         existing.stripe_subscription_id = stripe_subscription_id
         existing.plan = plan
         existing.status = "active"
         existing.actions_limit = actions_limit
     else:
-        subscription = Subscription(
-            tenant_id=tenant.id,
-            stripe_customer_id=stripe_customer_id,
-            stripe_subscription_id=stripe_subscription_id,
-            plan=plan,
-            status="active",
-            actions_used=0,
-            actions_limit=actions_limit,
+        session.add(
+            Subscription(
+                tenant_id=tenant.id,
+                stripe_customer_id=stripe_customer_id,
+                stripe_subscription_id=stripe_subscription_id,
+                plan=plan,
+                status="active",
+                actions_used=0,
+                actions_limit=actions_limit,
+            )
         )
-        session.add(subscription)
 
-    # Idempotent proxy creation: only generate a token on first checkout.
-    # Webhook retries (Stripe replays the event for up to 3 days when a
-    # delivery fails) must not rotate a token that is already in use by a
-    # deployed proxy. Token rotation is the user's job via /start.
-    proxy_result = await session.execute(select(ProxyConnection).where(ProxyConnection.tenant_id == tenant.id))
-    existing_proxy = proxy_result.scalar_one_or_none()
-
-    if existing_proxy is None:
-        plaintext_token = generate_token()
-        proxy = ProxyConnection(
-            tenant_id=tenant.id,
-            shared_token_hash=hash_token(plaintext_token),
-            is_connected=False,
-        )
-        session.add(proxy)
-    else:
-        plaintext_token = None  # we only have the hash; webhook is a replay
-
-    tenant.onboarding_step = "paid"
+    # Ne pas rétrograder un tenant déjà connecté : l'ordre Stripe ↔ navigateur
+    # n'est pas garanti, le callback OAuth a pu passer "active" avant ce webhook.
+    if tenant.onboarding_step != "active":
+        tenant.onboarding_step = "paid"
 
     await session.commit()
 
-    if plaintext_token is not None:
-        await _send_onboarding_messages_now(session, tenant.id, user.telegram_user_id, plaintext_token)
-        _schedule_onboarding_reminder(tenant.id)
+    await _notify_connect_qonto_if_linked(session, tenant.id)
 
 
-async def _send_onboarding_messages_now(session: AsyncSession, tenant_id, chat_id: int, plaintext_token: str) -> None:
-    """Send the Railway deploy link to the user immediately after payment.
+async def _notify_connect_qonto_if_linked(session: AsyncSession, tenant_id) -> None:
+    """Pousse « Se connecter avec Qonto » sur Telegram si un chat est déjà relié.
 
-    Errors are swallowed to avoid failing the Stripe webhook (DB state already committed).
-    The 1h reminder remains as a safety net if this immediate send fails.
+    Les inscrits web n'ont pas encore de Telegram à ce stade : le navigateur prend
+    le relais (success_url). Les erreurs sont avalées pour ne pas faire échouer le
+    webhook (l'état DB est déjà committé).
     """
-    import logging
-
+    user = (
+        await session.execute(
+            select(User).where(User.tenant_id == tenant_id, User.telegram_user_id.is_not(None))
+        )
+    ).scalars().first()
+    if user is None or user.telegram_user_id is None:
+        return
     try:
         from src.main import bot_app
-        from src.telegram.onboarding import send_onboarding_messages
 
         if bot_app is None or bot_app.bot is None:
             return
-        await send_onboarding_messages(bot_app.bot, session, tenant_id, chat_id, plaintext_token)
+        await send_connect_qonto_message(bot_app.bot, session, tenant_id, user.telegram_user_id)
     except Exception:
-        logging.getLogger(__name__).exception("Failed to send immediate onboarding messages for tenant %s", tenant_id)
-
-
-def _schedule_onboarding_reminder(tenant_id) -> None:
-    """Launch the 1h reminder as a background asyncio task."""
-    import asyncio
-
-    async def _run_reminder():
-        from src.db import async_session_factory
-        from src.telegram.onboarding import schedule_setup_reminder
-
-        try:
-            bot = None
-            try:
-                from src.main import bot_app
-
-                if bot_app:
-                    bot = bot_app.bot
-            except Exception:
-                pass
-            if bot is None:
-                return
-
-            async with async_session_factory() as session:
-                await schedule_setup_reminder(session, tenant_id, bot, delay_seconds=3600)
-        except Exception:
-            import logging
-
-            logging.getLogger(__name__).exception("Onboarding reminder failed for tenant %s", tenant_id)
-
-    try:
-        loop = asyncio.get_running_loop()
-        loop.create_task(_run_reminder())
-    except RuntimeError:
-        pass
+        logger.exception("connect-Qonto message failed for tenant %s", tenant_id)
 
 
 async def _handle_subscription_deleted(stripe_sub: dict, session: AsyncSession) -> None:

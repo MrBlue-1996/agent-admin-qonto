@@ -87,66 +87,24 @@ async def test_start_active_user_sends_welcome():
 
 
 # ---------------------------------------------------------------------------
-# Task 3: build_railway_messages
-# ---------------------------------------------------------------------------
-
-from src.models.proxy import ProxyConnection
-from src.telegram.onboarding import build_railway_messages
-
-
-@pytest.mark.asyncio
-async def test_build_railway_messages_returns_instructions(db_session):
-    from src.models.tenant import Tenant
-    from src.security.tokens import hash_token
-
-    tenant = Tenant(name="Test")
-    db_session.add(tenant)
-    await db_session.flush()
-
-    proxy = ProxyConnection(
-        tenant_id=tenant.id,
-        shared_token_hash=hash_token("tok_abc123"),
-        is_connected=False,
-    )
-    db_session.add(proxy)
-    await db_session.commit()
-
-    messages = await build_railway_messages(db_session, tenant.id, plaintext_token="tok_abc123")
-
-    assert len(messages) == 2
-    text0, markup0 = messages[0]
-    text1, markup1 = messages[1]
-    # First message carries the Railway deploy CTA; the URL is in the button, not the text.
-    assert markup0 is not None
-    button_url = markup0.inline_keyboard[0][0].url
-    assert "tok_abc123" in button_url
-    assert "railway" in button_url.lower()
-    # Second message holds the env-var instructions, no button.
-    assert markup1 is None
-    assert "QONTO" in text1.upper()
-
-
-# ---------------------------------------------------------------------------
-# Task 3: checkout webhook creates ProxyConnection
+# checkout webhook (keyed on tenant_id) — paid, no proxy
 # ---------------------------------------------------------------------------
 
 from src.billing.webhooks import handle_stripe_webhook
+from src.models.proxy import ProxyConnection
 from src.models.tenant import Tenant, User
 
 
 @pytest.mark.asyncio
-async def test_checkout_webhook_sets_paid_and_creates_proxy(db_session):
+async def test_checkout_webhook_sets_paid_no_proxy(db_session):
     tenant = Tenant(name="WebhookTest", onboarding_step="payment_pending")
     db_session.add(tenant)
-    await db_session.flush()
-    user = User(telegram_user_id=55555, first_name="WH", tenant_id=tenant.id)
-    db_session.add(user)
     await db_session.commit()
 
     fake_event = MagicMock()
     fake_event.type = "checkout.session.completed"
     fake_event.data.object = {
-        "metadata": {"telegram_user_id": "55555", "plan": "solo"},
+        "metadata": {"tenant_id": str(tenant.id), "plan": "solo"},
         "customer": "cus_wh",
         "subscription": "sub_wh",
     }
@@ -159,35 +117,10 @@ async def test_checkout_webhook_sets_paid_and_creates_proxy(db_session):
 
     from sqlalchemy import select
 
-    result = await db_session.execute(select(ProxyConnection).where(ProxyConnection.tenant_id == tenant.id))
-    proxy = result.scalar_one_or_none()
-    assert proxy is not None
-    # SHA-256 hex is 64 chars; we just check it's a non-trivial hash and not the plaintext.
-    assert len(proxy.shared_token_hash) == 64
-
-
-# ---------------------------------------------------------------------------
-# Task 3: send_onboarding_messages
-# ---------------------------------------------------------------------------
-
-from src.telegram.onboarding import send_onboarding_messages
-
-
-@pytest.mark.asyncio
-async def test_send_onboarding_messages_sends_three_messages():
-    mock_bot = MagicMock()
-    mock_bot.send_message = AsyncMock()
-    mock_session = AsyncMock()
-
-    with patch(
-        "src.telegram.onboarding.build_railway_messages",
-        new=AsyncMock(return_value=[("msg1", None), ("msg2", None)]),
-    ):
-        await send_onboarding_messages(mock_bot, mock_session, uuid.uuid4(), chat_id=123, plaintext_token="tok_test")
-
-    calls = mock_bot.send_message.call_args_list
-    assert len(calls) == 3
-    assert "Paiement" in calls[0].kwargs["text"]
+    proxy = (
+        await db_session.execute(select(ProxyConnection).where(ProxyConnection.tenant_id == tenant.id))
+    ).scalar_one_or_none()
+    assert proxy is None
 
 
 @pytest.mark.asyncio
@@ -240,49 +173,7 @@ async def test_proxy_connection_ignores_already_active(db_session):
 
 
 # ---------------------------------------------------------------------------
-# Task 5: schedule_setup_reminder
-# ---------------------------------------------------------------------------
-
-from src.telegram.onboarding import schedule_setup_reminder
-
-
-@pytest.mark.asyncio
-async def test_reminder_fires_when_still_paid(db_session):
-    tenant = Tenant(name="Remind", onboarding_step="paid")
-    db_session.add(tenant)
-    await db_session.flush()
-    user = User(telegram_user_id=66666, first_name="Lazy", tenant_id=tenant.id)
-    db_session.add(user)
-    await db_session.commit()
-
-    mock_bot = MagicMock()
-    mock_bot.send_message = AsyncMock()
-
-    await schedule_setup_reminder(db_session, tenant.id, mock_bot, delay_seconds=0)
-
-    mock_bot.send_message.assert_called_once()
-    assert "proxy" in mock_bot.send_message.call_args.kwargs["text"].lower()
-
-
-@pytest.mark.asyncio
-async def test_reminder_skipped_when_already_active(db_session):
-    tenant = Tenant(name="Fast", onboarding_step="active")
-    db_session.add(tenant)
-    await db_session.flush()
-    user = User(telegram_user_id=44444, first_name="Quick", tenant_id=tenant.id)
-    db_session.add(user)
-    await db_session.commit()
-
-    mock_bot = MagicMock()
-    mock_bot.send_message = AsyncMock()
-
-    await schedule_setup_reminder(db_session, tenant.id, mock_bot, delay_seconds=0)
-
-    mock_bot.send_message.assert_not_called()
-
-
-# ---------------------------------------------------------------------------
-# Task 6: Gate handlers for non-active tenants
+# Gate handlers for non-active tenants
 # ---------------------------------------------------------------------------
 
 from src.telegram.handlers import handle_message
