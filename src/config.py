@@ -85,6 +85,12 @@ REQUIRED_PRODUCTION_FIELDS = (
     "webhook_base_url",
     "railway_template_url",
     "dashboard_base_url",
+    # OAuth Qonto : sans clé de chiffrement ni identifiants, le parcours OAuth
+    # ne peut pas tourner — on refuse de démarrer en prod plutôt qu'échouer plus tard.
+    "qonto_encryption_key",
+    "qonto_oauth_client_id",
+    "qonto_oauth_client_secret",
+    "qonto_oauth_redirect_uri",
 )
 
 
