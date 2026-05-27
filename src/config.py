@@ -34,6 +34,23 @@ class Settings(BaseSettings):
     # Qonto OAuth / API — clé de chiffrement (Fernet) des tokens OAuth au repos.
     # Générer : python -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())"
     qonto_encryption_key: str = ""
+    # URLs Qonto. Défauts = production ; surchargées par .env en bac à sable :
+    #   API      sandbox = https://thirdparty-sandbox.staging.qonto.co
+    #   OAuth    sandbox = https://oauth-sandbox.staging.qonto.co/oauth2/{auth,token}
+    qonto_api_base: str = "https://thirdparty.qonto.com"
+    qonto_oauth_authorize_url: str = "https://oauth.qonto.com/oauth2/auth"
+    qonto_oauth_token_url: str = "https://oauth.qonto.com/oauth2/token"
+    qonto_oauth_client_id: str = ""
+    qonto_oauth_client_secret: str = ""
+    qonto_oauth_redirect_uri: str = ""
+    # Jeton de staging Qonto : requis uniquement en bac à sable, vide en prod.
+    # Sa présence déclenche l'en-tête X-Qonto-Staging-Token sur chaque appel.
+    qonto_staging_token: str = ""
+    # Scopes non-sensibles uniquement (pas d'organization.read → pas de PSD2).
+    qonto_oauth_scopes: str = (
+        "client_invoices.read client_invoice.write client.read client.write "
+        "product.read product.write offline_access"
+    )
 
     # Dashboard admin (vue conso tokens). Auth dédiée par email + mot de passe,
     # indépendante des comptes clients. Si l'un des deux est vide, le login
