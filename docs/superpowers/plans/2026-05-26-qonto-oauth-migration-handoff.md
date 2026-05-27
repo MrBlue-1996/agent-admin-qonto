@@ -10,6 +10,10 @@ Date : 2026-05-27. Branche : `claude/qonto-oauth-migration` (worktree
 `.claude/worktrees/qonto-oauth-migration`). Base : `994bec9` (= `main` au départ).
 **Rien n'est déployé. Aucun client impacté. 615 tests passent.**
 
+> **App OAuth de PRODUCTION validée chez Qonto (2026-05-27)** — dernier prérequis
+> externe levé. Il ne reste donc que du **code** (Phases 4.2 / 5) + un **déploiement**
+> (Phases 6→8). Voir §8 pour relancer dans une nouvelle session.
+
 ---
 
 ## 1. État en un coup d'œil
@@ -171,22 +175,23 @@ Tant que ce n'est pas confirmé, Task 4.2 reste différée.
 - **Avant de déployer cette branche sur le VPS**, renseigner dans le `.env` du VPS :
   `QONTO_ENCRYPTION_KEY` (en **générer une nouvelle**, ≠ celle locale),
   `QONTO_OAUTH_CLIENT_ID`, `QONTO_OAUTH_CLIENT_SECRET`, `QONTO_OAUTH_REDIRECT_URI`,
-  et les **URLs de PROD** (`QONTO_API_BASE=https://thirdparty.qonto.com`,
-  `QONTO_OAUTH_AUTHORIZE_URL=https://oauth.qonto.com/oauth2/auth`,
-  `QONTO_OAUTH_TOKEN_URL=https://oauth.qonto.com/oauth2/token`).
-  **Sinon le serveur refuse de démarrer** (`REQUIRED_PRODUCTION_FIELDS`).
-- App OAuth de **prod** à activer via `cp@getqonto.atlassian.net` (cf. plan).
+  et les **URLs de PROD**. Modèle prêt à l'emploi : **`.env.production.example`**
+  (section « Qonto OAuth / API »). **Sinon le serveur refuse de démarrer**
+  (`REQUIRED_PRODUCTION_FIELDS`).
+- App OAuth de **prod** : ✅ **validée** chez Qonto (2026-05-27). Identifiants de prod
+  à poser **directement sur le VPS**, jamais dans le chat.
 - Après déploiement : appliquer la **migration 018** (`alembic upgrade head`) sur la base de prod.
 
 ---
 
 ## 7. Fichiers livrés sur la branche
 
-**Commits** (de `994bec9` exclu jusqu'à HEAD) :
+**Commits** (de `994bec9` exclu jusqu'à HEAD, 11 au total) :
 `c9ba1ab` chiffrement Fernet · `21cd39d` config Qonto · `af8d70b` client Bearer ·
 `fdd152d` modèles + migration 018 · `1a7bbb4` OAuth échange/refresh ·
 `a9908d1` cycle de vie tokens · `0b32358` passerelle dual-path ·
-`b09d2b5` swap des outils · `bb8c488` routes OAuth start/callback.
+`b09d2b5` swap des outils · `bb8c488` routes OAuth start/callback ·
+`be2e26f` ce handoff · `88d8390` variables Qonto dans `.env.production.example`.
 
 **Nouveaux** : `src/security/encryption.py`, `src/qonto/{__init__,config,api_client,oauth,tokens,gateway,routes}.py`,
 `src/models/qonto_oauth.py`, `alembic/versions/20260526_018_*.py`,
@@ -194,4 +199,34 @@ Tant que ce n'est pas confirmé, Task 4.2 reste différée.
 
 **Modifiés** : `pyproject.toml` (+cryptography), `src/config.py` (settings + required),
 `src/models/{__init__,tenant}.py`, `src/main.py` (router OAuth),
-`src/dashboard/sync.py` + 6 outils `src/agent/tools/*` (swap d'import).
+`src/dashboard/sync.py` + 6 outils `src/agent/tools/*` (swap d'import),
+`.env.production.example` (section Qonto OAuth).
+
+---
+
+## 8. Relancer dans une nouvelle session Claude
+
+Tout le travail est sur la branche git **`claude/qonto-oauth-migration`** (11 commits ;
+**locale, pas encore poussée**). Rien n'est perdu : supprimer le worktree ne supprime
+**pas** la branche (les commits restent dans le dépôt git).
+
+**Pour reprendre :**
+1. Ouvrir une nouvelle session Claude Code dans ce projet.
+2. Se placer sur la branche : worktree existant `.claude/worktrees/qonto-oauth-migration`,
+   ou `git checkout claude/qonto-oauth-migration`. ⚠️ Le handoff n'est visible **que sur
+   cette branche** — il faut s'y placer avant de le lire.
+3. Coller ce message de départ :
+
+   > Reprends la migration Qonto OAuth. Le travail est sur la branche
+   > `claude/qonto-oauth-migration` — place-t'y d'abord (checkout ou worktree). Lis
+   > `docs/superpowers/plans/2026-05-26-qonto-oauth-migration-handoff.md` (état + reprise)
+   > puis le plan `2026-05-26-qonto-oauth-migration.md`, et continue à partir de la
+   > **Phase 5** en TDD. Ne déploie rien sans mon accord.
+
+**`.env` :** le `.env` sandbox (gitignored) **ne suit pas la branche**. La Phase 5 n'en a
+**pas besoin** (aucun appel Qonto, tests sur données simulées) ; il ne sert qu'aux tests
+de connexion réels / au lancement local du serveur. Le recréer alors depuis les valeurs
+sandbox, en s'appuyant sur `.env.production.example` comme modèle de clés.
+
+**Base de tests :** les tests qui touchent la base ont besoin d'un Postgres local
+(préfixe `DATABASE_URL=…`, voir §2), sinon ils *erreur* (pas un bug du code).
