@@ -8,11 +8,13 @@
 
 Date : 2026-05-27. Branche : `claude/qonto-oauth-migration` (worktree
 `.claude/worktrees/qonto-oauth-migration`). Base : `994bec9` (= `main` au départ).
-**Rien n'est déployé. Aucun client impacté. 615 tests passent.**
+**Rien n'est déployé. Aucun client impacté. 623 tests passent (0 échec).**
 
-> **App OAuth de PRODUCTION validée chez Qonto (2026-05-27)** — dernier prérequis
-> externe levé. Il ne reste donc que du **code** (Phases 4.2 / 5) + un **déploiement**
-> (Phases 6→8). Voir §8 pour relancer dans une nouvelle session.
+> **Phase 5 (identité web-first) FAITE (2026-05-27)** — inscription web, paiement
+> rattaché au tenant, liaison Telegram par deep-link. 5 commits (`16578b4`→`503ee48`).
+> Il ne reste que de l'**opérationnel** (Phase 6 : migrer les clients existants), un
+> **point de contrôle** déjà vérifié (Phase 7) et l'**extinction Railway gatée**
+> (Phase 8) ; Task 4.2 (login pur Qonto) reste différée. Voir §8 pour relancer.
 
 ---
 
@@ -27,9 +29,9 @@ Date : 2026-05-27. Branche : `claude/qonto-oauth-migration` (worktree
 | Connexion réelle au bac à sable | ✅ validée | l'app s'authentifie (`invalid_grant` sur faux code) |
 | 4.1 — Routes OAuth start/callback (tenant connu) | ✅ fait | |
 | 4.2 — Login *pur* « Se connecter avec Qonto » | ⏸️ **différé** | dépend de la validation risk #1 (e2e déployé) |
-| 5 — Identité web-first (signup + Stripe + Telegram) | ⬜ à faire | **touche le flux paiement/onboarding réel** |
+| 5 — Identité web-first (signup + Stripe + Telegram) | ✅ fait | signup web, Stripe→`tenant_id`, deep-link Telegram, migration 019 |
 | 6 — Migrer les clients existants | ⬜ opérationnel | avec le propriétaire |
-| 7 — Point de contrôle transactions/solde | ⬜ à faire | grep, aucune suppression |
+| 7 — Point de contrôle transactions/solde | ✅ vérifié | grep : seul `/organization` = health proxy + CLI JS (hors scope) |
 | 8 — Éteindre Railway | ⬜ gaté | GATÉ sur « tous migrés » + backup DB |
 
 ---
@@ -129,22 +131,30 @@ Tant que ce n'est pas confirmé, Task 4.2 reste différée.
 - `src/dashboard/routes.py:437` (`login.html`) : ajouter le bouton « Se connecter
   avec Qonto » → `/oauth/qonto/start`. Garder le formulaire email en secours.
 
-### Phase 5 — Identité web-first (⚠️ touche Stripe/Telegram réels)
-- **5.1 Inscription web** : endpoint POST signup (`email, company, nom, prenom`
-  requis ; `telephone, adresse` optionnels) → crée **Tenant + User(telegram NULL)**
-  → lance Stripe Checkout. Boutons dans `landing/index.html`. Test `tests/test_web_signup.py`.
-- **5.2 Stripe rattaché au tenant** : `src/billing/stripe_checkout.py` +
-  `src/billing/webhooks.py` → metadata **`tenant_id`** au lieu de `telegram_user_id` ;
-  le webhook lit `tenant_id`, passe `onboarding_step="paid"`, déclenche le message
-  « Se connecter avec Qonto », **ne génère plus de token proxy**. Mettre à jour
-  `tests/test_stripe.py`, `tests/test_onboarding.py`.
-- **5.3 Telegram secondaire (deep-link)** : `/start <code>` (via `context.args`) relie
-  `telegram_user_id` au Tenant existant ; `/start` sans code → « inscris-toi sur le
-  site ». `get_or_create_tenant` ne crée plus de tenant payant. Le dashboard génère
-  `t.me/<bot>?start=<code>`. Fichiers : `src/telegram/handlers.py:57`, `auth.py`,
-  `onboarding.py`. Tests `tests/test_telegram_link.py` + maj des tests existants.
-- *Helper déjà dispo* : `src/qonto/routes.py::create_connect_link(db, tenant_id)`
-  génère un `tk` (lien « connecter », usage unique, 7 j) — réutilisable en 5.x / 6.
+### Phase 5 — Identité web-first ✅ FAIT (2026-05-27)
+- **5.1 Inscription web** : `POST /signup` (`src/web/signup.py`, monté dans `main.py`) →
+  crée **Tenant + User(telegram NULL)** → lien de connexion Qonto → Checkout Stripe avec
+  `success_url` qui enchaîne **droit sur `/oauth/qonto/start?tk=…`** (choix produit
+  **« Direct vers Qonto »** : après paiement, le navigateur file sur l'autorisation
+  Qonto). Formulaire « S'inscrire » ajouté sur `landing/index.html`. Tests
+  `tests/test_web_signup.py`.
+- **5.2 Stripe rattaché au tenant** : `create_checkout_session(tenant_id, …, success_url)`
+  porte `tenant_id` en metadata ; le webhook retrouve le compte par `tenant_id`, passe
+  `paid` (**sans rétrograder un compte déjà `active`** — l'ordre Stripe ↔ navigateur n'est
+  pas garanti), **ne crée plus de ProxyConnection**, et pousse « Se connecter avec Qonto »
+  sur Telegram **si** un chat est déjà lié (sinon le navigateur prend le relais).
+- **5.3 Telegram secondaire (deep-link)** : `/start <code>` (via `context.args`) relie le
+  chat au compte web (`src/telegram/linking.py` ; table `telegram_link_codes` ;
+  **migration 019** ; roundtrip up/down/up vérifié). `/start` sans code et inconnu →
+  « inscris-toi sur le site ». `get_or_create_tenant` **remplacé par
+  `get_tenant_for_telegram`** (ne crée plus rien ; tous les handlers tolèrent None).
+  Le dashboard expose `GET /dashboard/connect-telegram` → `t.me/<bot>?start=<code>`.
+- **Onboarding Railway retiré** (devenu mort) : `build_railway_messages`,
+  `send_onboarding_messages`, `schedule_setup_reminder` + leurs tests. `activate_tenant_on_proxy_connect`
+  **gardé** (encore appelé par `src/websocket/server.py` pour les clients proxy en dual-path).
+  La config `railway_template_url` reste (proxy encore déployé) → retrait en Phase 8.
+- *Helper* : `src/qonto/routes.py::create_connect_link(db, tenant_id)` génère un `tk`
+  (lien « connecter », usage unique, 7 j) — réutilisé par le signup et réutilisable en Phase 6.
 
 ### Phase 6 — Migrer les clients existants (opérationnel, avec le propriétaire)
 - Vue admin/SQL : tenants avec `qonto_oauth_tokens` vs avec `ProxyConnection`.
