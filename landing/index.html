@@ -978,8 +978,8 @@ a{ color: inherit; text-decoration: none; }
       Entre deux rendez-vous, demandez à Gary de créer, modifier et envoyer vos devis et factures.
     </p>
     <div class="hero-cta">
-      <a class="btn btn--primary btn--lg" href="https://t.me/mon_agent_qonto_bot">
-        Démarrer sur Telegram<span class="arrow">→</span>
+      <a class="btn btn--primary btn--lg" href="#signup">
+        S'inscrire<span class="arrow">→</span>
       </a>
       <a class="btn btn--lg" href="#how">Voir comment</a>
     </div>
@@ -1168,9 +1168,25 @@ a{ color: inherit; text-decoration: none; }
           <li>Bot Telegram</li>
           <li>Dashboard de suivi de CA</li>
         </ul>
-        <a class="btn btn--primary btn--lg" href="https://t.me/mon_agent_qonto_bot" style="width: 100%">
-          Essayer gratuitement<span class="arrow">→</span>
-        </a>
+        <style>
+          .signup-form{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+          .signup-form input{padding:10px 12px;border:1.25px solid #0d1b2a;border-radius:10px;font:inherit;width:100%}
+          .signup-form .row{display:flex;gap:8px}
+          .signup-form .row input{flex:1}
+        </style>
+        <form id="signup" class="signup-form" method="post" action="https://bot.yannick.tech/signup">
+          <input type="email" name="email" placeholder="Email professionnel" required>
+          <input type="text" name="company" placeholder="Entreprise" required>
+          <div class="row">
+            <input type="text" name="prenom" placeholder="Prénom" required>
+            <input type="text" name="nom" placeholder="Nom" required>
+          </div>
+          <input type="tel" name="telephone" placeholder="Téléphone (optionnel)">
+          <input type="text" name="adresse" placeholder="Adresse (optionnel)">
+          <button type="submit" class="btn btn--primary btn--lg" style="width: 100%">
+            Créer mon compte<span class="arrow">→</span>
+          </button>
+        </form>
       </div>
     </div>
   </div>
