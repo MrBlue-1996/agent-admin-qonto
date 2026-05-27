@@ -2,6 +2,7 @@
 
 import logging
 import uuid
+from datetime import date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -44,11 +45,12 @@ def _first_payment_method(payment_methods: object) -> dict | None:
 
 
 def _slim_payment_method(pm: dict) -> dict:
-    """Ne garde que iban + beneficiary_name, pour le POST comme pour le cache."""
-    out: dict = {"iban": str(pm["iban"])}
-    if pm.get("beneficiary_name"):
-        out["beneficiary_name"] = str(pm["beneficiary_name"])
-    return out
+    """Forme attendue par Qonto pour `payment_methods` à la création : un objet {iban}.
+
+    `beneficiary_name` n'existe qu'en RÉPONSE (absent du schéma de requête) : on ne
+    l'envoie pas, sous peine d'un body invalide.
+    """
+    return {"iban": str(pm["iban"])}
 
 
 def _coerce_unit_price(item: dict) -> tuple[str, str] | None:
@@ -89,6 +91,26 @@ def _normalize_invoice_items(invoice_data: dict) -> None:
             item["unit_price"] = {"value": price[0], "currency": price[1]}
         if item.get("vat_rate") is not None:
             item["vat_rate"] = str(item["vat_rate"])
+
+
+def _apply_invoice_defaults(invoice_data: dict) -> None:
+    """Renseigne les champs obligatoires côté Qonto s'ils manquent (modifie in-place).
+
+    Qonto exige `issue_date`, `due_date` et `currency` à la création ; le LLM les
+    omet souvent. Échéance par défaut : 30 jours après l'émission. La facture étant
+    un brouillon, l'utilisateur peut ajuster ensuite.
+    """
+    issue = invoice_data.get("issue_date")
+    if not issue:
+        issue = date.today().isoformat()
+        invoice_data["issue_date"] = issue
+    if not invoice_data.get("due_date"):
+        try:
+            base = date.fromisoformat(str(issue))
+        except ValueError:
+            base = date.today()
+        invoice_data["due_date"] = (base + timedelta(days=30)).isoformat()
+    invoice_data.setdefault("currency", "EUR")
 
 
 async def _get_stored_payment_method(db: AsyncSession, tenant_uuid: uuid.UUID) -> dict | None:
@@ -163,19 +185,20 @@ async def _harvest_payment_method(tenant_id: str) -> dict | None:
     return None
 
 
-async def _resolve_payment_methods(tenant_id: str, db: AsyncSession, tenant_uuid: uuid.UUID) -> list[dict] | None:
+async def _resolve_payment_methods(tenant_id: str, db: AsyncSession, tenant_uuid: uuid.UUID) -> dict | None:
     """IBAN émetteur pour `payment_methods` : profil mémorisé, puis facture existante.
 
-    Retourne `[{iban, beneficiary_name?}]`, ou None si introuvable (→ demander
-    l'IBAN une seule fois à l'utilisateur). N'utilise jamais `organization.read`.
+    Retourne `{iban, beneficiary_name?}` (un OBJET — c'est la forme attendue par
+    Qonto à la création), ou None si introuvable (→ demander l'IBAN une seule fois
+    à l'utilisateur). N'utilise jamais `organization.read`.
     """
     stored = await _get_stored_payment_method(db, tenant_uuid)
     if stored:
-        return [stored]
+        return stored
     harvested = await _harvest_payment_method(tenant_id)
     if harvested:
         await _cache_payment_method(db, tenant_uuid, harvested)
-        return [harvested]
+        return harvested
     return None
 
 
@@ -184,7 +207,7 @@ _ASK_IBAN_INSTRUCTION = (
     "l'IBAN du compte Qonto de l'utilisateur, qui apparaîtra sur la facture. Je ne l'ai pas "
     "encore en mémoire et aucune facture existante ne permet de le retrouver. Demande UNE SEULE "
     'FOIS son IBAN Qonto à l\'utilisateur, puis rappelle qonto_create_invoice avec payment_methods='
-    '[{"iban": "<IBAN>"}] — il sera mémorisé pour les prochaines factures. Ne dis PAS que l\'IBAN '
+    '{"iban": "<IBAN>"} (un objet) — il sera mémorisé pour les prochaines factures. Ne dis PAS que l\'IBAN '
     "« n'est pas renseigné sur son compte » : il s'agit seulement de me le communiquer une fois."
 )
 
@@ -222,14 +245,18 @@ async def qonto_create_invoice(
                 tenant_id,
             )
 
-    has_payment_method = _first_payment_method(invoice_data.get("payment_methods")) is not None
-    if db is not None and tenant_uuid is not None and not has_payment_method:
+    provided_pm = _first_payment_method(invoice_data.get("payment_methods"))
+    if provided_pm is not None:
+        # Qonto attend un OBJET (pas un tableau) pour payment_methods à la création.
+        invoice_data["payment_methods"] = _slim_payment_method(provided_pm)
+    elif db is not None and tenant_uuid is not None:
         resolved = await _resolve_payment_methods(tenant_id, db, tenant_uuid)
         if resolved:
             invoice_data["payment_methods"] = resolved
         else:
             return {"needs_iban": True, "instruction": _ASK_IBAN_INSTRUCTION}
 
+    _apply_invoice_defaults(invoice_data)
     invoice_data.setdefault("status", "draft")
     command = WSCommand(id=str(uuid.uuid4()), method="POST", endpoint="/invoices", body=invoice_data)
     response = await ws_manager.send_command(tenant_id, command)

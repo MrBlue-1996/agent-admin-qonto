@@ -439,7 +439,7 @@ async def test_create_invoice_normalizes_item_quantity_and_unit_price():
 async def test_create_invoice_injects_stored_iban():
     """Tier 1 : l'IBAN mémorisé dans le profil est injecté quand payment_methods manque."""
     mock_response = WSResponse(id="any", status=200, data={"client_invoice": {"id": "inv-2"}})
-    stored = {"iban": "FR7630006000011234567890189", "beneficiary_name": "Moi EI"}
+    stored = {"iban": "FR7630006000011234567890189"}
 
     with (
         patch("src.agent.tools.qonto_invoices.ws_manager") as mock_ws,
@@ -453,7 +453,7 @@ async def test_create_invoice_injects_stored_iban():
         result = await qonto_create_invoice("tenant-1", {"client_id": "c1"}, db=object(), tenant_uuid=uuid.uuid4())
 
     body = mock_ws.send_command.call_args[0][1].body
-    assert body["payment_methods"] == [stored]
+    assert body["payment_methods"] == stored  # objet, pas tableau
     assert result == {"client_invoice": {"id": "inv-2"}}
 
 
@@ -486,7 +486,7 @@ async def test_create_invoice_harvests_iban_from_existing_invoice():
 
     post_command = mock_ws.send_command.call_args_list[-1][0][1]
     assert post_command.method == "POST"
-    assert post_command.body["payment_methods"] == [harvested_pm]
+    assert post_command.body["payment_methods"] == {"iban": "FR7630006000011234567890189"}  # objet iban-only
     cache_mock.assert_awaited_once()
 
 
@@ -508,3 +508,54 @@ async def test_create_invoice_asks_for_iban_when_no_source():
     assert "instruction" in result
     methods = [call.args[1].method for call in mock_ws.send_command.call_args_list]
     assert "POST" not in methods
+
+
+@pytest.mark.asyncio
+async def test_create_invoice_coerces_payment_methods_to_object():
+    """payment_methods fourni en tableau → converti en OBJET (Qonto rejette le tableau)."""
+    mock_response = WSResponse(id="any", status=200, data={"client_invoice": {"id": "inv-x"}})
+
+    with (
+        patch("src.agent.tools.qonto_invoices.ws_manager") as mock_ws,
+        patch("src.agent.tools.qonto_invoices.fire_and_forget_sync_invoice"),
+    ):
+        mock_ws.send_command = AsyncMock(return_value=mock_response)
+
+        from src.agent.tools.qonto_invoices import qonto_create_invoice
+
+        await qonto_create_invoice(
+            "tenant-1",
+            {
+                "client_id": "c1",
+                "payment_methods": [{"iban": "FR7630006000011234567890189", "beneficiary_name": "Moi", "type": "x"}],
+            },
+        )
+
+    pm = mock_ws.send_command.call_args[0][1].body["payment_methods"]
+    assert pm == {"iban": "FR7630006000011234567890189"}  # objet iban-only, beneficiary_name retiré
+
+
+@pytest.mark.asyncio
+async def test_create_invoice_fills_required_date_and_currency_defaults():
+    """issue_date, due_date (J+30) et currency par défaut si absents (champs requis Qonto)."""
+    from datetime import date, timedelta
+
+    mock_response = WSResponse(id="any", status=200, data={"client_invoice": {"id": "inv-d"}})
+    with (
+        patch("src.agent.tools.qonto_invoices.ws_manager") as mock_ws,
+        patch("src.agent.tools.qonto_invoices.fire_and_forget_sync_invoice"),
+    ):
+        mock_ws.send_command = AsyncMock(return_value=mock_response)
+
+        from src.agent.tools.qonto_invoices import qonto_create_invoice
+
+        await qonto_create_invoice(
+            "tenant-1",
+            {"client_id": "c1", "payment_methods": {"iban": "FR7630006000011234567890189"}},
+        )
+
+    body = mock_ws.send_command.call_args[0][1].body
+    today = date.today()
+    assert body["issue_date"] == today.isoformat()
+    assert body["due_date"] == (today + timedelta(days=30)).isoformat()
+    assert body["currency"] == "EUR"
