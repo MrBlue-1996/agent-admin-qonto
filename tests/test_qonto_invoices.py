@@ -1,5 +1,6 @@
 """Tests for qonto_invoices agent tools (full invoice lifecycle)."""
 
+import uuid
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -397,3 +398,113 @@ def test_cancel_invoice_in_tool_dispatch():
 def test_cancel_invoice_is_write_tool():
     """qonto_cancel_invoice is classified as a write operation."""
     assert "qonto_cancel_invoice" in _WRITE_TOOLS
+
+
+# ---------------------------------------------------------------------------
+# Item normalization (fix C) + issuer-IBAN auto-resolution (fix A)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_create_invoice_normalizes_item_quantity_and_unit_price():
+    """quantity → string ; unit_price_value à plat → unit_price objet ; clé à plat retirée."""
+    mock_response = WSResponse(id="any", status=200, data={"client_invoice": {"id": "inv-1"}})
+
+    with (
+        patch("src.agent.tools.qonto_invoices.ws_manager") as mock_ws,
+        patch("src.agent.tools.qonto_invoices.resolve_items_to_library", new=AsyncMock()),
+        patch("src.agent.tools.qonto_invoices.fire_and_forget_sync_invoice"),
+    ):
+        mock_ws.send_command = AsyncMock(return_value=mock_response)
+
+        from src.agent.tools.qonto_invoices import qonto_create_invoice
+
+        invoice_data = {
+            "client_id": "c1",
+            "payment_methods": [{"iban": "FR7630006000011234567890189"}],
+            "items": [
+                {"title": "Sony FX30", "quantity": 1, "unit_price_value": "1105.99", "vat_rate": 0.085},
+            ],
+        }
+        await qonto_create_invoice("tenant-1", invoice_data)
+
+    item = mock_ws.send_command.call_args[0][1].body["items"][0]
+    assert item["quantity"] == "1"
+    assert item["unit_price"] == {"value": "1105.99", "currency": "EUR"}
+    assert "unit_price_value" not in item
+    assert item["vat_rate"] == "0.085"
+
+
+@pytest.mark.asyncio
+async def test_create_invoice_injects_stored_iban():
+    """Tier 1 : l'IBAN mémorisé dans le profil est injecté quand payment_methods manque."""
+    mock_response = WSResponse(id="any", status=200, data={"client_invoice": {"id": "inv-2"}})
+    stored = {"iban": "FR7630006000011234567890189", "beneficiary_name": "Moi EI"}
+
+    with (
+        patch("src.agent.tools.qonto_invoices.ws_manager") as mock_ws,
+        patch("src.agent.tools.qonto_invoices._get_stored_payment_method", new=AsyncMock(return_value=stored)),
+        patch("src.agent.tools.qonto_invoices.fire_and_forget_sync_invoice"),
+    ):
+        mock_ws.send_command = AsyncMock(return_value=mock_response)
+
+        from src.agent.tools.qonto_invoices import qonto_create_invoice
+
+        result = await qonto_create_invoice("tenant-1", {"client_id": "c1"}, db=object(), tenant_uuid=uuid.uuid4())
+
+    body = mock_ws.send_command.call_args[0][1].body
+    assert body["payment_methods"] == [stored]
+    assert result == {"client_invoice": {"id": "inv-2"}}
+
+
+@pytest.mark.asyncio
+async def test_create_invoice_harvests_iban_from_existing_invoice():
+    """Tier 2 : sans IBAN mémorisé, on le récupère d'une facture existante (GET /invoices) et on le cache."""
+    harvested_pm = {"iban": "FR7630006000011234567890189", "beneficiary_name": "Moi EI"}
+
+    def _send(_tenant, command):
+        if command.method == "GET" and command.endpoint == "/invoices":
+            return WSResponse(
+                id="any",
+                status=200,
+                data={"client_invoices": [{"id": "old-1", "payment_methods": [harvested_pm]}]},
+            )
+        return WSResponse(id="any", status=200, data={"client_invoice": {"id": "inv-3"}})
+
+    cache_mock = AsyncMock()
+    with (
+        patch("src.agent.tools.qonto_invoices.ws_manager") as mock_ws,
+        patch("src.agent.tools.qonto_invoices._get_stored_payment_method", new=AsyncMock(return_value=None)),
+        patch("src.agent.tools.qonto_invoices._cache_payment_method", new=cache_mock),
+        patch("src.agent.tools.qonto_invoices.fire_and_forget_sync_invoice"),
+    ):
+        mock_ws.send_command = AsyncMock(side_effect=_send)
+
+        from src.agent.tools.qonto_invoices import qonto_create_invoice
+
+        await qonto_create_invoice("tenant-1", {"client_id": "c1"}, db=object(), tenant_uuid=uuid.uuid4())
+
+    post_command = mock_ws.send_command.call_args_list[-1][0][1]
+    assert post_command.method == "POST"
+    assert post_command.body["payment_methods"] == [harvested_pm]
+    cache_mock.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_create_invoice_asks_for_iban_when_no_source():
+    """Tier 3 : ni profil ni facture existante → needs_iban, et AUCUN POST."""
+    with (
+        patch("src.agent.tools.qonto_invoices.ws_manager") as mock_ws,
+        patch("src.agent.tools.qonto_invoices._get_stored_payment_method", new=AsyncMock(return_value=None)),
+        patch("src.agent.tools.qonto_invoices.fire_and_forget_sync_invoice"),
+    ):
+        mock_ws.send_command = AsyncMock(return_value=WSResponse(id="any", status=200, data={"client_invoices": []}))
+
+        from src.agent.tools.qonto_invoices import qonto_create_invoice
+
+        result = await qonto_create_invoice("tenant-1", {"client_id": "c1"}, db=object(), tenant_uuid=uuid.uuid4())
+
+    assert result.get("needs_iban") is True
+    assert "instruction" in result
+    methods = [call.args[1].method for call in mock_ws.send_command.call_args_list]
+    assert "POST" not in methods

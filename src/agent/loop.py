@@ -98,7 +98,12 @@ SYSTEM_PROMPT = (
     "un devis), tu DOIS appeler l'outil correspondant et reporter le résultat réel. "
     "Si Qonto retourne une erreur, cite-la TEXTUELLEMENT à l'utilisateur — n'extrapole "
     "rien. Le SIREN n'est PAS requis pour créer un devis : il s'attache à la fiche "
-    "client via qonto_client_update (champ `tin_number`), pas au devis."
+    "client via qonto_client_update (champ `tin_number`), pas au devis.\n"
+    "11. Pour créer une facture, l'IBAN émetteur (payment_methods, l'IBAN où le client paie) est "
+    "rempli AUTOMATIQUEMENT à partir des factures Qonto existantes de l'utilisateur — ne demande "
+    "JAMAIS l'IBAN de toi-même. Uniquement si un tool_result renvoie `needs_iban`, demande l'IBAN "
+    "Qonto à l'utilisateur UNE seule fois puis relance la création. Ne dis jamais que l'IBAN "
+    "« n'est pas renseigné sur le compte » — c'est faux."
 )
 
 TOOLS = [

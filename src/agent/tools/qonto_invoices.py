@@ -3,10 +3,12 @@
 import logging
 import uuid
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agent.tools._library_resolver import resolve_items_to_library
 from src.dashboard.sync import fire_and_forget_sync_invoice
+from src.models.tenant_profile import TenantProfile
 from src.qonto.gateway import qonto_gateway as ws_manager
 from src.websocket.protocol import WSCommand
 
@@ -27,6 +29,166 @@ def _extract_invoice_id(response_data: dict | None) -> str | None:
     return None
 
 
+_PROFILE_PM_KEY = "payment_method"
+
+
+def _first_payment_method(payment_methods: object) -> dict | None:
+    """Première entrée `payment_methods` portant un IBAN non vide (liste ou objet)."""
+    if isinstance(payment_methods, dict):
+        return payment_methods if payment_methods.get("iban") else None
+    if isinstance(payment_methods, list):
+        for pm in payment_methods:
+            if isinstance(pm, dict) and pm.get("iban"):
+                return pm
+    return None
+
+
+def _slim_payment_method(pm: dict) -> dict:
+    """Ne garde que iban + beneficiary_name, pour le POST comme pour le cache."""
+    out: dict = {"iban": str(pm["iban"])}
+    if pm.get("beneficiary_name"):
+        out["beneficiary_name"] = str(pm["beneficiary_name"])
+    return out
+
+
+def _coerce_unit_price(item: dict) -> tuple[str, str] | None:
+    """Extrait (value, currency) d'un item, tolérant aux formats produits par le LLM.
+
+    Gère `unit_price` (objet {value, currency} ou scalaire) ET la forme à plat
+    `unit_price_value` (+ `currency`). Retourne None si aucun prix n'est fourni.
+    """
+    raw = item.get("unit_price")
+    if isinstance(raw, dict) and raw.get("value") is not None:
+        return str(raw["value"]), str(raw.get("currency") or "EUR")
+    if raw is not None and not isinstance(raw, dict):
+        return str(raw), str(item.get("currency") or "EUR")
+    flat = item.get("unit_price_value")
+    if flat is not None:
+        return str(flat), str(item.get("currency") or "EUR")
+    return None
+
+
+def _normalize_invoice_items(invoice_data: dict) -> None:
+    """Met les items au format strict attendu par Qonto (modifie in-place).
+
+    Qonto renvoie 422 si `quantity` est numérique ou si le prix est passé à plat
+    (`unit_price_value`) au lieu de `unit_price: {value, currency}`. On normalise
+    pour éviter les allers-retours d'erreurs côté agent.
+    """
+    items = invoice_data.get("items")
+    if not isinstance(items, list):
+        return
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        if item.get("quantity") is not None:
+            item["quantity"] = str(item["quantity"])
+        price = _coerce_unit_price(item)
+        if price is not None:
+            item.pop("unit_price_value", None)
+            item["unit_price"] = {"value": price[0], "currency": price[1]}
+        if item.get("vat_rate") is not None:
+            item["vat_rate"] = str(item["vat_rate"])
+
+
+async def _get_stored_payment_method(db: AsyncSession, tenant_uuid: uuid.UUID) -> dict | None:
+    """IBAN émetteur déjà mémorisé dans le profil du tenant, le cas échéant."""
+    try:
+        row = await db.execute(select(TenantProfile).where(TenantProfile.tenant_id == tenant_uuid))
+        profile = row.scalar_one_or_none()
+    except Exception:
+        logger.exception("read tenant_profile failed for tenant=%s", tenant_uuid)
+        return None
+    data = profile.profile_json if profile else None
+    if isinstance(data, dict):
+        pm = data.get(_PROFILE_PM_KEY)
+        if isinstance(pm, dict) and pm.get("iban"):
+            return _slim_payment_method(pm)
+    return None
+
+
+async def _cache_payment_method(db: AsyncSession, tenant_uuid: uuid.UUID, pm: dict) -> None:
+    """Mémorise l'IBAN émetteur dans le profil (best-effort, ne bloque jamais la facture)."""
+    try:
+        row = await db.execute(select(TenantProfile).where(TenantProfile.tenant_id == tenant_uuid))
+        profile = row.scalar_one_or_none()
+        if profile is None:
+            profile = TenantProfile(tenant_id=tenant_uuid, profile_json={})
+            db.add(profile)
+        data = dict(profile.profile_json) if isinstance(profile.profile_json, dict) else {}
+        data[_PROFILE_PM_KEY] = _slim_payment_method(pm)
+        profile.profile_json = data
+        await db.commit()
+    except Exception:
+        logger.exception("cache IBAN to tenant_profile failed for tenant=%s", tenant_uuid)
+
+
+async def _harvest_payment_method(tenant_id: str) -> dict | None:
+    """Récupère l'IBAN émetteur depuis une facture existante du compte.
+
+    `GET /invoices` (mappé sur /v2/client_invoices) renvoie `payment_methods`
+    avec l'IBAN — accessible avec le scope `client_invoices.read`, sans
+    `organization.read`. Repli sur le détail d'une facture si la liste n'inclut
+    pas `payment_methods`. Retourne None si aucune facture exploitable.
+    """
+    listing = await ws_manager.send_command(
+        tenant_id,
+        WSCommand(id=str(uuid.uuid4()), method="GET", endpoint="/invoices", query={"per_page": "100", "page": "1"}),
+    )
+    if listing.error:
+        logger.info("harvest IBAN: list invoices failed for tenant=%s: %s", tenant_id, listing.error)
+        return None
+    data = listing.data or {}
+    invoices = data.get("client_invoices") or data.get("invoices") or []
+    if not isinstance(invoices, list) or not invoices:
+        return None
+    for invoice in invoices:
+        if isinstance(invoice, dict):
+            pm = _first_payment_method(invoice.get("payment_methods"))
+            if pm:
+                return _slim_payment_method(pm)
+    # La liste peut omettre payment_methods : on lit le détail d'une facture.
+    first = next((inv for inv in invoices if isinstance(inv, dict) and inv.get("id")), None)
+    if first:
+        detail = await ws_manager.send_command(
+            tenant_id,
+            WSCommand(id=str(uuid.uuid4()), method="GET", endpoint=f"/invoices/{first['id']}"),
+        )
+        if not detail.error:
+            inv = detail.data or {}
+            inv = inv.get("client_invoice") if isinstance(inv, dict) and "client_invoice" in inv else inv
+            pm = _first_payment_method(inv.get("payment_methods") if isinstance(inv, dict) else None)
+            if pm:
+                return _slim_payment_method(pm)
+    return None
+
+
+async def _resolve_payment_methods(tenant_id: str, db: AsyncSession, tenant_uuid: uuid.UUID) -> list[dict] | None:
+    """IBAN émetteur pour `payment_methods` : profil mémorisé, puis facture existante.
+
+    Retourne `[{iban, beneficiary_name?}]`, ou None si introuvable (→ demander
+    l'IBAN une seule fois à l'utilisateur). N'utilise jamais `organization.read`.
+    """
+    stored = await _get_stored_payment_method(db, tenant_uuid)
+    if stored:
+        return [stored]
+    harvested = await _harvest_payment_method(tenant_id)
+    if harvested:
+        await _cache_payment_method(db, tenant_uuid, harvested)
+        return [harvested]
+    return None
+
+
+_ASK_IBAN_INSTRUCTION = (
+    "Pour créer la facture, Qonto a besoin de l'IBAN sur lequel le client paiera — c'est "
+    "l'IBAN du compte Qonto de l'utilisateur, qui apparaîtra sur la facture. Je ne l'ai pas "
+    "encore en mémoire et aucune facture existante ne permet de le retrouver. Demande UNE SEULE "
+    'FOIS son IBAN Qonto à l\'utilisateur, puis rappelle qonto_create_invoice avec payment_methods='
+    '[{"iban": "<IBAN>"}] — il sera mémorisé pour les prochaines factures. Ne dis PAS que l\'IBAN '
+    "« n'est pas renseigné sur son compte » : il s'agit seulement de me le communiquer une fois."
+)
+
+
 async def qonto_create_invoice(
     tenant_id: str,
     invoice_data: dict,
@@ -35,17 +197,21 @@ async def qonto_create_invoice(
 ) -> dict:
     """Create a new draft invoice. Write operation — requires confirmation.
 
-    invoice_data: client_id, issue_date, due_date, currency, payment_methods [{iban}], items
+    invoice_data: client_id, issue_date, due_date, currency, items
     Items: [{title, quantity, unit_price: {value, currency}, vat_rate}]
     Amounts as strings. VAT as decimal string ("0.20" = 20%).
     Status defaults to "draft".
     Number is auto-generated by Qonto and returned in the response.
 
-    Avant le POST, chaque item sans `product_id` est automatiquement attaché
-    à un article de la bibliothèque Qonto (mêmes garanties que pour
-    qonto_create_quote).
+    `payment_methods` (l'IBAN émetteur, obligatoire côté Qonto) est résolu
+    automatiquement : profil mémorisé, sinon facture existante. Le tool ne
+    renvoie `needs_iban` que si aucune source n'existe — l'agent demande alors
+    l'IBAN une seule fois.
+
+    Avant le POST, les items sont normalisés (quantity en string, unit_price en
+    objet) et chaque item sans `product_id` est attaché à la bibliothèque Qonto.
     """
-    _ = db, tenant_uuid  # gardés dans la signature pour le dispatcher
+    _normalize_invoice_items(invoice_data)
 
     if isinstance(invoice_data.get("items"), list):
         try:
@@ -55,6 +221,14 @@ async def qonto_create_invoice(
                 "library resolver failed for tenant=%s — invoice will be POSTed as-is",
                 tenant_id,
             )
+
+    has_payment_method = _first_payment_method(invoice_data.get("payment_methods")) is not None
+    if db is not None and tenant_uuid is not None and not has_payment_method:
+        resolved = await _resolve_payment_methods(tenant_id, db, tenant_uuid)
+        if resolved:
+            invoice_data["payment_methods"] = resolved
+        else:
+            return {"needs_iban": True, "instruction": _ASK_IBAN_INSTRUCTION}
 
     invoice_data.setdefault("status", "draft")
     command = WSCommand(id=str(uuid.uuid4()), method="POST", endpoint="/invoices", body=invoice_data)
