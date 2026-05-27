@@ -16,6 +16,7 @@ from src.models.memory import MemoryEmbedding
 from src.models.proxy import ProxyConnection
 from src.models.qonto_oauth import QontoOAuthState, QontoOAuthToken
 from src.models.subscription import Subscription
+from src.models.telegram_link import TelegramLinkCode
 from src.models.tenant import Base, Tenant, User
 from src.models.tenant_profile import TenantProfile
 from src.models.tool_call_log import ToolCallLog
@@ -39,6 +40,7 @@ __all__ = [
     "QontoOAuthToken",
     "QuoteSnapshot",
     "Subscription",
+    "TelegramLinkCode",
     "Tenant",
     "TenantProfile",
     "ToolCallLog",
