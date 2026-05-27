@@ -17,6 +17,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.config import settings as app_settings
 from src.dashboard.auth import (
     COOKIE_NAME,
     SESSION_TTL,
@@ -50,6 +51,7 @@ from src.models.dashboard import (
     InvoiceSnapshot,
 )
 from src.models.tenant import Tenant
+from src.telegram.linking import create_link_code
 
 logger = logging.getLogger(__name__)
 
@@ -254,6 +256,24 @@ async def dashboard_refresh(
     tenant_id, _user_id = auth
     background_tasks.add_task(_run_sync_full, str(tenant_id), tenant_id)
     return RedirectResponse(url=".", status_code=303)
+
+
+@router.get("/connect-telegram")
+async def dashboard_connect_telegram(
+    session_cookie: str | None = Cookie(default=None, alias=COOKIE_NAME),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """« Connecter Telegram » : génère un code de liaison et ouvre le bot.
+
+    Redirige vers `t.me/<bot>?start=<code>`. Quand l'utilisateur lance le bot,
+    `/start <code>` relie son chat Telegram à ce compte web.
+    """
+    auth = await verify_session(db, session_cookie)
+    if auth is None:
+        return RedirectResponse(url="login", status_code=302)
+    tenant_id, user_id = auth
+    code = await create_link_code(db, tenant_id, user_id)
+    return RedirectResponse(url=f"https://t.me/{app_settings.telegram_bot_username}?start={code}", status_code=302)
 
 
 @router.get("/api/factures", response_class=HTMLResponse)

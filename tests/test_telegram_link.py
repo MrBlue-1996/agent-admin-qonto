@@ -13,11 +13,21 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from sqlalchemy import select
 
+from src.dashboard.auth import COOKIE_NAME, create_session
+from src.db import get_db
+from src.main import app
 from src.models.tenant import Tenant, User
 from src.telegram.handlers import handle_start
 from src.telegram.linking import consume_link_code, create_link_code
 
 pytestmark = pytest.mark.asyncio
+
+
+@pytest.fixture
+def override_db(db_session):
+    app.dependency_overrides[get_db] = lambda: db_session
+    yield db_session
+    app.dependency_overrides.clear()
 
 
 def _factory_yielding(session):
@@ -146,3 +156,36 @@ async def test_start_unknown_user_without_code_prompts_signup(db_session):
 
     text = context.bot.send_message.call_args.kwargs["text"]
     assert "inscris" in text.lower()
+
+
+# ---------------------------------------------------------------------------
+# Dashboard « Connecter Telegram » → t.me/<bot>?start=<code>
+# ---------------------------------------------------------------------------
+
+
+async def test_dashboard_connect_telegram_redirects_to_bot(client, override_db, monkeypatch):
+    from src.config import settings as cfg
+
+    monkeypatch.setattr(cfg, "telegram_bot_username", "mon_agent_qonto_bot")
+    tenant, user = await _make_web_tenant(override_db)
+    cookie = await create_session(override_db, tenant.id, user.id)
+
+    resp = await client.get(
+        "/dashboard/connect-telegram",
+        headers={"Cookie": f"{COOKIE_NAME}={cookie}"},
+    )
+
+    assert resp.status_code == 302
+    location = resp.headers["location"]
+    assert location.startswith("https://t.me/mon_agent_qonto_bot?start=")
+
+    # The code in the link is a real, single-use link code for this account.
+    code = location.split("start=", 1)[1]
+    assert await consume_link_code(override_db, code) == (tenant.id, user.id)
+
+
+async def test_dashboard_connect_telegram_requires_session(client, override_db):
+    resp = await client.get("/dashboard/connect-telegram")
+    # No session cookie → bounced to login, no code generated.
+    assert resp.status_code == 302
+    assert "login" in resp.headers["location"]
