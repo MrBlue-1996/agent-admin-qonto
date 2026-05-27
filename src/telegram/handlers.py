@@ -17,17 +17,18 @@ from src.agent.tools.qonto_reports import (
     qonto_pending_payments,
 )
 from src.agent.tools.transcribe import transcribe_voice
-from src.billing.stripe_checkout import create_checkout_session
 from src.db import async_session_factory
-from src.telegram.auth import get_or_create_tenant
+from src.telegram.auth import get_tenant_for_telegram
 from src.telegram.formatting import extract_buttons_and_strip, format_agent_text
+from src.telegram.linking import link_telegram_from_code
 from src.telegram.onboarding import (
     extract_profile,
     is_skip_response,
     save_profile,
+    send_connect_qonto_message,
     should_prompt_profile,
 )
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import InlineKeyboardMarkup, Update
 
 logger = logging.getLogger(__name__)
 
@@ -54,76 +55,55 @@ async def _index_voice_transcription_safe(tenant_id, transcription: str) -> None
         logger.exception("save_memo failed for voice transcription, tenant %s", tenant_id)
 
 
+SIGNUP_PROMPT = "Pour utiliser Gary, inscris-toi d'abord sur le site pour créer ton compte."
+
+
 async def handle_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if not update.effective_user or not update.effective_chat:
         return
 
     chat_id = update.effective_chat.id
     first_name = update.effective_user.first_name or "inconnu"
+    telegram_user_id = update.effective_user.id
+    args = getattr(context, "args", None) or []
+    code = args[0] if args else None
 
     async with async_session_factory() as session:
-        tenant, _user = await get_or_create_tenant(
-            session,
-            update.effective_user.id,
-            first_name,
-        )
-
-        step = tenant.onboarding_step
-
-        if step in ("new", "payment_pending"):
-            if step == "new":
-                tenant.onboarding_step = "payment_pending"
-                await session.commit()
-
-            checkout_url = await create_checkout_session(update.effective_user.id, db=session)
-            await context.bot.send_message(
-                chat_id=chat_id,
-                text=f"Bienvenue {first_name} ! Je suis ton assistant Qonto.",
-            )
-            await context.bot.send_message(
-                chat_id=chat_id,
-                text="Pour commencer, active ton abonnement.",
-                reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Activer mon abonnement", url=checkout_url)]]),
-            )
-
-        elif step == "paid":
-            from sqlalchemy import select
-
-            from src.models.proxy import ProxyConnection
-            from src.security.tokens import generate_token, hash_token
-            from src.telegram.onboarding import build_railway_messages
-
-            # Re-running /start at "paid" rotates the proxy token.
-            # The user only ever sees the plaintext through Telegram messages.
-            proxy_result = await session.execute(select(ProxyConnection).where(ProxyConnection.tenant_id == tenant.id))
-            proxy = proxy_result.scalar_one_or_none()
-            if proxy is None:
+        if code:
+            # Lien « Connecter Telegram » généré depuis le dashboard.
+            tenant = await link_telegram_from_code(session, code, telegram_user_id)
+            if tenant is None:
                 await context.bot.send_message(
                     chat_id=chat_id,
-                    text="Erreur : configuration proxy introuvable. Contacte le support.",
+                    text="Ce lien de connexion n'est plus valide. Génère-en un nouveau depuis ton tableau de bord.",
                 )
                 return
+        else:
+            resolved = await get_tenant_for_telegram(session, telegram_user_id)
+            if resolved is None:
+                await context.bot.send_message(chat_id=chat_id, text=f"Bienvenue {first_name} ! {SIGNUP_PROMPT}")
+                return
+            tenant, _user = resolved
 
-            plaintext_token = generate_token()
-            proxy.shared_token_hash = hash_token(plaintext_token)
-            proxy.is_connected = False
-            await session.commit()
-
-            messages = await build_railway_messages(session, tenant.id, plaintext_token)
-            for text, markup in messages:
-                await context.bot.send_message(chat_id=chat_id, text=text, reply_markup=markup)
-
-        elif step == "active":
+        step = tenant.onboarding_step
+        if step == "active":
             await context.bot.send_message(
                 chat_id=chat_id,
                 text=f"Bienvenue {first_name} ! Ton assistant Qonto est pret. Envoie-moi un message texte ou vocal.",
             )
+        elif step == "paid":
+            await send_connect_qonto_message(context.bot, session, tenant.id, chat_id)
+        else:  # new / payment_pending — compte créé sur le site, paiement pas finalisé
+            await context.bot.send_message(
+                chat_id=chat_id,
+                text=f"Bienvenue {first_name} ! Termine ton inscription sur le site pour activer Gary.",
+            )
 
 
 GATE_MESSAGES = {
-    "new": "Tu n'as pas encore d'abonnement. Tape /start pour commencer.",
-    "payment_pending": "Ton paiement est en attente. Tape /start pour obtenir le lien de paiement.",
-    "paid": "Ton proxy Qonto n'est pas encore connecte. Tape /start pour revoir les instructions.",
+    "new": "Ton inscription n'est pas finalisée. Termine-la sur le site.",
+    "payment_pending": "Ton paiement n'est pas finalisé. Termine-le sur le site.",
+    "paid": "Ton compte Qonto n'est pas encore connecté. Tape /start pour le relier.",
 }
 
 
@@ -135,11 +115,11 @@ async def handle_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     chat_id = update.effective_chat.id
 
     async with async_session_factory() as session:
-        tenant, user = await get_or_create_tenant(
-            session,
-            update.effective_user.id,
-            update.effective_user.first_name or "inconnu",
-        )
+        resolved = await get_tenant_for_telegram(session, update.effective_user.id)
+        if resolved is None:
+            await context.bot.send_message(chat_id=chat_id, text=SIGNUP_PROMPT)
+            return
+        tenant, user = resolved
 
         if tenant.onboarding_step != "active":
             msg = GATE_MESSAGES.get(tenant.onboarding_step, GATE_MESSAGES["new"])
@@ -169,11 +149,11 @@ async def _ensure_active(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     chat_id = update.effective_chat.id
 
     async with async_session_factory() as session:
-        tenant, _user = await get_or_create_tenant(
-            session,
-            update.effective_user.id,
-            update.effective_user.first_name or "inconnu",
-        )
+        resolved = await get_tenant_for_telegram(session, update.effective_user.id)
+        if resolved is None:
+            await context.bot.send_message(chat_id=chat_id, text=SIGNUP_PROMPT)
+            return None
+        tenant, _user = resolved
 
         if tenant.onboarding_step != "active":
             msg = GATE_MESSAGES.get(tenant.onboarding_step, GATE_MESSAGES["new"])
@@ -241,11 +221,11 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     chat_id = update.effective_chat.id
 
     async with async_session_factory() as session:
-        tenant, _user = await get_or_create_tenant(
-            session,
-            update.effective_user.id,
-            update.effective_user.first_name or "inconnu",
-        )
+        resolved = await get_tenant_for_telegram(session, update.effective_user.id)
+        if resolved is None:
+            await context.bot.send_message(chat_id=chat_id, text=SIGNUP_PROMPT)
+            return
+        tenant, _user = resolved
 
         if tenant.onboarding_step != "active":
             msg = GATE_MESSAGES.get(tenant.onboarding_step, GATE_MESSAGES["new"])
@@ -297,11 +277,11 @@ async def handle_voice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     chat_id = update.effective_chat.id
 
     async with async_session_factory() as session:
-        tenant, _user = await get_or_create_tenant(
-            session,
-            update.effective_user.id,
-            update.effective_user.first_name or "inconnu",
-        )
+        resolved = await get_tenant_for_telegram(session, update.effective_user.id)
+        if resolved is None:
+            await context.bot.send_message(chat_id=chat_id, text=SIGNUP_PROMPT)
+            return
+        tenant, _user = resolved
 
         if tenant.onboarding_step != "active":
             msg = GATE_MESSAGES.get(tenant.onboarding_step, GATE_MESSAGES["new"])

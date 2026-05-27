@@ -34,6 +34,34 @@ EXTRACTION_SYSTEM = (
 )
 
 
+async def build_connect_qonto_message(
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+) -> tuple[str, InlineKeyboardMarkup]:
+    """Message « Se connecter avec Qonto » avec un bouton vers l'autorisation OAuth.
+
+    Le bouton mène à `/oauth/qonto/start?tk=<code>` (lien à usage unique). Sert au
+    post-paiement et à `/start` quand le compte est payé mais pas encore connecté.
+    """
+    from src.qonto.routes import create_connect_link
+
+    code = await create_connect_link(session, tenant_id)
+    url = f"{settings.webhook_base_url}/oauth/qonto/start?tk={code}"
+    button = InlineKeyboardMarkup([[InlineKeyboardButton("Connecter mon compte Qonto", url=url)]])
+    return "Dernière étape : connecte ton compte Qonto à Gary pour tout activer.", button
+
+
+async def send_connect_qonto_message(
+    bot,
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    chat_id: int,
+) -> None:
+    """Envoie le message « Se connecter avec Qonto » sur Telegram."""
+    text, button = await build_connect_qonto_message(session, tenant_id)
+    await bot.send_message(chat_id=chat_id, text=text, reply_markup=button)
+
+
 async def build_railway_messages(
     session: AsyncSession,
     tenant_id: uuid.UUID,

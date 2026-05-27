@@ -22,13 +22,14 @@ async def test_start_sends_welcome() -> None:
     update.effective_user.id = 42
     update.effective_chat.id = 123
     context = MagicMock()
+    context.args = []
     context.bot.send_message = AsyncMock()
 
     fake_tenant = _make_fake_tenant()
     fake_user = MagicMock()
 
     with (
-        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(fake_tenant, fake_user))),
+        patch("src.telegram.handlers.get_tenant_for_telegram", new=AsyncMock(return_value=(fake_tenant, fake_user))),
         patch("src.telegram.handlers.async_session_factory") as mock_factory,
     ):
         mock_session = AsyncMock()
@@ -50,13 +51,14 @@ async def test_start_sends_to_correct_chat() -> None:
     update.effective_user.id = 43
     update.effective_chat.id = 456
     context = MagicMock()
+    context.args = []
     context.bot.send_message = AsyncMock()
 
     fake_tenant = _make_fake_tenant()
     fake_user = MagicMock()
 
     with (
-        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(fake_tenant, fake_user))),
+        patch("src.telegram.handlers.get_tenant_for_telegram", new=AsyncMock(return_value=(fake_tenant, fake_user))),
         patch("src.telegram.handlers.async_session_factory") as mock_factory,
     ):
         mock_session = AsyncMock()
@@ -76,13 +78,14 @@ async def test_start_welcome_contains_assistant_mention() -> None:
     update.effective_user.id = 44
     update.effective_chat.id = 789
     context = MagicMock()
+    context.args = []
     context.bot.send_message = AsyncMock()
 
     fake_tenant = _make_fake_tenant()
     fake_user = MagicMock()
 
     with (
-        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(fake_tenant, fake_user))),
+        patch("src.telegram.handlers.get_tenant_for_telegram", new=AsyncMock(return_value=(fake_tenant, fake_user))),
         patch("src.telegram.handlers.async_session_factory") as mock_factory,
     ):
         mock_session = AsyncMock()
@@ -103,13 +106,14 @@ async def test_handle_message_calls_agent_and_replies() -> None:
     update.effective_user.id = 42
     update.effective_user.first_name = "Alice"
     context = MagicMock()
+    context.args = []
     context.bot.send_message = AsyncMock()
 
     fake_tenant = _make_fake_tenant()
     fake_user = MagicMock()
 
     with (
-        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(fake_tenant, fake_user))),
+        patch("src.telegram.handlers.get_tenant_for_telegram", new=AsyncMock(return_value=(fake_tenant, fake_user))),
         patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value="Réponse agent")),
         patch("src.telegram.handlers.async_session_factory") as mock_factory,
         patch("src.telegram.handlers.should_prompt_profile", new=AsyncMock(return_value=False)),
@@ -134,6 +138,7 @@ async def test_handle_message_converts_markdown_to_html() -> None:
     update.effective_user.id = 2
     update.effective_user.first_name = "Tester"
     context = MagicMock()
+    context.args = []
     context.bot.send_message = AsyncMock()
 
     fake_tenant = _make_fake_tenant()
@@ -141,7 +146,7 @@ async def test_handle_message_converts_markdown_to_html() -> None:
     agent_reply = "Utilise `search_memo` pour **important**."
 
     with (
-        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(fake_tenant, fake_user))),
+        patch("src.telegram.handlers.get_tenant_for_telegram", new=AsyncMock(return_value=(fake_tenant, fake_user))),
         patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value=agent_reply)),
         patch("src.telegram.handlers.async_session_factory") as mock_factory,
         patch("src.telegram.handlers.should_prompt_profile", new=AsyncMock(return_value=False)),
@@ -174,6 +179,7 @@ async def test_handle_voice_prefixes_transcription_for_agent() -> None:
     fake_file.download_as_bytearray = AsyncMock(return_value=bytearray(b"audio"))
 
     context = MagicMock()
+    context.args = []
     context.bot.send_message = AsyncMock()
     context.bot.get_file = AsyncMock(return_value=fake_file)
 
@@ -183,7 +189,7 @@ async def test_handle_voice_prefixes_transcription_for_agent() -> None:
     agent_reply = "Ok, je crée le devis pour Basket à 1500€ HT"
 
     with (
-        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(fake_tenant, fake_user))),
+        patch("src.telegram.handlers.get_tenant_for_telegram", new=AsyncMock(return_value=(fake_tenant, fake_user))),
         patch("src.telegram.handlers.transcribe_voice", new=AsyncMock(return_value=transcription)),
         patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value=agent_reply)) as mock_run_agent,
         patch(
@@ -220,6 +226,7 @@ async def test_handle_message_attaches_cta_buttons_when_refs_present() -> None:
     update.effective_user.id = 7
     update.effective_user.first_name = "Tester"
     context = MagicMock()
+    context.args = []
     context.bot.send_message = AsyncMock()
 
     fake_tenant = _make_fake_tenant()
@@ -227,7 +234,7 @@ async def test_handle_message_attaches_cta_buttons_when_refs_present() -> None:
     agent_reply = "Devis créé !\n[ref:qonto_create_quote id=q-1, number=D-2026-015, url=https://q.qonto.com/q-1]"
 
     with (
-        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(fake_tenant, fake_user))),
+        patch("src.telegram.handlers.get_tenant_for_telegram", new=AsyncMock(return_value=(fake_tenant, fake_user))),
         patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value=agent_reply)),
         patch("src.telegram.handlers.async_session_factory") as mock_factory,
         patch("src.telegram.handlers.should_prompt_profile", new=AsyncMock(return_value=False)),
@@ -261,13 +268,14 @@ async def test_handle_message_no_buttons_when_no_refs() -> None:
     update.effective_user.id = 2
     update.effective_user.first_name = "Tester"
     context = MagicMock()
+    context.args = []
     context.bot.send_message = AsyncMock()
 
     fake_tenant = _make_fake_tenant()
     fake_user = MagicMock()
 
     with (
-        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(fake_tenant, fake_user))),
+        patch("src.telegram.handlers.get_tenant_for_telegram", new=AsyncMock(return_value=(fake_tenant, fake_user))),
         patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value="Bonjour !")),
         patch("src.telegram.handlers.async_session_factory") as mock_factory,
         patch("src.telegram.handlers.should_prompt_profile", new=AsyncMock(return_value=False)),
@@ -290,13 +298,14 @@ async def test_handle_message_sends_to_correct_chat() -> None:
     update.effective_user.id = 7
     update.effective_user.first_name = "Bob"
     context = MagicMock()
+    context.args = []
     context.bot.send_message = AsyncMock()
 
     fake_tenant = _make_fake_tenant()
     fake_user = MagicMock()
 
     with (
-        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(fake_tenant, fake_user))),
+        patch("src.telegram.handlers.get_tenant_for_telegram", new=AsyncMock(return_value=(fake_tenant, fake_user))),
         patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value="OK")),
         patch("src.telegram.handlers.async_session_factory") as mock_factory,
         patch("src.telegram.handlers.should_prompt_profile", new=AsyncMock(return_value=False)),

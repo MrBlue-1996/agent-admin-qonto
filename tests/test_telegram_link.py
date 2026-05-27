@@ -6,15 +6,46 @@ Deux volets :
     et `/start` sans code qui renvoie vers l'inscription web.
 """
 
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from sqlalchemy import select
 
 from src.models.tenant import Tenant, User
+from src.telegram.handlers import handle_start
 from src.telegram.linking import consume_link_code, create_link_code
 
 pytestmark = pytest.mark.asyncio
+
+
+def _factory_yielding(session):
+    """Patch target for async_session_factory(): an async CM yielding `session`."""
+
+    @asynccontextmanager
+    async def _cm():
+        yield session
+
+    def _factory():
+        return _cm()
+
+    return _factory
+
+
+def _start_update(telegram_user_id: int, first_name: str = "Alice", chat_id: int = 123):
+    update = MagicMock()
+    update.effective_user.id = telegram_user_id
+    update.effective_user.first_name = first_name
+    update.effective_chat.id = chat_id
+    return update
+
+
+def _context(args):
+    context = MagicMock()
+    context.args = args
+    context.bot.send_message = AsyncMock()
+    return context
 
 
 async def _make_web_tenant(db) -> tuple[Tenant, User]:
@@ -60,3 +91,58 @@ async def test_expired_link_code_returns_none(db_session):
     await db_session.commit()
 
     assert await consume_link_code(db_session, code) is None
+
+
+# ---------------------------------------------------------------------------
+# /start <code> deep-link (handle_start)
+# ---------------------------------------------------------------------------
+
+
+async def test_start_with_code_links_telegram_and_greets(db_session):
+    tenant, user = await _make_web_tenant(db_session)  # telegram NULL, active
+    code = await create_link_code(db_session, tenant.id, user.id)
+
+    update = _start_update(telegram_user_id=98765)
+    context = _context([code])
+
+    with patch("src.telegram.handlers.async_session_factory", _factory_yielding(db_session)):
+        await handle_start(update, context)
+
+    # The existing web User now carries the Telegram id.
+    refreshed = (await db_session.execute(select(User).where(User.id == user.id))).scalar_one()
+    assert refreshed.telegram_user_id == 98765
+
+    text = context.bot.send_message.call_args.kwargs["text"]
+    assert "Bienvenue" in text
+
+
+async def test_start_with_invalid_code_warns_without_linking(db_session):
+    update = _start_update(telegram_user_id=55501)
+    context = _context(["nope-not-a-real-code"])
+
+    with patch("src.telegram.handlers.async_session_factory", _factory_yielding(db_session)):
+        await handle_start(update, context)
+
+    # No User was created or linked for this unknown Telegram id.
+    linked = (
+        await db_session.execute(select(User).where(User.telegram_user_id == 55501))
+    ).scalar_one_or_none()
+    assert linked is None
+    assert context.bot.send_message.await_count == 1
+
+
+async def test_start_unknown_user_without_code_prompts_signup(db_session):
+    update = _start_update(telegram_user_id=40404, first_name="Newcomer")
+    context = _context([])
+
+    with patch("src.telegram.handlers.async_session_factory", _factory_yielding(db_session)):
+        await handle_start(update, context)
+
+    # No tenant/user is created for a stranger arriving via Telegram.
+    created = (
+        await db_session.execute(select(User).where(User.telegram_user_id == 40404))
+    ).scalar_one_or_none()
+    assert created is None
+
+    text = context.bot.send_message.call_args.kwargs["text"]
+    assert "inscris" in text.lower()

@@ -3,15 +3,18 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from src.telegram.auth import get_or_create_tenant
 from src.telegram.handlers import handle_start
 
 FAKE_TENANT_ID = uuid.uuid4()
 
 
 @pytest.mark.asyncio
-async def test_new_tenant_has_onboarding_step_new(db_session):
-    tenant, user = await get_or_create_tenant(db_session, telegram_user_id=99999, first_name="Onboard")
+async def test_new_tenant_defaults_to_onboarding_step_new(db_session):
+    from src.models.tenant import Tenant
+
+    tenant = Tenant(name="Onboard")
+    db_session.add(tenant)
+    await db_session.flush()
     assert tenant.onboarding_step == "new"
 
 
@@ -25,6 +28,7 @@ def _make_update(user_id=42, first_name="Alice", chat_id=123):
 
 def _make_context():
     context = MagicMock()
+    context.args = []
     context.bot.send_message = AsyncMock()
     return context
 
@@ -44,100 +48,24 @@ def _mock_session_factory():
     return mock_factory, mock_session
 
 
-def _collect_button_urls(call_args_list) -> list[str]:
-    urls: list[str] = []
-    for call in call_args_list:
-        markup = call.kwargs.get("reply_markup")
-        if markup is None:
-            continue
-        for row in markup.inline_keyboard:
-            for btn in row:
-                if btn.url:
-                    urls.append(btn.url)
-    return urls
-
-
 @pytest.mark.asyncio
-async def test_start_new_user_sends_stripe_link():
-    update = _make_update()
-    context = _make_context()
-    tenant = _make_tenant("new")
-    user = MagicMock()
-    mock_factory, _ = _mock_session_factory()
-
-    with (
-        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
-        patch(
-            "src.telegram.handlers.create_checkout_session",
-            new=AsyncMock(return_value="https://checkout.stripe.com/test"),
-        ),
-        patch("src.telegram.handlers.async_session_factory", mock_factory),
-    ):
-        await handle_start(update, context)
-
-    urls = _collect_button_urls(context.bot.send_message.call_args_list)
-    assert "https://checkout.stripe.com/test" in urls
-    # The URL must be hidden behind a button — never pasted in the message text.
-    texts = [call.kwargs["text"] for call in context.bot.send_message.call_args_list]
-    assert all("checkout.stripe.com" not in t for t in texts)
-
-
-@pytest.mark.asyncio
-async def test_start_payment_pending_user_sends_stripe_link():
-    update = _make_update()
-    context = _make_context()
-    tenant = _make_tenant("payment_pending")
-    user = MagicMock()
-    mock_factory, _ = _mock_session_factory()
-
-    with (
-        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
-        patch(
-            "src.telegram.handlers.create_checkout_session",
-            new=AsyncMock(return_value="https://checkout.stripe.com/test"),
-        ),
-        patch("src.telegram.handlers.async_session_factory", mock_factory),
-    ):
-        await handle_start(update, context)
-
-    urls = _collect_button_urls(context.bot.send_message.call_args_list)
-    assert "https://checkout.stripe.com/test" in urls
-
-
-@pytest.mark.asyncio
-async def test_start_paid_user_sends_railway_link():
+async def test_start_paid_user_sends_connect_qonto_link():
     update = _make_update()
     context = _make_context()
     tenant = _make_tenant("paid")
     user = MagicMock()
-    mock_factory, mock_session = _mock_session_factory()
+    mock_factory, _ = _mock_session_factory()
 
-    # handle_start at "paid" looks up the ProxyConnection in DB to rotate its
-    # token. The mock session has to return a proxy-shaped object whose
-    # `scalar_one_or_none` is a sync method (otherwise AsyncMock makes it a
-    # coroutine and the handler can't set attributes on it).
-    fake_proxy = MagicMock()
-    fake_proxy.shared_token_hash = "old_hash"
-    fake_proxy.is_connected = False
-    fake_result = MagicMock()
-    fake_result.scalar_one_or_none.return_value = fake_proxy
-    mock_session.execute = AsyncMock(return_value=fake_result)
-
-    from telegram import InlineKeyboardButton, InlineKeyboardMarkup
-
-    railway_button = InlineKeyboardMarkup([[InlineKeyboardButton("Deploy", url="https://railway.app/template/abc")]])
     with (
-        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
+        patch("src.telegram.handlers.get_tenant_for_telegram", new=AsyncMock(return_value=(tenant, user))),
         patch("src.telegram.handlers.async_session_factory", mock_factory),
-        patch(
-            "src.telegram.onboarding.build_railway_messages",
-            new=AsyncMock(return_value=[("Deploie ton proxy:", railway_button), ("Add QONTO keys", None)]),
-        ),
+        patch("src.telegram.handlers.send_connect_qonto_message", new=AsyncMock()) as mock_connect,
     ):
         await handle_start(update, context)
 
-    urls = _collect_button_urls(context.bot.send_message.call_args_list)
-    assert any("railway.app" in u for u in urls)
+    # A paid-but-not-connected user is pushed to connect Qonto (no more Railway proxy).
+    mock_connect.assert_awaited_once()
+    assert mock_connect.await_args.args[2] == FAKE_TENANT_ID
 
 
 @pytest.mark.asyncio
@@ -149,7 +77,7 @@ async def test_start_active_user_sends_welcome():
     mock_factory, _ = _mock_session_factory()
 
     with (
-        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
+        patch("src.telegram.handlers.get_tenant_for_telegram", new=AsyncMock(return_value=(tenant, user))),
         patch("src.telegram.handlers.async_session_factory", mock_factory),
     ):
         await handle_start(update, context)
@@ -371,7 +299,7 @@ async def test_handle_message_blocked_for_paid_user():
     mock_factory, _ = _mock_session_factory()
 
     with (
-        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
+        patch("src.telegram.handlers.get_tenant_for_telegram", new=AsyncMock(return_value=(tenant, user))),
         patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value="should not run")) as mock_agent,
         patch("src.telegram.handlers.async_session_factory", mock_factory),
     ):
@@ -393,7 +321,7 @@ async def test_handle_message_allowed_for_active_user():
     mock_factory, _ = _mock_session_factory()
 
     with (
-        patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
+        patch("src.telegram.handlers.get_tenant_for_telegram", new=AsyncMock(return_value=(tenant, user))),
         patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value="Reponse")) as mock_agent,
         patch("src.telegram.handlers.async_session_factory", mock_factory),
         patch("src.telegram.handlers.should_prompt_profile", new=AsyncMock(return_value=False)),
@@ -494,7 +422,7 @@ class TestHandleMessageProfileFlow:
         mock_factory, mock_session = _mock_session_factory()
 
         with (
-            patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
+            patch("src.telegram.handlers.get_tenant_for_telegram", new=AsyncMock(return_value=(tenant, user))),
             patch("src.telegram.handlers.async_session_factory", mock_factory),
             patch("src.telegram.handlers.should_prompt_profile", new=AsyncMock(return_value=True)),
             patch("src.telegram.handlers.save_profile", new=AsyncMock()) as mock_save,
@@ -517,7 +445,7 @@ class TestHandleMessageProfileFlow:
         extracted = {"activite": "développeur freelance", "localisation": "Paris"}
 
         with (
-            patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
+            patch("src.telegram.handlers.get_tenant_for_telegram", new=AsyncMock(return_value=(tenant, user))),
             patch("src.telegram.handlers.async_session_factory", mock_factory),
             patch("src.telegram.handlers.should_prompt_profile", new=AsyncMock(return_value=True)),
             patch("src.telegram.handlers.extract_profile", new=AsyncMock(return_value=extracted)) as mock_extract,
@@ -540,7 +468,7 @@ class TestHandleMessageProfileFlow:
         mock_factory, _ = _mock_session_factory()
 
         with (
-            patch("src.telegram.handlers.get_or_create_tenant", new=AsyncMock(return_value=(tenant, user))),
+            patch("src.telegram.handlers.get_tenant_for_telegram", new=AsyncMock(return_value=(tenant, user))),
             patch("src.telegram.handlers.async_session_factory", mock_factory),
             patch("src.telegram.handlers.should_prompt_profile", new=AsyncMock(return_value=False)),
             patch("src.telegram.handlers.run_agent", new=AsyncMock(return_value="Voici ton devis")) as mock_agent,

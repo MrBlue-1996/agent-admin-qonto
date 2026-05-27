@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.models.telegram_link import TelegramLinkCode
+from src.models.tenant import Tenant, User
 from src.security.tokens import generate_token, hash_token
 
 LINK_CODE_TTL = timedelta(days=7)
@@ -53,3 +54,23 @@ async def consume_link_code(db: AsyncSession, plaintext: str) -> tuple[uuid.UUID
     row.consumed_at = now
     await db.commit()
     return row.tenant_id, row.user_id
+
+
+async def link_telegram_from_code(db: AsyncSession, plaintext: str, telegram_user_id: int) -> Tenant | None:
+    """Consomme un code et relie ce chat Telegram au User existant du compte web.
+
+    Retourne le Tenant relié si le code est valide, sinon None (code inconnu,
+    expiré ou déjà consommé).
+    """
+    ids = await consume_link_code(db, plaintext)
+    if ids is None:
+        return None
+    tenant_id, user_id = ids
+
+    user = (await db.execute(select(User).where(User.id == user_id))).scalar_one_or_none()
+    if user is None:
+        return None
+    user.telegram_user_id = telegram_user_id
+    await db.commit()
+
+    return (await db.execute(select(Tenant).where(Tenant.id == tenant_id))).scalar_one_or_none()
