@@ -36,6 +36,10 @@ COPY --from=css /build/dashboard-ui/dist/app.css /app/src/dashboard/static/app.c
 
 RUN pip install --no-cache-dir .
 
+# Scripts ops (ex. scripts.phase6_migration_status) — copiés après l'install pip
+# pour ne pas invalider le cache de la couche d'install quand un script change.
+COPY scripts/ ./scripts/
+
 EXPOSE 8000
 
 CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
