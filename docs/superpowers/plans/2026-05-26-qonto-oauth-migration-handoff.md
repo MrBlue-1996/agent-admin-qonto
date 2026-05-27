@@ -118,7 +118,16 @@ Tant que ce n'est pas confirmé, Task 4.2 reste différée.
 
 ---
 
-## 5. Ce qu'il reste à faire (détaillé)
+## 5. Reste à faire
+
+> **En bref (au 2026-05-27)** — Phases 0→5 ✅, Phase 7 ✅. **Il reste :**
+> 1. **Phase 6** — migrer les clients existants vers OAuth (opérationnel, **avec le
+>    propriétaire**) : leur envoyer le lien « Se connecter avec Qonto » (`create_connect_link`).
+> 2. **Déploiement VPS** quand tu le décides (voir §6 : variables `.env` + migrations 018 **et 019**).
+> 3. **Phase 8** — éteindre Railway (**gatée** : 100 % migrés + backup DB ; destructif).
+> 4. **Task 4.2** (login *pur* « Se connecter avec Qonto ») — reste **différée** (dépend de risk #1, §4).
+>
+> Le détail est ci-dessous ; les blocs marqués ✅ sont gardés comme **journal de ce qui est fait**.
 
 ### Task 4.2 — Login unifié « Se connecter avec Qonto » (différé, voir §4)
 - Rendre `QontoOAuthState.tenant_id` **nullable** (modèle `src/models/qonto_oauth.py`
@@ -161,11 +170,12 @@ Tant que ce n'est pas confirmé, Task 4.2 reste différée.
 - Envoyer le lien `create_connect_link` à chaque client actif. Proxy reste déployé
   pendant la fenêtre. **GATE Phase 8** : 0 tenant actif sans token OAuth.
 
-### Phase 7 — Point de contrôle (aucune suppression)
-- `grep` : confirmer qu'aucun appel ne vise `/transactions` ni `/organization`
-  (hors health proxy). Garder `qonto_pending_payments`, `/solde`, `/recap`,
-  `src/dashboard/recap.py` (tous basés factures/devis). Le court-circuit `/health`
-  de la passerelle couvre déjà le seul appel sensible côté OAuth.
+### Phase 7 — Point de contrôle ✅ VÉRIFIÉ (2026-05-27)
+- `grep` fait : les seuls `/organization` restants sont le **health proxy**
+  (`proxy/src/routes/health.py`, clients dual-path) et le **CLI JS** de l'opérateur
+  (`src/qonto.js`, hors scope). Le parcours **OAuth / web ne lit jamais** `/transactions`
+  ni `/organization`. Aucune suppression. `qonto_pending_payments`, `/solde`, `/recap`,
+  `src/dashboard/recap.py` conservés (basés factures/devis).
 
 ### Phase 8 — Éteindre Railway (DERNIER, GATÉ)
 - Gate dur : 0 tenant sans token + aucun trafic proxy depuis 1-2 semaines + **backup DB**.
@@ -190,33 +200,41 @@ Tant que ce n'est pas confirmé, Task 4.2 reste différée.
   (`REQUIRED_PRODUCTION_FIELDS`).
 - App OAuth de **prod** : ✅ **validée** chez Qonto (2026-05-27). Identifiants de prod
   à poser **directement sur le VPS**, jamais dans le chat.
-- Après déploiement : appliquer la **migration 018** (`alembic upgrade head`) sur la base de prod.
+- Après déploiement : appliquer les **migrations 018 puis 019** (`alembic upgrade head`) sur la base de prod.
+  (019 = table `telegram_link_codes`, ajoutée en Phase 5 ; roundtrip up/down déjà vérifié en local.)
 
 ---
 
 ## 7. Fichiers livrés sur la branche
 
-**Commits** (de `994bec9` exclu jusqu'à HEAD, 11 au total) :
-`c9ba1ab` chiffrement Fernet · `21cd39d` config Qonto · `af8d70b` client Bearer ·
-`fdd152d` modèles + migration 018 · `1a7bbb4` OAuth échange/refresh ·
-`a9908d1` cycle de vie tokens · `0b32358` passerelle dual-path ·
-`b09d2b5` swap des outils · `bb8c488` routes OAuth start/callback ·
-`be2e26f` ce handoff · `88d8390` variables Qonto dans `.env.production.example`.
+**Commits** (de `994bec9` exclu jusqu'à HEAD, **18 au total**).
+*Phases 0→4 + docs* : `c9ba1ab` Fernet · `21cd39d` config Qonto · `af8d70b` client Bearer ·
+`fdd152d` modèles + migration 018 · `1a7bbb4` OAuth échange/refresh · `a9908d1` cycle de vie tokens ·
+`0b32358` passerelle dual-path · `b09d2b5` swap des outils · `bb8c488` routes OAuth start/callback ·
+`be2e26f` + `88d8390` + `2fdd6c3` handoff/env.
+*Phase 5* : `16578b4` code de liaison Telegram (+ migration 019) · `e8b5292` Telegram secondaire
+(`/start <code>`, get-only) · `24f1b9f` dashboard « Connecter Telegram » · `6fa5e9e` Stripe → `tenant_id`
+(plus de proxy) · `503ee48` inscription web `POST /signup` · `f3259a7` handoff (Phase 5 livrée).
 
-**Nouveaux** : `src/security/encryption.py`, `src/qonto/{__init__,config,api_client,oauth,tokens,gateway,routes}.py`,
+**Nouveaux (Phases 0→4)** : `src/security/encryption.py`, `src/qonto/{__init__,config,api_client,oauth,tokens,gateway,routes}.py`,
 `src/models/qonto_oauth.py`, `alembic/versions/20260526_018_*.py`,
 `tests/test_{encryption,qonto_api_client,qonto_oauth,qonto_tokens,qonto_gateway,oauth_routes}.py`.
 
-**Modifiés** : `pyproject.toml` (+cryptography), `src/config.py` (settings + required),
-`src/models/{__init__,tenant}.py`, `src/main.py` (router OAuth),
-`src/dashboard/sync.py` + 6 outils `src/agent/tools/*` (swap d'import),
-`.env.production.example` (section Qonto OAuth).
+**Nouveaux (Phase 5)** : `src/web/{__init__,signup}.py`, `src/telegram/linking.py`,
+`src/models/telegram_link.py`, `alembic/versions/20260527_019_add_telegram_link_codes.py`,
+`tests/test_{web_signup,telegram_link}.py`.
+
+**Modifiés** : `pyproject.toml` (+cryptography), `src/config.py`, `src/models/{__init__,tenant}.py`,
+`src/main.py` (routers OAuth + web), `src/dashboard/{sync,routes}.py` + `templates/dashboard.html`,
+6 outils `src/agent/tools/*` (swap d'import), `src/telegram/{handlers,auth,onboarding}.py`,
+`src/billing/{stripe_checkout,webhooks}.py`, `landing/index.html`, `.env.production.example`.
+Tests existants mis à jour : `tests/test_{stripe,onboarding,telegram_handlers,telegram_auth}.py`.
 
 ---
 
 ## 8. Relancer dans une nouvelle session Claude
 
-Tout le travail est sur la branche git **`claude/qonto-oauth-migration`** (11 commits ;
+Tout le travail est sur la branche git **`claude/qonto-oauth-migration`** (18 commits ;
 **locale, pas encore poussée**). Rien n'est perdu : supprimer le worktree ne supprime
 **pas** la branche (les commits restent dans le dépôt git).
 
@@ -229,14 +247,23 @@ Tout le travail est sur la branche git **`claude/qonto-oauth-migration`** (11 co
 
    > Reprends la migration Qonto OAuth. Le travail est sur la branche
    > `claude/qonto-oauth-migration` — place-t'y d'abord (checkout ou worktree). Lis
-   > `docs/superpowers/plans/2026-05-26-qonto-oauth-migration-handoff.md` (état + reprise)
-   > puis le plan `2026-05-26-qonto-oauth-migration.md`, et continue à partir de la
-   > **Phase 5** en TDD. Ne déploie rien sans mon accord.
+   > `docs/superpowers/plans/2026-05-26-qonto-oauth-migration-handoff.md` (état + reprise).
+   > **Les Phases 0→5 et 7 sont faites** (toute la partie code ; 623 tests passent).
+   > Aide-moi pour la **Phase 6** : migrer les clients existants vers OAuth en leur
+   > envoyant le lien « Se connecter avec Qonto » (`create_connect_link`). C'est
+   > opérationnel — propose d'abord la vue de suivi (tenants avec/ sans token OAuth).
+   > **Ne déploie rien, n'éteins pas Railway (Phase 8) et ne touche pas aux clients en
+   > prod sans mon accord explicite.**
 
-**`.env` :** le `.env` sandbox (gitignored) **ne suit pas la branche**. La Phase 5 n'en a
-**pas besoin** (aucun appel Qonto, tests sur données simulées) ; il ne sert qu'aux tests
-de connexion réels / au lancement local du serveur. Le recréer alors depuis les valeurs
-sandbox, en s'appuyant sur `.env.production.example` comme modèle de clés.
+   *(Si on veut déployer d'abord : voir §6 — variables `.env` du VPS + `alembic upgrade
+   head` qui applique 018 puis 019. Déploiement VPS manuel, jamais automatique.)*
+
+**`.env` :** le `.env` sandbox (gitignored) **ne suit pas la branche**. Les tests n'en ont
+**pas besoin** (données simulées). Il ne sert qu'aux **tests de connexion réels** et au
+**lancement local du serveur** (utile pour tester le parcours signup → Qonto de bout en
+bout en bac à sable). Le recréer depuis les valeurs sandbox, en s'appuyant sur
+`.env.production.example` comme modèle de clés. En prod : variables posées **directement
+sur le VPS** (voir §6), jamais dans le chat.
 
 **Base de tests :** les tests qui touchent la base ont besoin d'un Postgres local
 (préfixe `DATABASE_URL=…`, voir §2), sinon ils *erreur* (pas un bug du code).
