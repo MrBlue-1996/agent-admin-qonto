@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     resend_api_key: str = ""
     email_from_address: str = ""
 
+    # Qonto OAuth / API — clé de chiffrement (Fernet) des tokens OAuth au repos.
+    # Générer : python -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())"
+    qonto_encryption_key: str = ""
+
     # Dashboard admin (vue conso tokens). Auth dédiée par email + mot de passe,
     # indépendante des comptes clients. Si l'un des deux est vide, le login
     # admin est impossible (sécurité par défaut).
