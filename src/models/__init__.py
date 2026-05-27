@@ -14,6 +14,7 @@ from src.models.dashboard import (
 from src.models.llm_usage import LLMUsageLog
 from src.models.memory import MemoryEmbedding
 from src.models.proxy import ProxyConnection
+from src.models.qonto_oauth import QontoOAuthState, QontoOAuthToken
 from src.models.subscription import Subscription
 from src.models.tenant import Base, Tenant, User
 from src.models.tenant_profile import TenantProfile
@@ -34,6 +35,8 @@ __all__ = [
     "MemoryEmbedding",
     "MonthlyRecapSent",
     "ProxyConnection",
+    "QontoOAuthState",
+    "QontoOAuthToken",
     "QuoteSnapshot",
     "Subscription",
     "Tenant",
