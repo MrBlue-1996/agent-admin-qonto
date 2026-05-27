@@ -20,6 +20,9 @@
 	handle /dashboard/* {
 		reverse_proxy app:8000
 	}
+	handle /oauth/* {
+		reverse_proxy app:8000
+	}
 
 	# Landing page + tutos statiques (ex: /setup-railway).
 	# try_files essaie successivement :
