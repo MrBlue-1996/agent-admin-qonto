@@ -36,8 +36,8 @@ from src.agent.tools.qonto_products import (
 )
 from src.config import settings
 from src.observability.llm_usage import record_anthropic
+from src.qonto.gateway import qonto_gateway as ws_manager
 from src.websocket.protocol import WSCommand
-from src.websocket.server import ws_manager
 
 logger = logging.getLogger(__name__)
 

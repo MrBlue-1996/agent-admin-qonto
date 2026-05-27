@@ -7,8 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.agent.tools._library_resolver import resolve_items_to_library
 from src.dashboard.sync import fire_and_forget_sync_invoice
+from src.qonto.gateway import qonto_gateway as ws_manager
 from src.websocket.protocol import WSCommand
-from src.websocket.server import ws_manager
 
 logger = logging.getLogger(__name__)
 

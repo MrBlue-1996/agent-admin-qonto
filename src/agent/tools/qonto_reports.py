@@ -3,8 +3,8 @@
 import uuid
 
 from src.agent.tools._projections import project_invoice_list, project_quote_list
+from src.qonto.gateway import qonto_gateway as ws_manager
 from src.websocket.protocol import WSCommand
-from src.websocket.server import ws_manager
 
 # 25 covers the vast majority of cases; the model can request page 2+ if needed.
 # Keeping per_page low caps the tokens spent on tool_results.

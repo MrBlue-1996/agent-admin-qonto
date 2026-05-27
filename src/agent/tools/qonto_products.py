@@ -12,8 +12,8 @@ import unicodedata
 import uuid
 from typing import Any
 
+from src.qonto.gateway import qonto_gateway as ws_manager
 from src.websocket.protocol import WSCommand
-from src.websocket.server import ws_manager
 
 logger = logging.getLogger(__name__)
 
