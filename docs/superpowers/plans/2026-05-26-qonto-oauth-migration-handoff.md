@@ -1,0 +1,197 @@
+# Handoff — Migration Qonto OAuth (suite)
+
+> Document de reprise. Le plan d'origine reste la référence :
+> [`2026-05-26-qonto-oauth-migration.md`](./2026-05-26-qonto-oauth-migration.md).
+> Ce handoff dit **où on en est**, **comment reprendre**, **les décisions prises
+> en cours de route**, et **ce qu'il reste à faire** (avec assez de détail pour
+> qu'une nouvelle session reparte sans relire tout l'historique).
+
+Date : 2026-05-27. Branche : `claude/qonto-oauth-migration` (worktree
+`.claude/worktrees/qonto-oauth-migration`). Base : `994bec9` (= `main` au départ).
+**Rien n'est déployé. Aucun client impacté. 615 tests passent.**
+
+---
+
+## 1. État en un coup d'œil
+
+| Phase | État | Note |
+|---|---|---|
+| 0 — Chiffrement Fernet | ✅ fait | dormant |
+| 1 — Client Qonto direct (Bearer) | ✅ fait | dormant |
+| 2 — Tokens : modèles, migration 018, refresh sûr | ✅ fait | **zone à risque traitée + prouvée** |
+| 3 — Passerelle dual-path + swap des outils | ✅ fait | clients proxy inchangés (régression verte) |
+| Connexion réelle au bac à sable | ✅ validée | l'app s'authentifie (`invalid_grant` sur faux code) |
+| 4.1 — Routes OAuth start/callback (tenant connu) | ✅ fait | |
+| 4.2 — Login *pur* « Se connecter avec Qonto » | ⏸️ **différé** | dépend de la validation risk #1 (e2e déployé) |
+| 5 — Identité web-first (signup + Stripe + Telegram) | ⬜ à faire | **touche le flux paiement/onboarding réel** |
+| 6 — Migrer les clients existants | ⬜ opérationnel | avec le propriétaire |
+| 7 — Point de contrôle transactions/solde | ⬜ à faire | grep, aucune suppression |
+| 8 — Éteindre Railway | ⬜ gaté | GATÉ sur « tous migrés » + backup DB |
+
+---
+
+## 2. Reprendre l'environnement
+
+- **Python** : utiliser le venv partagé du repo principal :
+  `/Users/YarmaVideos/Developer/agent-qonto/.venv/bin/python`
+  (le worktree n'a pas de venv ; `pythonpath=["."]` de pytest fait pointer les
+  imports sur le code du worktree). `cryptography` y est installé (dep ajoutée).
+- **Tests qui touchent la base** : exporter un vrai Postgres, sinon ils *erreur*
+  (la table `memory_embeddings` a une colonne `to_tsvector` que SQLite ne sait pas créer) :
+  ```
+  DATABASE_URL="postgresql+asyncpg://agent_qonto:agent_qonto@localhost:5432/agent_qonto" \
+    /Users/YarmaVideos/Developer/agent-qonto/.venv/bin/python -m pytest -q
+  ```
+  Attendu : **1 échec pré-existant** `test_build_railway_messages_returns_instructions`
+  (uniquement parce que `RAILWAY_TEMPLATE_URL` est vide en local — pas un bug, et
+  Railway est supprimé en Phase 8).
+- **Lint** : `… -m ruff check <fichiers>` (règles E,F,I,N,UP ; ligne 120).
+- **`.env`** : présent dans le worktree (gitignored), contient la **config bac à
+  sable** Qonto (client_id/secret/staging + URLs sandbox + clé de chiffrement
+  locale). **Ne jamais committer.** La clé de chiffrement locale est jetable ;
+  en prod il en faut une **différente**.
+- **Vérifier une migration** (roundtrip sur base jetable, ne touche pas la base de dev) :
+  ```
+  psql … -c "CREATE DATABASE agent_qonto_mig;"
+  DATABASE_URL=…/agent_qonto_mig alembic upgrade head     # base -> 018
+  DATABASE_URL=…/agent_qonto_mig alembic downgrade -1      # 018 -> 017 (doit être propre)
+  DATABASE_URL=…/agent_qonto_mig alembic upgrade head      # re-applique
+  psql … -c "DROP DATABASE agent_qonto_mig;"
+  ```
+
+---
+
+## 3. Décisions prises en cours d'exécution (à connaître avant de continuer)
+
+1. **Identité web-first = un `User` existe toujours.** `User.telegram_user_id` est
+   devenu **nullable** (migration 018). Un client inscrit par le site aura un `User`
+   avec `telegram_user_id = NULL` ; Telegram le renseignera plus tard. Conséquence :
+   `DashboardSession.user_id` **reste non-nullable** (pas besoin de le changer), et
+   `create_session` a toujours un `user_id`. *À respecter en Phase 5 : le signup
+   crée Tenant **et** User.*
+2. **`api_fetch` lève `HTTPException(status, detail)`** (porté tel quel du proxy).
+   La passerelle (`gateway.py`) attrape `Exception` et renvoie
+   `WSResponse(status=500, error=str(e))` — **identique** à `proxy.execute_command`.
+   `str(HTTPException(404, …))` vaut `"404: …"`, ce que `_is_qonto_not_found`
+   (dans `src/dashboard/sync.py`) sait reconnaître → comportement facturation inchangé.
+3. **Aiguillage dual-path** (`src/qonto/gateway.py`) : token OAuth présent → appel
+   direct ; sinon **import paresseux** de `ws_manager` + repli proxy. Le swap dans les
+   7 fichiers outils est un **alias d'import** (`qonto_gateway as ws_manager`) → les
+   tests existants (qui patchent `module.ws_manager`) restent verts sans modif.
+   `src/websocket/health.py` garde le **vrai** `ws_manager` (il ne ping que le proxy).
+4. **Migration 018 vérifiée** par roundtrip up/down sur base jetable (voir §2).
+5. **`REQUIRED_PRODUCTION_FIELDS`** inclut désormais `qonto_encryption_key`,
+   `qonto_oauth_client_id`, `qonto_oauth_client_secret`, `qonto_oauth_redirect_uri`.
+   → **en prod, le serveur refuse de démarrer si elles manquent** (voir §6 Déploiement).
+6. **Phase 4 découpée** : le **parcours « connecter » d'un tenant connu** est fait
+   (lien `?tk=` ou session dashboard). Le **login pur par Qonto** est différé car il
+   dépend de risk #1 (voir §5).
+7. **`QontoOAuthState.tenant_id` est resté NON-nullable** (le `/start` actuel fournit
+   toujours un tenant). Pour le login pur (Task 4.2), il faudra le rendre **nullable**
+   (state de login sans tenant, résolu par `qonto_subject` au retour).
+
+---
+
+## 4. Validation risk #1 (le verrou du login pur) — comment faire
+
+**Question ouverte** : le jeton OAuth Qonto porte-t-il un identifiant de compte
+**stable** (claim `sub`) qui nous permette de reconnaître un client qui revient ?
+Tant que ce n'est pas confirmé, Task 4.2 reste différée.
+
+- `src/qonto/routes.py::_extract_subject` essaie déjà de lire `sub` depuis `id_token`
+  puis l'`access_token` (décodage JWT sans vérif de signature, usage purement local).
+- **Pour valider, il faut un VRAI jeton** → donc compléter le parcours navigateur
+  (autoriser → callback). Le callback doit être **joignable à l'URL de redirection
+  enregistrée** (`https://bot.yannick.tech/oauth/qonto/callback`). Deux options :
+  - **Tunnel (recommandé, n'impacte pas la prod)** : lancer le serveur en local,
+    exposer via ngrok, **ajouter l'URL du tunnel comme redirect URI** dans l'app
+    Qonto **bac à sable**, faire le parcours, inspecter le jeton reçu.
+  - **Déployer la branche sur le VPS** (impacte le bot de prod — voir §6).
+- **Si `sub` est présent et stable** → implémenter Task 4.2 (login par subject).
+  **Sinon** → repli login assisté par email (déjà en place sur `/dashboard/login`).
+
+---
+
+## 5. Ce qu'il reste à faire (détaillé)
+
+### Task 4.2 — Login unifié « Se connecter avec Qonto » (différé, voir §4)
+- Rendre `QontoOAuthState.tenant_id` **nullable** (modèle `src/models/qonto_oauth.py`
+  + migration 018, re-vérifier roundtrip).
+- `/oauth/qonto/start` sans `tk` ni session → créer un **state de login** (tenant
+  NULL) et rediriger vers l'autorisation.
+- `/oauth/qonto/callback` : si `state.tenant_id` est NULL → résoudre le tenant par
+  `qonto_subject` (table `qonto_oauth_tokens`, colonne `qonto_subject` déjà indexée).
+  Si introuvable → repli email.
+- `src/dashboard/routes.py:437` (`login.html`) : ajouter le bouton « Se connecter
+  avec Qonto » → `/oauth/qonto/start`. Garder le formulaire email en secours.
+
+### Phase 5 — Identité web-first (⚠️ touche Stripe/Telegram réels)
+- **5.1 Inscription web** : endpoint POST signup (`email, company, nom, prenom`
+  requis ; `telephone, adresse` optionnels) → crée **Tenant + User(telegram NULL)**
+  → lance Stripe Checkout. Boutons dans `landing/index.html`. Test `tests/test_web_signup.py`.
+- **5.2 Stripe rattaché au tenant** : `src/billing/stripe_checkout.py` +
+  `src/billing/webhooks.py` → metadata **`tenant_id`** au lieu de `telegram_user_id` ;
+  le webhook lit `tenant_id`, passe `onboarding_step="paid"`, déclenche le message
+  « Se connecter avec Qonto », **ne génère plus de token proxy**. Mettre à jour
+  `tests/test_stripe.py`, `tests/test_onboarding.py`.
+- **5.3 Telegram secondaire (deep-link)** : `/start <code>` (via `context.args`) relie
+  `telegram_user_id` au Tenant existant ; `/start` sans code → « inscris-toi sur le
+  site ». `get_or_create_tenant` ne crée plus de tenant payant. Le dashboard génère
+  `t.me/<bot>?start=<code>`. Fichiers : `src/telegram/handlers.py:57`, `auth.py`,
+  `onboarding.py`. Tests `tests/test_telegram_link.py` + maj des tests existants.
+- *Helper déjà dispo* : `src/qonto/routes.py::create_connect_link(db, tenant_id)`
+  génère un `tk` (lien « connecter », usage unique, 7 j) — réutilisable en 5.x / 6.
+
+### Phase 6 — Migrer les clients existants (opérationnel, avec le propriétaire)
+- Vue admin/SQL : tenants avec `qonto_oauth_tokens` vs avec `ProxyConnection`.
+- Envoyer le lien `create_connect_link` à chaque client actif. Proxy reste déployé
+  pendant la fenêtre. **GATE Phase 8** : 0 tenant actif sans token OAuth.
+
+### Phase 7 — Point de contrôle (aucune suppression)
+- `grep` : confirmer qu'aucun appel ne vise `/transactions` ni `/organization`
+  (hors health proxy). Garder `qonto_pending_payments`, `/solde`, `/recap`,
+  `src/dashboard/recap.py` (tous basés factures/devis). Le court-circuit `/health`
+  de la passerelle couvre déjà le seul appel sensible côté OAuth.
+
+### Phase 8 — Éteindre Railway (DERNIER, GATÉ)
+- Gate dur : 0 tenant sans token + aucun trafic proxy depuis 1-2 semaines + **backup DB**.
+- Déplacer `WSCommand/WSResponse` → `src/qonto/protocol.py` (maj imports) ; supprimer
+  le repli de la passerelle (sans token → `WSResponse(401, "Qonto non connecté")`) ;
+  supprimer `proxy/`, `src/websocket/`, `ProxyConnection`, fonctions proxy de
+  `resilience.py`, `railway_template_url`, magic-link si remplacé ; **migration 019**
+  `drop_table("proxy_connections")` ; réécrire `tests/test_websocket.py`,
+  `tests/test_monitoring.py`.
+
+---
+
+## 6. Déploiement (⚠️ important)
+
+- Le push sur `main` **ne déploie pas** le VPS (déploiement **manuel** :
+  `ssh root@187.77.219.70 …`). Le proxy Railway s'auto-déploie au push tant qu'il existe.
+- **Avant de déployer cette branche sur le VPS**, renseigner dans le `.env` du VPS :
+  `QONTO_ENCRYPTION_KEY` (en **générer une nouvelle**, ≠ celle locale),
+  `QONTO_OAUTH_CLIENT_ID`, `QONTO_OAUTH_CLIENT_SECRET`, `QONTO_OAUTH_REDIRECT_URI`,
+  et les **URLs de PROD** (`QONTO_API_BASE=https://thirdparty.qonto.com`,
+  `QONTO_OAUTH_AUTHORIZE_URL=https://oauth.qonto.com/oauth2/auth`,
+  `QONTO_OAUTH_TOKEN_URL=https://oauth.qonto.com/oauth2/token`).
+  **Sinon le serveur refuse de démarrer** (`REQUIRED_PRODUCTION_FIELDS`).
+- App OAuth de **prod** à activer via `cp@getqonto.atlassian.net` (cf. plan).
+- Après déploiement : appliquer la **migration 018** (`alembic upgrade head`) sur la base de prod.
+
+---
+
+## 7. Fichiers livrés sur la branche
+
+**Commits** (de `994bec9` exclu jusqu'à HEAD) :
+`c9ba1ab` chiffrement Fernet · `21cd39d` config Qonto · `af8d70b` client Bearer ·
+`fdd152d` modèles + migration 018 · `1a7bbb4` OAuth échange/refresh ·
+`a9908d1` cycle de vie tokens · `0b32358` passerelle dual-path ·
+`b09d2b5` swap des outils · `bb8c488` routes OAuth start/callback.
+
+**Nouveaux** : `src/security/encryption.py`, `src/qonto/{__init__,config,api_client,oauth,tokens,gateway,routes}.py`,
+`src/models/qonto_oauth.py`, `alembic/versions/20260526_018_*.py`,
+`tests/test_{encryption,qonto_api_client,qonto_oauth,qonto_tokens,qonto_gateway,oauth_routes}.py`.
+
+**Modifiés** : `pyproject.toml` (+cryptography), `src/config.py` (settings + required),
+`src/models/{__init__,tenant}.py`, `src/main.py` (router OAuth),
+`src/dashboard/sync.py` + 6 outils `src/agent/tools/*` (swap d'import).
