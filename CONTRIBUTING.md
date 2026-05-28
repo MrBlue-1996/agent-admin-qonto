@@ -12,16 +12,16 @@ Thanks for your interest. This project is small and opinionated — contribution
 
 1. Open an issue first if the change is non-trivial (> a dozen lines). This avoids wasted work on something that doesn't fit the project's direction.
 2. Keep changes focused: one feature or fix per PR.
-3. Stick to the existing code style (ESM, no dependencies beyond Node 18+ built-ins, no TypeScript).
-4. Add example payloads under `examples/` if you introduce new endpoints — always anonymized.
+3. Match the project's style (Python, FastAPI). **Before any Python commit**, run `ruff format src/ tests/` then `ruff check --fix src/ tests/` — CI checks the formatting and fails the Lint job otherwise.
+4. Add tests under `tests/` for any new behavior.
 5. Update `CHANGELOG.md` under `[Unreleased]`.
 
 ## What will not be accepted
 
-- Contributions that add a runtime dependency without strong justification. Node 18+ built-ins cover everything needed.
-- Contributions that log or persist credentials, client data, or invoice content outside of the documented `pdf/` and `state.json` locations.
-- Contributions that expose destructive endpoints (delete client, delete quote, delete invoice) in the CLI. These are intentionally not exposed — use the Qonto web interface for these operations.
-- Contributions that bypass the confirmation flows documented in the skill (`SKILL.md`). Every mutation goes through a resolve → summarize → confirm → execute cycle.
+- Storing a client's Qonto API key on the central server. It must never leave the client's proxy — this is the project's main security boundary.
+- Logging or persisting credentials or client data in clear text.
+- Bypassing the confirmation step before a Qonto write. Every mutation goes through a resolve → summarize → confirm → execute cycle.
+- Adding a runtime dependency without strong justification.
 
 ## Security
 

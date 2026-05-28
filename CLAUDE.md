@@ -4,6 +4,10 @@
 
 Toujours parler en termes simples, sans jargon technique, sauf si l'utilisateur le demande explicitement. Privilegier des mots du quotidien pour expliquer ce qui se passe.
 
+## Structure du code
+
+Carte des dossiers de `src/` et schema de la base : `docs/STRUCTURE.md`. Le *pourquoi* produit (decisions, business, securite) : `ARCHITECTURE.md`.
+
 ## Avant de commiter du Python (obligatoire)
 
 Avant **tout** commit qui touche un fichier `.py` sous `src/` ou `tests/`, lancer dans cet ordre :

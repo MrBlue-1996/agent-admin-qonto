@@ -67,29 +67,32 @@ Le tarif couvre le proxy Railway client, le LLM, Whisper, et l'infra mutualisée
 
 ---
 
-## Local dev
+## Démarrer en local (5 étapes)
 
-### Requirements
+**Prérequis** : Docker + Docker Compose. Des clés API (Anthropic, OpenAI pour Whisper + embeddings, Stripe en test, bot Telegram) et un accès Qonto (OAuth ou clé API Business). Toutes les valeurs attendues sont listées dans `.env.example`.
 
-- Docker + Docker Compose
-- Un compte Qonto Business avec clé API (scopes : `organization.read`, `client.*`, `product.*`, `client_invoices.*`)
-- Clés : Anthropic, OpenAI (Whisper + embeddings), Stripe (test), Telegram Bot
-
-### Setup
-
-```bash
-git clone https://github.com/yarma-tech/agent-admin-qonto.git
-cd agent-admin-qonto
-cp .env.example .env
-# remplir les valeurs requises
-docker compose up -d
-```
-
-Migrations Alembic :
-
-```bash
-docker compose exec app alembic upgrade head
-```
+1. **Cloner le dépôt**
+   ```bash
+   git clone https://github.com/yarma-tech/agent-admin-qonto.git
+   cd agent-admin-qonto
+   ```
+2. **Configurer l'environnement** — copier le modèle puis remplir les clés
+   ```bash
+   cp .env.example .env
+   ```
+3. **Lancer la stack** (Postgres + pgvector, Redis, app)
+   ```bash
+   docker compose up -d
+   ```
+4. **Créer les tables** (migrations Alembic)
+   ```bash
+   docker compose exec app alembic upgrade head
+   ```
+5. **Vérifier que ça tourne** — les trois services doivent être `Up` et l'app démarrée sans erreur
+   ```bash
+   docker compose ps
+   docker compose logs app
+   ```
 
 ### Tests
 
@@ -97,30 +100,22 @@ docker compose exec app alembic upgrade head
 docker compose exec app pytest
 ```
 
-CI : GitHub Actions tourne lint (Ruff) + tests (pytest avec PostgreSQL+pgvector et Redis live) sur chaque PR.
+CI : GitHub Actions lance le lint (Ruff) puis les tests (pytest avec PostgreSQL+pgvector et Redis live) sur chaque PR. **Avant tout commit Python**, formater puis linter en local (même version de Ruff que la CI) :
+
+```bash
+ruff format src/ tests/
+ruff check --fix src/ tests/
+```
+
+> Carte des dossiers de `src/` et schéma de la base : [`docs/STRUCTURE.md`](docs/STRUCTURE.md).
 
 ---
 
 ## Repository layout
 
-```
-src/
-├── agent/        # Boucle Claude SDK + 13 tools (Qonto, RAG, Whisper)
-├── billing/      # Stripe checkout, webhooks, usage tracking
-├── models/       # SQLAlchemy ORM (Tenant, User, Subscription, etc.)
-├── rag/          # Hybrid search (pgvector + tsvector RRF), indexer
-├── telegram/     # Bot, handlers, onboarding state machine
-├── websocket/    # Server cloud ↔ proxy + health checks
-└── main.py       # FastAPI entry point
+La carte complète des dossiers (`src/`, services, schéma de la base) vit dans [`docs/STRUCTURE.md`](docs/STRUCTURE.md) — source unique pour ne pas diverger.
 
-proxy/
-└── src/          # Proxy Railway léger (routes Qonto + WS client)
-
-alembic/versions/ # 4 migrations DB
-tests/            # 25 fichiers, ~5000 lignes
-landing/          # One-pager Nginx
-docs/             # Specs, plans, validation interviews
-```
+En deux mots : le serveur central est dans `src/` (FastAPI + bot Telegram + agent Claude + dashboard + serveur WebSocket), le proxy par client dans `proxy/`, les migrations dans `alembic/versions/`, et les sources CSS du dashboard dans `dashboard-ui/`.
 
 ---
 
