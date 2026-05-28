@@ -23,24 +23,30 @@ Ce repo contient **deux services** qui se deploient differemment :
 
 | Service | Hebergement | Code | Auto-deploy ? |
 |---------|-------------|------|---------------|
-| Serveur central (FastAPI + Telegram bot + WS server) | VPS Hotsinger `bot.yannick.tech` (187.77.219.70) | `src/` + racine `Dockerfile` | **NON, manuel** |
+| Serveur central (FastAPI + Telegram bot + WS server) | VPS Hotsinger `bot.yannick.tech` (187.77.219.70) | `src/` + racine `Dockerfile` | **OUI**, sur push to main si **Lint** est vert |
 | Proxy par client (WS client + Qonto API) | Railway (`asia-southeast1`) | `proxy/src/` + `proxy/Dockerfile` | OUI, sur push to main |
 
 ## Deploiement du serveur central (VPS)
 
-**Le push sur main ne deploie PAS le VPS.** C'est manuel :
+**Tout push sur `main` deploie automatiquement le VPS** via `.github/workflows/deploy.yml`. **Verrou bloquant** : le job CI **Lint** doit etre vert, sinon le deploiement ne part jamais et la prod reste en retard. (Le job Test n'est volontairement PAS un verrou — voir le commentaire dans `deploy.yml`.)
+
+**Toujours apres un `git push origin main`** : verifier que la prod a bien suivi avant de declarer un fix "deploye".
 
 ```
-ssh root@187.77.219.70 "cd /opt/agent-qonto && git fetch && git checkout main && git pull && docker compose build app && docker compose up -d app"
+gh run list --limit 3
 ```
-
-**Apres tout `git push origin main`** : verifier l'etat du VPS avant de declarer un fix "deploye" :
 
 ```
 ssh root@187.77.219.70 "cd /opt/agent-qonto && git rev-parse HEAD"
 ```
 
-Comparer avec `git rev-parse origin/main`. Si divergence, deployer.
+Comparer ce HEAD avec `git rev-parse origin/main`. Si le VPS est en retard alors que le push a reussi, c'est presque toujours parce que **Lint est rouge** (`gh run view <id>` pour confirmer). Une fois Lint vert, le deploiement repart au push suivant, ou se relance a la main via `gh workflow run "Deploy to VPS"`.
+
+**Deploiement manuel d'urgence** (uniquement si le pipeline CI/Deploy est casse) :
+
+```
+ssh root@187.77.219.70 "cd /opt/agent-qonto && git fetch && git checkout main && git pull && docker compose build app && docker compose up -d app"
+```
 
 ## Diagnostic prod (premier reflexe)
 
