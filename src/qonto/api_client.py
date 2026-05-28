@@ -26,7 +26,7 @@ _ENDPOINT_REWRITES: dict[str, str] = {
 def _rewrite_endpoint(endpoint: str) -> str:
     for prefix, target in _ENDPOINT_REWRITES.items():
         if endpoint == prefix or endpoint.startswith(prefix + "/"):
-            return target + endpoint[len(prefix):]
+            return target + endpoint[len(prefix) :]
     return endpoint
 
 

@@ -112,10 +112,10 @@ async def _notify_connect_qonto_if_linked(session: AsyncSession, tenant_id) -> N
     webhook (l'état DB est déjà committé).
     """
     user = (
-        await session.execute(
-            select(User).where(User.tenant_id == tenant_id, User.telegram_user_id.is_not(None))
-        )
-    ).scalars().first()
+        (await session.execute(select(User).where(User.tenant_id == tenant_id, User.telegram_user_id.is_not(None))))
+        .scalars()
+        .first()
+    )
     if user is None or user.telegram_user_id is None:
         return
     try:

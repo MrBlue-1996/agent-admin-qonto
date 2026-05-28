@@ -49,9 +49,7 @@ def _expiries(token: TokenResponse) -> tuple[datetime, datetime | None]:
     now = datetime.now(UTC)
     access_exp = now + timedelta(seconds=token.expires_in)
     refresh_exp = (
-        now + timedelta(seconds=token.refresh_token_expires_in)
-        if token.refresh_token_expires_in is not None
-        else None
+        now + timedelta(seconds=token.refresh_token_expires_in) if token.refresh_token_expires_in is not None else None
     )
     return access_exp, refresh_exp
 
@@ -98,9 +96,7 @@ async def get_valid_access_token(tenant_id: uuid.UUID) -> str | None:
             return refreshed.access_token
 
 
-async def store_initial_tokens(
-    tenant_id: uuid.UUID, token: TokenResponse, qonto_subject: str | None
-) -> None:
+async def store_initial_tokens(tenant_id: uuid.UUID, token: TokenResponse, qonto_subject: str | None) -> None:
     async with _lock_for(tenant_id):
         async with async_session_factory() as session:
             row = (

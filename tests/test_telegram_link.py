@@ -134,9 +134,7 @@ async def test_start_with_invalid_code_warns_without_linking(db_session):
         await handle_start(update, context)
 
     # No User was created or linked for this unknown Telegram id.
-    linked = (
-        await db_session.execute(select(User).where(User.telegram_user_id == 55501))
-    ).scalar_one_or_none()
+    linked = (await db_session.execute(select(User).where(User.telegram_user_id == 55501))).scalar_one_or_none()
     assert linked is None
     assert context.bot.send_message.await_count == 1
 
@@ -149,9 +147,7 @@ async def test_start_unknown_user_without_code_prompts_signup(db_session):
         await handle_start(update, context)
 
     # No tenant/user is created for a stranger arriving via Telegram.
-    created = (
-        await db_session.execute(select(User).where(User.telegram_user_id == 40404))
-    ).scalar_one_or_none()
+    created = (await db_session.execute(select(User).where(User.telegram_user_id == 40404))).scalar_one_or_none()
     assert created is None
 
     text = context.bot.send_message.call_args.kwargs["text"]

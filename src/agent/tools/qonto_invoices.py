@@ -224,7 +224,7 @@ _ASK_IBAN_INSTRUCTION = (
     "Pour créer la facture, Qonto a besoin de l'IBAN sur lequel le client paiera — c'est "
     "l'IBAN du compte Qonto de l'utilisateur, qui apparaîtra sur la facture. Je ne l'ai pas "
     "encore en mémoire et aucune facture existante ne permet de le retrouver. Demande UNE SEULE "
-    'FOIS son IBAN Qonto à l\'utilisateur, puis rappelle qonto_create_invoice avec payment_methods='
+    "FOIS son IBAN Qonto à l'utilisateur, puis rappelle qonto_create_invoice avec payment_methods="
     '{"iban": "<IBAN>"} (un objet) — il sera mémorisé pour les prochaines factures. Ne dis PAS que l\'IBAN '
     "« n'est pas renseigné sur son compte » : il s'agit seulement de me le communiquer une fois."
 )

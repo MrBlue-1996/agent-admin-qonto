@@ -118,9 +118,7 @@ async def test_invalid_grant_returns_none_and_removes_row(token_db, monkeypatch)
     assert await tokens.get_valid_access_token(tid) is None
 
     async with token_db() as s:
-        row = (
-            await s.execute(select(QontoOAuthToken).where(QontoOAuthToken.tenant_id == tid))
-        ).scalar_one_or_none()
+        row = (await s.execute(select(QontoOAuthToken).where(QontoOAuthToken.tenant_id == tid))).scalar_one_or_none()
         assert row is None
 
 
@@ -133,7 +131,9 @@ async def test_store_initial_tokens_upserts(token_db):
     await tokens.store_initial_tokens(
         tid, TokenResponse(access_token="a1", refresh_token="r1", expires_in=3600, scope="client.read"), "sub-1"
     )
-    await tokens.store_initial_tokens(tid, TokenResponse(access_token="a2", refresh_token="r2", expires_in=3600), "sub-1")
+    await tokens.store_initial_tokens(
+        tid, TokenResponse(access_token="a2", refresh_token="r2", expires_in=3600), "sub-1"
+    )
 
     async with token_db() as s:
         rows = (await s.execute(select(QontoOAuthToken).where(QontoOAuthToken.tenant_id == tid))).scalars().all()

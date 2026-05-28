@@ -48,8 +48,7 @@ class Settings(BaseSettings):
     qonto_staging_token: str = ""
     # Scopes non-sensibles uniquement (pas d'organization.read → pas de PSD2).
     qonto_oauth_scopes: str = (
-        "client_invoices.read client_invoice.write client.read client.write "
-        "product.read product.write offline_access"
+        "client_invoices.read client_invoice.write client.read client.write product.read product.write offline_access"
     )
 
     # Dashboard admin (vue conso tokens). Auth dédiée par email + mot de passe,

@@ -15,9 +15,7 @@ async def get_tenant_for_telegram(
     relié via `/start <code>`. Un inconnu qui arrive par Telegram reçoit None et
     sera invité à s'inscrire sur le site.
     """
-    user = (
-        await session.execute(select(User).where(User.telegram_user_id == telegram_user_id))
-    ).scalar_one_or_none()
+    user = (await session.execute(select(User).where(User.telegram_user_id == telegram_user_id))).scalar_one_or_none()
     if user is None:
         return None
     tenant = (await session.execute(select(Tenant).where(Tenant.id == user.tenant_id))).scalar_one()
