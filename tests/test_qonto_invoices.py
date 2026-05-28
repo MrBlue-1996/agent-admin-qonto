@@ -559,3 +559,66 @@ async def test_create_invoice_fills_required_date_and_currency_defaults():
     assert body["issue_date"] == today.isoformat()
     assert body["due_date"] == (today + timedelta(days=30)).isoformat()
     assert body["currency"] == "EUR"
+
+
+@pytest.mark.asyncio
+async def test_create_invoice_fixes_client_currency_locale_then_retries():
+    """Si Qonto refuse faute de currency/locale sur le client, on PATCH le client et on réessaie."""
+    posts = {"n": 0}
+
+    def _send(_tenant, command):
+        if command.method == "POST" and command.endpoint == "/invoices":
+            posts["n"] += 1
+            if posts["n"] == 1:
+                return WSResponse(
+                    id="x",
+                    status=422,
+                    error=(
+                        "422: [{'code': 'required', 'detail': '`currency` must have a value.', "
+                        "'source': {'pointer': '/data/attributes/customer/currency'}}, "
+                        "{'code': 'required', 'detail': '`locale` must have a value.', "
+                        "'source': {'pointer': '/data/attributes/customer/locale'}}]"
+                    ),
+                )
+            return WSResponse(id="x", status=200, data={"client_invoice": {"id": "inv-ok"}})
+        return WSResponse(id="x", status=200, data={"client": {"id": "c1"}})
+
+    with (
+        patch("src.agent.tools.qonto_invoices.ws_manager") as mock_ws,
+        patch("src.agent.tools.qonto_invoices.fire_and_forget_sync_invoice"),
+    ):
+        mock_ws.send_command = AsyncMock(side_effect=_send)
+
+        from src.agent.tools.qonto_invoices import qonto_create_invoice
+
+        result = await qonto_create_invoice(
+            "tenant-1",
+            {"client_id": "c1", "payment_methods": {"iban": "FR7630006000011234567890189"}},
+        )
+
+    sent = [call.args[1] for call in mock_ws.send_command.call_args_list]
+    patches = [c for c in sent if c.method == "PATCH" and c.endpoint == "/clients/c1"]
+    assert len(patches) == 1
+    assert patches[0].body == {"currency": "EUR", "locale": "fr"}
+    assert result == {"client_invoice": {"id": "inv-ok"}}
+
+
+@pytest.mark.asyncio
+async def test_create_invoice_does_not_retry_on_unrelated_error():
+    """Une erreur sans rapport (proxy down) ne déclenche ni PATCH client ni retry."""
+    with (
+        patch("src.agent.tools.qonto_invoices.ws_manager") as mock_ws,
+        patch("src.agent.tools.qonto_invoices.fire_and_forget_sync_invoice"),
+    ):
+        mock_ws.send_command = AsyncMock(return_value=WSResponse(id="x", status=503, error="Proxy not connected"))
+
+        from src.agent.tools.qonto_invoices import qonto_create_invoice
+
+        result = await qonto_create_invoice(
+            "tenant-1",
+            {"client_id": "c1", "payment_methods": {"iban": "FR7630006000011234567890189"}},
+        )
+
+    sent = [call.args[1] for call in mock_ws.send_command.call_args_list]
+    assert all(c.method != "PATCH" for c in sent)
+    assert result == {"error": "Proxy not connected"}

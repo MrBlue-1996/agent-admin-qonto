@@ -57,7 +57,8 @@ async def test_client_create_sends_post():
         command = mock_ws.send_command.call_args[0][1]
         assert command.method == "POST"
         assert command.endpoint == "/clients"
-        assert command.body == {"name": "New Corp", "kind": "company"}
+        # currency/locale ajoutés par défaut (requis par Qonto pour facturer ce client)
+        assert command.body == {"name": "New Corp", "kind": "company", "currency": "EUR", "locale": "fr"}
         assert result == {"id": "new-client-id"}
 
 

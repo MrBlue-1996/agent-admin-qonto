@@ -198,7 +198,14 @@ async def qonto_client_find(
 
 
 async def qonto_client_create(tenant_id: str, client_data: dict) -> dict:
-    """Create a new Qonto client. Requires confirmation from user."""
+    """Create a new Qonto client. Requires confirmation from user.
+
+    `currency` (EUR) et `locale` (fr) sont posés par défaut s'ils manquent : Qonto
+    les exige sur le client pour pouvoir créer une facture (la facture en hérite).
+    Sans eux, la facturation échoue avec une erreur `currency`/`locale` required.
+    """
+    client_data.setdefault("currency", "EUR")
+    client_data.setdefault("locale", "fr")
     command = WSCommand(
         id=str(uuid.uuid4()),
         method="POST",

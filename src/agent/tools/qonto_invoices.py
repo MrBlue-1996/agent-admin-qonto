@@ -113,6 +113,24 @@ def _apply_invoice_defaults(invoice_data: dict) -> None:
     invoice_data.setdefault("currency", "EUR")
 
 
+def _client_patch_for_invoice_error(error: str) -> dict:
+    """PATCH client à appliquer si la facture échoue faute de `currency`/`locale`.
+
+    Qonto fait hériter la devise et la langue de la facture depuis le CLIENT ; si
+    le client n'a pas ces champs, la création renvoie une erreur `required` les
+    citant. On ne pose QUE les champs effectivement signalés manquants (pas
+    d'écrasement d'une devise/langue déjà définie sur le client). Renvoie {} si
+    l'erreur n'a rien à voir.
+    """
+    e = str(error).lower()
+    patch: dict = {}
+    if "currency" in e:
+        patch["currency"] = "EUR"
+    if "locale" in e:
+        patch["locale"] = "fr"
+    return patch
+
+
 async def _get_stored_payment_method(db: AsyncSession, tenant_uuid: uuid.UUID) -> dict | None:
     """IBAN émetteur déjà mémorisé dans le profil du tenant, le cas échéant."""
     try:
@@ -258,8 +276,25 @@ async def qonto_create_invoice(
 
     _apply_invoice_defaults(invoice_data)
     invoice_data.setdefault("status", "draft")
-    command = WSCommand(id=str(uuid.uuid4()), method="POST", endpoint="/invoices", body=invoice_data)
-    response = await ws_manager.send_command(tenant_id, command)
+
+    response = await ws_manager.send_command(
+        tenant_id,
+        WSCommand(id=str(uuid.uuid4()), method="POST", endpoint="/invoices", body=invoice_data),
+    )
+    # La facture hérite devise/langue du CLIENT. Si le client n'a pas currency/locale,
+    # Qonto refuse : on les pose sur le client puis on réessaie une fois.
+    client_id = invoice_data.get("client_id")
+    if response.error and client_id:
+        patch = _client_patch_for_invoice_error(response.error)
+        if patch:
+            await ws_manager.send_command(
+                tenant_id,
+                WSCommand(id=str(uuid.uuid4()), method="PATCH", endpoint=f"/clients/{client_id}", body=patch),
+            )
+            response = await ws_manager.send_command(
+                tenant_id,
+                WSCommand(id=str(uuid.uuid4()), method="POST", endpoint="/invoices", body=invoice_data),
+            )
     if response.error:
         return {"error": response.error}
     fire_and_forget_sync_invoice(tenant_id, _extract_invoice_id(response.data))
