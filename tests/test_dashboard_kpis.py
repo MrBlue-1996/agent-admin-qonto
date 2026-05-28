@@ -16,7 +16,7 @@ from src.dashboard.kpis import (
     cents_to_eur,
     monthly_objective_cents,
 )
-from src.dashboard.routes import _eur_str_to_cents
+from src.dashboard.routes_common import _eur_str_to_cents
 from src.models import ClientSnapshot, DashboardSettings, InvoiceSnapshot, QuoteSnapshot, Tenant
 
 

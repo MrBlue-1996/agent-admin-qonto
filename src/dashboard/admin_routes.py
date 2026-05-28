@@ -27,14 +27,16 @@ from src.dashboard.admin_kpis import (
     cost_per_tenant_for_month,
     current_month,
     daily_costs_for_tenant,
-    fr_eur,
-    fr_month_label,
-    humanize_tokens,
     monthly_costs,
     monthly_costs_for_tenant,
     previous_month,
     total_cost_eur_for_month,
     total_cost_eur_for_month_for_tenant,
+)
+from src.dashboard.admin_kpis_format import (
+    fr_eur,
+    fr_month_label,
+    humanize_tokens,
     variation_label,
 )
 from src.db import get_db

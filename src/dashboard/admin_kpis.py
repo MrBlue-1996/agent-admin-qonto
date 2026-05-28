@@ -10,7 +10,7 @@ from __future__ import annotations
 import calendar
 import uuid
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -403,81 +403,3 @@ def previous_month(year: int, month: int) -> tuple[int, int]:
 def current_month() -> tuple[int, int]:
     today = datetime.now(MONTREAL).date()
     return today.year, today.month
-
-
-_FR_MONTHS = [
-    "",
-    "janvier",
-    "février",
-    "mars",
-    "avril",
-    "mai",
-    "juin",
-    "juillet",
-    "août",
-    "septembre",
-    "octobre",
-    "novembre",
-    "décembre",
-]
-
-
-def fr_month_label(year: int, month: int) -> str:
-    return f"{_FR_MONTHS[month]} {year}"
-
-
-def fr_eur(amount: Decimal | float | int) -> str:
-    """Format `amount` (en €) avec 2 décimales, séparateur français."""
-    d = Decimal(str(amount or 0)).quantize(Decimal("0.01"))
-    sign = "-" if d < 0 else ""
-    abs_str = f"{abs(d):,.2f}"
-    # 1,234.56 -> 1 234,56
-    int_part, frac = abs_str.split(".")
-    int_part = int_part.replace(",", " ")
-    return f"{sign}{int_part},{frac} €"
-
-
-def humanize_tokens(n: int) -> str:
-    """Format des chiffres de tokens : 12_345 → '12 345', 1_234_567 → '1,23 M'."""
-    if n >= 1_000_000:
-        return f"{n / 1_000_000:.2f} M".replace(".", ",")
-    if n >= 10_000:
-        return f"{n // 1000} k"
-    s = f"{n:,}".replace(",", " ")
-    return s
-
-
-def variation_label(current: Decimal, previous: Decimal) -> str | None:
-    """Retourne un label genre '+12,4 %' ou '-3,1 %', ou None si previous=0."""
-    if previous == 0:
-        return None
-    delta = ((current - previous) / previous) * Decimal("100")
-    sign = "+" if delta >= 0 else ""
-    return f"{sign}{delta:.1f} %".replace(".", ",")
-
-
-# Exposed alias kept for API symmetry — date arithmetic helper.
-__all__ = [
-    "DailyCostRow",
-    "MonthCell",
-    "TenantCostRow",
-    "cache_hit_pct_for_tenant_agent_loop_tool",
-    "cost_per_tenant_for_month",
-    "current_month",
-    "daily_costs_for_tenant",
-    "fr_eur",
-    "fr_month_label",
-    "humanize_tokens",
-    "monthly_costs",
-    "monthly_costs_for_tenant",
-    "previous_month",
-    "total_cost_eur_for_month",
-    "total_cost_eur_for_month_for_tenant",
-    "usd_to_eur",
-    "variation_label",
-]
-
-
-# Mark unused-import-aware tools that timedelta is intentional in case future
-# helpers need it (kept for forward compat); reference avoids lint.
-_ = timedelta

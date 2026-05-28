@@ -3,7 +3,7 @@ import uuid
 from fastapi import HTTPException
 
 import src.websocket.server as ws_server
-from src.dashboard.sync import _is_qonto_not_found
+from src.dashboard.sync_fetch import _is_qonto_not_found
 from src.qonto import api_client, gateway
 from src.qonto.gateway import qonto_gateway
 from src.websocket.protocol import WSCommand, WSResponse

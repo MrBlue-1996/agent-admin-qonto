@@ -15,12 +15,18 @@ et on garde la copie précédente — le cron 6h rattrapera.
 import asyncio
 import logging
 import uuid
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.dashboard.sync_fetch import _fetch_pages, _is_qonto_not_found
+from src.dashboard.sync_mapping import (
+    _apply_invoice_fields,
+    _apply_quote_fields,
+    _invoice_ids_from_quote_raw,
+)
 from src.db import async_session_factory
 from src.models.dashboard import (
     ClientSnapshot,
@@ -32,163 +38,6 @@ from src.qonto.gateway import qonto_gateway as ws_manager
 from src.websocket.protocol import WSCommand
 
 logger = logging.getLogger(__name__)
-
-_PAGE_SIZE = 100
-_MAX_PAGES = 200  # garde-fou : 20 000 entrées max par tenant
-
-
-def _is_qonto_not_found(error: Any) -> bool:
-    """Qonto renvoie 404 sur /client_invoices quand l'organisation n'a jamais
-    utilisé le module Factures (ou /clients sans clients enregistrés). Pour
-    nous, ce n'est pas une vraie erreur — juste « 0 résultat »."""
-    if isinstance(error, str) and "404" in error and "not_found" in error:
-        return True
-    if isinstance(error, dict) and error.get("status") == 404:
-        return True
-    return False
-
-
-async def _fetch_pages(tenant_id: str, endpoint: str, key: str) -> list[dict[str, Any]] | None:
-    """Récupère toutes les pages d'un endpoint Qonto. Retourne None si erreur,
-    [] si l'endpoint répond 404 (= ressource jamais utilisée par le tenant)."""
-    items: list[dict[str, Any]] = []
-    page = 1
-    while page <= _MAX_PAGES:
-        command = WSCommand(
-            id=str(uuid.uuid4()),
-            method="GET",
-            endpoint=endpoint,
-            query={"page": str(page), "per_page": str(_PAGE_SIZE)},
-        )
-        response = await ws_manager.send_command(tenant_id, command)
-        if response.error:
-            if _is_qonto_not_found(response.error):
-                logger.info(
-                    "dashboard sync: %s returned 404 for tenant=%s — treating as empty list",
-                    endpoint,
-                    tenant_id,
-                )
-                return []
-            logger.warning(
-                "dashboard sync: error fetching %s page %d for tenant=%s: %s",
-                endpoint,
-                page,
-                tenant_id,
-                response.error,
-            )
-            return None
-        data = response.data or {}
-        batch = data.get(key) or []
-        items.extend(batch)
-        meta = data.get("meta") or {}
-        next_page = meta.get("next_page")
-        if not next_page or len(batch) < _PAGE_SIZE:
-            break
-        page = int(next_page)
-    return items
-
-
-def _parse_date(value: Any) -> date | None:
-    if not value:
-        return None
-    try:
-        return date.fromisoformat(str(value)[:10])
-    except (ValueError, TypeError):
-        return None
-
-
-def _amount_to_cents(value: Any) -> int:
-    """Convertit un montant Qonto (str ou dict {value, currency}) en cents."""
-    if isinstance(value, dict):
-        value = value.get("value")
-    if value is None:
-        return 0
-    try:
-        return int(round(float(value) * 100))
-    except (ValueError, TypeError):
-        return 0
-
-
-def _ht_cents_from_invoice(raw: dict[str, Any]) -> int:
-    """Cherche le montant HT dans plusieurs champs possibles de l'API Qonto."""
-    for key in ("total_amount_excluding_vat", "total_amount_excluding_taxes", "subtotal"):
-        if key in raw:
-            return _amount_to_cents(raw[key])
-    # Fallback : si pas de TVA détaillée, on suppose HT == TTC (ex : franchise TVA).
-    return _amount_to_cents(raw.get("total_amount"))
-
-
-def _currency_from_raw(raw: dict[str, Any]) -> str:
-    total = raw.get("total_amount")
-    if isinstance(total, dict):
-        return total.get("currency", "EUR")
-    return raw.get("currency", "EUR")
-
-
-def _ref_id(raw: dict[str, Any], *keys: str) -> str | None:
-    """Cherche un id de référence sur plusieurs noms de champs possibles.
-
-    Qonto renvoie parfois une référence à plat (``"client_id": "abc"``) et
-    parfois imbriquée sous un objet (``"client": {"id": "abc", ...}``).
-    Cette fonction accepte les deux et tente chaque clé jusqu'à trouver une
-    valeur non vide.
-    """
-    for key in keys:
-        value = raw.get(key)
-        if isinstance(value, dict):
-            inner = value.get("id")
-            if inner:
-                return str(inner)
-        elif value:
-            return str(value)
-    return None
-
-
-def _apply_invoice_fields(snapshot: InvoiceSnapshot, raw: dict[str, Any], now: datetime) -> None:
-    """Met à jour tous les champs d'un InvoiceSnapshot depuis le payload Qonto."""
-    snapshot.qonto_number = raw.get("number")
-    snapshot.qonto_quote_id = _ref_id(raw, "quote", "quote_id", "source_quote_id")
-    snapshot.client_qonto_id = _ref_id(raw, "client", "client_id")
-    snapshot.issue_date = _parse_date(raw.get("issue_date"))
-    snapshot.due_date = _parse_date(raw.get("due_date"))
-    snapshot.paid_at = _parse_date(raw.get("paid_at"))
-    snapshot.amount_ht_cents = _ht_cents_from_invoice(raw)
-    snapshot.amount_ttc_cents = _amount_to_cents(raw.get("total_amount"))
-    snapshot.currency = _currency_from_raw(raw)
-    snapshot.status = raw.get("status", "unpaid")
-    snapshot.invoice_url = raw.get("invoice_url") or raw.get("pdf_url")
-    snapshot.synced_at = now
-
-
-def _invoice_ids_from_quote_raw(raw: dict[str, Any]) -> list[str]:
-    """Liste des ids de factures Qonto issues d'un devis.
-
-    Qonto renvoie `invoice_ids` (liste d'UUIDs) sur le devis. C'est la seule
-    direction officielle de la relation devis↔facture — l'objet facture, lui,
-    n'a aucun champ pointant vers le devis dont il est issu.
-    """
-    ids = raw.get("invoice_ids") or []
-    if not isinstance(ids, list):
-        return []
-    return [str(x) for x in ids if x]
-
-
-def _apply_quote_fields(snapshot: QuoteSnapshot, raw: dict[str, Any], now: datetime) -> None:
-    """Met à jour tous les champs d'un QuoteSnapshot depuis le payload Qonto."""
-    snapshot.qonto_number = raw.get("number")
-    snapshot.client_qonto_id = _ref_id(raw, "client", "client_id")
-    snapshot.issue_date = _parse_date(raw.get("issue_date"))
-    snapshot.amount_ht_cents = _ht_cents_from_invoice(raw)
-    snapshot.amount_ttc_cents = _amount_to_cents(raw.get("total_amount"))
-    snapshot.currency = _currency_from_raw(raw)
-    snapshot.status = raw.get("status", "pending")
-    invoice_ids = _invoice_ids_from_quote_raw(raw)
-    snapshot.converted_invoice_qonto_id = (
-        invoice_ids[0] if invoice_ids else _ref_id(raw, "invoice", "converted_invoice_id", "invoice_id")
-    )
-    snapshot.quote_url = raw.get("quote_url") or raw.get("pdf_url")
-    snapshot.header = raw.get("header")
-    snapshot.synced_at = now
 
 
 async def sync_invoices(tenant_id: str, db: AsyncSession, tenant_uuid: uuid.UUID) -> int | None:

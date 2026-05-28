@@ -7,11 +7,11 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.dashboard.sync import (
+from src.dashboard.sync import _link_invoices_to_quotes
+from src.dashboard.sync_mapping import (
     _apply_invoice_fields,
     _apply_quote_fields,
     _invoice_ids_from_quote_raw,
-    _link_invoices_to_quotes,
     _ref_id,
 )
 from src.models import InvoiceSnapshot, QuoteSnapshot, Tenant

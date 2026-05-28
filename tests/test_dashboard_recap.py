@@ -6,10 +6,10 @@ from datetime import UTC, date, datetime
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.dashboard.recap import (
+from src.dashboard.recap import compute_recap
+from src.dashboard.recap_format import (
     OverdueLine,
     RecapData,
-    compute_recap,
     format_recap_message,
     is_inactive_month,
 )
