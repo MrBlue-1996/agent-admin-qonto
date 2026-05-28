@@ -46,3 +46,12 @@ src/dashboard/static/app.css
 
 # Worktrees Claude (locaux, jamais commit)
 .claude/worktrees/
+
+# Config Claude Code locale
+.claude/launch.json
+
+# Plugin Superpowers (local)
+.superpowers/
+
+# Design handoff (local, pas encore prêt à committer)
+docs/design_handoff_gary/
