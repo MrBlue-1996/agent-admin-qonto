@@ -43,3 +43,6 @@ src/dashboard/static/app.css
 
 # Aperçu local du dashboard (dev only)
 .preview/
+
+# Worktrees Claude (locaux, jamais commit)
+.claude/worktrees/
