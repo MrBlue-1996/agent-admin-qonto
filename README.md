@@ -124,17 +124,9 @@ docs/             # Specs, plans, validation interviews
 
 ---
 
-## Outils annexes (legacy CLI Node.js)
+## Outils annexes
 
-Le repo embarque toujours le CLI Node.js d'origine (`src/cli.js`) et son skill Claude Code (`.claude/skills/qonto-devis-et-facture/SKILL.md`) — utile pour piloter Qonto depuis un terminal sans passer par le bot. Aucune dépendance npm, tout en built-ins (`fetch`, `fs/promises`).
-
-```bash
-node src/cli.js ping
-node src/cli.js quote-create --json examples/quote-simple.json
-node src/cli.js pending-payments --detailed
-```
-
-Les commandes complètes sont listées via `node src/cli.js help`. Le CLI n'est plus le produit principal mais reste fonctionnel pour debug ou usage personnel.
+Le pilotage de Qonto en ligne de commande (ancien CLI Node.js) ne vit plus dans ce repo. Il a été déplacé dans le projet séparé `Devis-Qonto`, utilisé par le skill Claude Code `qonto-devis-et-facture`. Ce repo n'expose désormais que le bot Telegram et le serveur central (Python).
 
 ---
 
