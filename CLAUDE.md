@@ -4,6 +4,19 @@
 
 Toujours parler en termes simples, sans jargon technique, sauf si l'utilisateur le demande explicitement. Privilegier des mots du quotidien pour expliquer ce qui se passe.
 
+## Avant de commiter du Python (obligatoire)
+
+Avant **tout** commit qui touche un fichier `.py` sous `src/` ou `tests/`, lancer dans cet ordre :
+
+```
+ruff format src/ tests/
+ruff check --fix src/ tests/
+```
+
+Ne commiter que si les deux ressortent propres. Raison : la CI a une etape `ruff format --check` qui casse le job **Lint** si un fichier n'est pas formate — et le deploiement VPS est bloque tant que Lint est rouge (voir `deploy.yml`). Un commit non formate = prod qui ne se met plus a jour.
+
+La version de ruff est figee dans `pyproject.toml` (`ruff==0.15.12`) pour que le resultat local soit identique a la CI. Utiliser cette meme version en local.
+
 ## Architecture deploiement
 
 Ce repo contient **deux services** qui se deploient differemment :
