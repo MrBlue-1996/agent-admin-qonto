@@ -16,6 +16,7 @@ from src.agent.client_enrichment import (
 from src.agent.context import build_context
 from src.agent.enrichment_guard import should_enrich_client, should_enrich_tenant
 from src.agent.router import select_model
+from src.agent.skills_loader import SKILLS_BLOCK
 from src.agent.system_prompt import SYSTEM_PROMPT
 from src.agent.tenant_enrichment import enrich_tenant_profile
 from src.agent.tool_definitions import TOOLS
@@ -256,16 +257,23 @@ async def _track_proxy_failure(tenant_id: uuid.UUID) -> None:
         logger.warning("Failed to track proxy failure for tenant %s", tenant_id)
 
 
-def _build_system_blocks(profile_text: str | None, dynamic_text: str) -> list[dict]:
-    """Build the system field as 3 blocks with two cache breakpoints.
+# Prompt système statique = règles générales + catalogue des procédures (skills).
+# Les deux sont identiques entre tenants : on les met dans LE MÊME bloc caché (un
+# seul point de cache) au lieu d'ajouter un breakpoint — l'API n'en autorise que 4
+# au total, déjà tous pris (statique, profil, outils, dernier message).
+_STATIC_SYSTEM_TEXT = SYSTEM_PROMPT + (f"\n\n{SKILLS_BLOCK}" if SKILLS_BLOCK else "")
 
-    1. SYSTEM_PROMPT — identical across tenants → highest cache hit rate.
+
+def _build_system_blocks(profile_text: str | None, dynamic_text: str) -> list[dict]:
+    """Build the system field as up to 3 blocks with two cache breakpoints.
+
+    1. _STATIC_SYSTEM_TEXT — SYSTEM_PROMPT + skills, identical across tenants → highest cache hit rate.
     2. profile_text — per-tenant but stable across the day → second breakpoint
-       so SYSTEM_PROMPT stays cached even when the profile differs.
+       so the static block stays cached even when the profile differs.
     3. dynamic_text — refs + RAG hits, varies per request → uncached.
     """
     blocks: list[dict] = [
-        {"type": "text", "text": SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}},
+        {"type": "text", "text": _STATIC_SYSTEM_TEXT, "cache_control": {"type": "ephemeral"}},
     ]
     if profile_text:
         blocks.append({"type": "text", "text": profile_text, "cache_control": {"type": "ephemeral"}})

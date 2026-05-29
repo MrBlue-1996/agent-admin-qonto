@@ -211,14 +211,14 @@ def test_system_prompt_has_six_rules():
 def test_build_system_blocks_caches_base_prompt_only_when_no_profile():
     blocks = _build_system_blocks(None, "")
     assert len(blocks) == 1
-    assert blocks[0]["text"] == SYSTEM_PROMPT
+    assert blocks[0]["text"].startswith(SYSTEM_PROMPT)
     assert blocks[0]["cache_control"] == {"type": "ephemeral"}
 
 
 def test_build_system_blocks_caches_profile_as_second_breakpoint():
     blocks = _build_system_blocks("Profil business: {...}", "")
     assert len(blocks) == 2
-    assert blocks[0]["text"] == SYSTEM_PROMPT
+    assert blocks[0]["text"].startswith(SYSTEM_PROMPT)
     assert blocks[0]["cache_control"] == {"type": "ephemeral"}
     assert blocks[1]["text"] == "Profil business: {...}"
     assert blocks[1]["cache_control"] == {"type": "ephemeral"}
@@ -390,7 +390,7 @@ async def test_run_agent_no_tools():
     mock_create.assert_called_once()
     system_arg = mock_create.call_args.kwargs["system"]
     assert isinstance(system_arg, list)
-    assert system_arg[0]["text"] == SYSTEM_PROMPT
+    assert system_arg[0]["text"].startswith(SYSTEM_PROMPT)
     assert system_arg[0]["cache_control"] == {"type": "ephemeral"}
 
 
