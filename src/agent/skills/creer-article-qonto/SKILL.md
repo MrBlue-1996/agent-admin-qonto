@@ -26,19 +26,19 @@ Si l'article existe déjà dans Qonto, ne le recrée pas : réutilise-le.
    recherche te sert à proposer le bon article à l'utilisateur.
 
 2. **Nom** (`title`). Reprends le libellé donné, **première lettre en majuscule** (« Tournage »,
-   « Étalonnage »). Reste concis : le titre s'affiche sur les devis/factures, où Qonto le limite à
-   ~40 caractères.
+   « Étalonnage »). L'article accepte jusqu'à **120 caractères**, mais garde un titre court (idéalement
+   ≤ 40) : il s'affiche ensuite sur les devis/factures, où chaque ligne est limitée à 40 caractères.
 
-3. **Description** (`description`). Remplis-la **uniquement si l'utilisateur l'a précisée**. Sans
-   précision, laisse ce champ vide — n'invente pas de description.
+3. **Description** (`description`, ≤ 600 caractères). Remplis-la **uniquement si l'utilisateur l'a
+   précisée**. Sans précision, laisse ce champ vide — n'invente pas de description.
 
-4. **Unité** (`unit`). Choisis selon la nature de l'article, UNIQUEMENT dans cette liste Qonto
-   (valeurs reconnues pour la facturation française) :
+4. **Unité** (`unit`). Côté Qonto, le champ est **libre** ; mais privilégie ces valeurs standard
+   (reconnues par Qonto pour la facturation électronique française), choisies selon la nature :
    - prestation au temps : `day` (jour), `hour` (heure), `week`, `month`, `year` ;
    - au forfait / à la pièce : `unit` ;
    - bien au poids ou à la mesure : `kilogram`, `gram`, `meter`, `square_meter`, `liter` ;
    - lot d'articles : `number_of_articles`.
-   Si aucune ne convient vraiment, **laisse l'unité vide** — n'invente jamais une autre valeur.
+   Si aucune ne convient, **laisse l'unité vide** plutôt que d'inventer un libellé non standard.
 
 5. **Prix unitaire HT** (`unit_price_value`, **obligatoire**). Prends le tarif donné par l'utilisateur,
    en chiffres et sans symbole € (ex : « 650.00 »). **S'il n'a pas donné de prix, demande-le** : on ne
