@@ -88,6 +88,34 @@ async def test_resolver_creates_when_no_match(fake_library):
 
 
 @pytest.mark.asyncio
+async def test_resolver_uses_dominant_vat_when_item_has_none():
+    """Article auto-créé sans TVA → on applique le taux dominant de la biblio (plus '0')."""
+    library = [
+        {"id": "p1", "title": "Cadreur", "vat_rate": "0.20"},
+        {"id": "p2", "title": "Montage", "vat_rate": "0.20"},
+        {"id": "p3", "title": "Frais", "vat_rate": "0.085"},
+    ]
+    items = [{"title": "Maquillage", "quantity": 1, "unit_price": {"value": "250", "currency": "EUR"}}]  # sans vat_rate
+
+    with (
+        patch("src.agent.tools._library_resolver.list_all_products", AsyncMock(return_value=library)),
+        patch(
+            "src.agent.tools._library_resolver._semantic_match_batch",
+            AsyncMock(return_value={"Maquillage": {"action": "create_new"}}),
+        ),
+        patch(
+            "src.agent.tools._library_resolver.qonto_product_create",
+            AsyncMock(return_value={"id": "p-new", "existed": False}),
+        ) as mock_create,
+    ):
+        from src.agent.tools._library_resolver import resolve_items_to_library
+
+        await resolve_items_to_library("tenant-1", items)
+
+    assert mock_create.await_args.kwargs["vat_rate"] == "0.20"  # taux dominant, pas "0"
+
+
+@pytest.mark.asyncio
 async def test_resolver_skips_items_with_existing_product_id(fake_library):
     """Items avec product_id déjà rempli doivent être laissés intacts."""
     items = [

@@ -31,6 +31,7 @@ import anthropic
 
 from src.agent.tools.qonto_products import (
     _extract_product_title,
+    _most_common_vat_rate,
     _normalize_title,
     qonto_product_create,
 )
@@ -232,6 +233,9 @@ async def resolve_items_to_library(tenant_id: str, items: list[dict]) -> list[di
     if needs_semantic:
         titles = [str(it.get("title") or "") for it in needs_semantic]
         decisions = await _semantic_match_batch(titles, library, tenant_id=tenant_id)
+        # Taux de TVA habituel déduit de la bibliothèque déjà chargée — sert de défaut
+        # pour un article auto-créé sans TVA (au lieu de 0 %, qui serait faux).
+        default_vat = _most_common_vat_rate(library)
 
         for item in needs_semantic:
             title = str(item.get("title") or "")
@@ -248,7 +252,8 @@ async def resolve_items_to_library(tenant_id: str, items: list[dict]) -> list[di
 
             # create_new → find-or-create via qonto_product_create
             unit_price_value, currency = _extract_unit_price(item)
-            vat_rate = str(item.get("vat_rate") or "0")
+            item_vat = item.get("vat_rate")
+            vat_rate = str(item_vat).strip() if item_vat is not None and str(item_vat).strip() else default_vat
             product = await qonto_product_create(
                 tenant_id,
                 title=title,

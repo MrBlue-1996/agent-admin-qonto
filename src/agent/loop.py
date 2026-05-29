@@ -74,7 +74,7 @@ _TOOL_DISPATCH: dict[str, callable] = {
     "qonto_cancel_invoice": lambda tid, _s, inp: qonto_cancel_invoice(tid, **inp),
     "qonto_mark_invoice_paid": lambda tid, _s, inp: qonto_mark_invoice_paid(tid, **inp),
     "qonto_product_find": lambda tid, _s, inp: qonto_product_find(tid, **inp),
-    "qonto_product_create": lambda tid, _s, inp: qonto_product_create(tid, **inp),
+    "qonto_product_create": lambda tid, s, inp: qonto_product_create(tid, db=s[0], tenant_uuid=s[1], **inp),
     "qonto_pending_payments": lambda tid, _s, inp: qonto_pending_payments(tid, **inp),
     "save_memo": lambda _tid, s, inp: save_memo(s[0], s[1], **inp),
     "search_memo": lambda _tid, s, inp: search_memo(s[0], s[1], **inp),

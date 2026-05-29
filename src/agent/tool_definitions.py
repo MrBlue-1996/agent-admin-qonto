@@ -300,7 +300,12 @@ TOOLS = [
                 },
                 "vat_rate": {
                     "type": "string",
-                    "description": "Taux de TVA en décimal (ex: '0.20' pour 20%, '0.085' pour 8.5%, '0' pour exonéré).",
+                    "description": (
+                        "Taux de TVA en décimal (ex: '0.20' pour 20%, '0.085' pour 8.5%, '0' pour exonéré). "
+                        "OPTIONNEL : laisse-le vide pour appliquer automatiquement le taux habituel de "
+                        "l'utilisateur (déduit de ses articles Qonto, comme l'IBAN). Ne le renseigne QUE si "
+                        "l'utilisateur a précisé un taux. Ne devine jamais un taux."
+                    ),
                 },
                 "product_type": {
                     "type": "string",
@@ -315,14 +320,19 @@ TOOLS = [
                 },
                 "unit": {
                     "type": "string",
-                    "description": "Unité optionnelle (ex: 'day', 'hour', 'unit').",
+                    "description": (
+                        "Unité optionnelle, à choisir selon la nature de l'article : 'day' (jour), "
+                        "'hour' (heure), 'unit' (à l'unité / forfait), 'kilogram'/'gram' (poids), "
+                        "'meter'/'square_meter', 'liter', 'week'/'month'/'year', 'number_of_articles'. "
+                        "Omets ce champ si rien ne convient — n'invente pas d'autre valeur."
+                    ),
                 },
                 "description": {
                     "type": "string",
                     "description": "Description longue optionnelle de l'article.",
                 },
             },
-            "required": ["title", "unit_price_value", "vat_rate", "product_type"],
+            "required": ["title", "unit_price_value", "product_type"],
         },
     },
     {

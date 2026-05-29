@@ -375,6 +375,95 @@ async def test_product_create_returns_existing_when_title_matches_normalized():
 
 
 @pytest.mark.asyncio
+async def test_product_create_uses_provided_vat_without_harvesting():
+    """TVA fournie → utilisée telle quelle, aucune moisson (juste find + create)."""
+    responses = [
+        WSResponse(id="t", status=200, data={"products": []}),  # find
+        WSResponse(id="t", status=200, data={"product": {"id": "new-id", "title": "Montage"}}),  # create
+    ]
+    with patch("src.agent.tools.qonto_products.ws_manager") as mock_ws:
+        mock_ws.send_command = AsyncMock(side_effect=responses)
+        from src.agent.tools.qonto_products import qonto_product_create
+
+        result = await qonto_product_create(
+            "tenant-1",
+            title="Montage",
+            unit_price_value="500",
+            vat_rate="0.20",
+            product_type="service",
+        )
+
+        assert mock_ws.send_command.call_count == 2  # find + create, pas de moisson TVA
+        create_body = mock_ws.send_command.call_args_list[1][0][1].body
+        assert create_body["vat_rate"] == "0.20"
+        assert result["existed"] is False
+
+
+@pytest.mark.asyncio
+async def test_product_create_without_vat_applies_dominant_rate():
+    """TVA absente → on déduit le taux dominant des articles existants et on l'applique."""
+    responses = [
+        WSResponse(id="t", status=200, data={"products": []}),  # find (pas de doublon)
+        WSResponse(  # moisson : la bibliothèque existante
+            id="t",
+            status=200,
+            data={"products": [{"vat_rate": "0.20"}, {"vat_rate": "0.20"}, {"vat_rate": "0.085"}]},
+        ),
+        WSResponse(id="t", status=200, data={"product": {"id": "new-id", "title": "Cadrage"}}),  # create
+    ]
+    with patch("src.agent.tools.qonto_products.ws_manager") as mock_ws:
+        mock_ws.send_command = AsyncMock(side_effect=responses)
+        from src.agent.tools.qonto_products import qonto_product_create
+
+        result = await qonto_product_create(
+            "tenant-1",
+            title="Cadrage",
+            unit_price_value="700",
+            product_type="service",
+        )
+
+        assert mock_ws.send_command.call_count == 3  # find + moisson + create
+        create_body = mock_ws.send_command.call_args_list[2][0][1].body
+        assert create_body["vat_rate"] == "0.20"  # taux dominant
+        assert result["existed"] is False
+
+
+@pytest.mark.asyncio
+async def test_product_create_without_vat_and_empty_library_returns_needs_vat():
+    """TVA absente + rien pour la déduire → needs_vat, et AUCUNE création."""
+    responses = [
+        WSResponse(id="t", status=200, data={"products": []}),  # find
+        WSResponse(id="t", status=200, data={"products": []}),  # moisson : biblio vide
+    ]
+    with patch("src.agent.tools.qonto_products.ws_manager") as mock_ws:
+        mock_ws.send_command = AsyncMock(side_effect=responses)
+        from src.agent.tools.qonto_products import qonto_product_create
+
+        result = await qonto_product_create(
+            "tenant-1",
+            title="Prestation inédite",
+            unit_price_value="700",
+            product_type="service",
+        )
+
+        assert result.get("needs_vat") is True
+        assert "instruction" in result
+        assert mock_ws.send_command.call_count == 2  # find + moisson, pas de POST de création
+
+
+def test_most_common_vat_rate_picks_mode_and_ignores_blanks():
+    from src.agent.tools.qonto_products import _most_common_vat_rate
+
+    assert _most_common_vat_rate([]) is None
+    assert _most_common_vat_rate([{"vat_rate": None}, {"vat_rate": ""}, {"vat_rate": "0.085"}]) == "0.085"
+    assert _most_common_vat_rate([{"vat_rate": "0.20"}, {"vat_rate": "0.20"}, {"vat_rate": "0.085"}]) == "0.20"
+    # Égalité de fréquence → on garde le taux le plus élevé (prudent).
+    assert _most_common_vat_rate([{"vat_rate": "0.10"}, {"vat_rate": "0.20"}]) == "0.20"
+    # Entrées non-dict ignorées.
+    assert _most_common_vat_rate(["bogus", {"vat_rate": "0.055"}]) == "0.055"
+
+
+@pytest.mark.asyncio
 async def test_client_update_sends_patch():
     with patch("src.agent.tools.qonto_clients.ws_manager") as mock_ws:
         mock_ws.send_command = AsyncMock(

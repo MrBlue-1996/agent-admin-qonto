@@ -35,6 +35,13 @@ def test_skills_block_contains_client_creation_skill():
     assert "qonto_client_find" in SKILLS_BLOCK
 
 
+def test_skills_block_contains_article_creation_skill():
+    # Le skill creer-article-qonto doit être chargé, avec les outils réels qu'il appelle.
+    assert "creer-article-qonto" in SKILLS_BLOCK
+    assert "qonto_product_find" in SKILLS_BLOCK
+    assert "qonto_product_create" in SKILLS_BLOCK
+
+
 def test_skills_block_folded_into_static_system_text():
     # Les skills sont fusionnés dans le bloc système statique (pas un bloc séparé),
     # pour ne pas ajouter un 5e point de cache.
