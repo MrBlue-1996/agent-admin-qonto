@@ -42,6 +42,12 @@ def test_skills_block_contains_article_creation_skill():
     assert "qonto_product_create" in SKILLS_BLOCK
 
 
+def test_skills_block_contains_quote_creation_skill():
+    # Le skill orchestrateur devis est chargé et appelle qonto_create_quote.
+    assert "creer-devis-qonto" in SKILLS_BLOCK
+    assert "qonto_create_quote" in SKILLS_BLOCK
+
+
 def test_skills_block_folded_into_static_system_text():
     # Les skills sont fusionnés dans le bloc système statique (pas un bloc séparé),
     # pour ne pas ajouter un 5e point de cache.
