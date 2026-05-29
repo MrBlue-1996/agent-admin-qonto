@@ -23,7 +23,7 @@
 VPS HOSTINGER (backend central, mutualisé)
 ├── FastAPI
 │   ├── Webhook Telegram (1 bot pour tous les clients)
-│   ├── Agent Claude SDK (Haiku 90% / Sonnet 10%)
+│   ├── Agent Claude — SDK Anthropic + boucle d'outils maison (Haiku 90% / Sonnet 10%)
 │   ├── Whisper (transcription vocale)
 │   ├── RAG pgvector (mémoire business)
 │   ├── Stripe (billing)
@@ -47,7 +47,7 @@ RAILWAY (1 proxy par client, ~5$/mois)
 
 - **Backend** : Python 3.12, FastAPI, SQLAlchemy async, Alembic
 - **DB** : PostgreSQL 16 + pgvector (vecteurs 1536d, OpenAI `text-embedding-3-small`)
-- **Agent** : Anthropic Claude SDK (routage Haiku/Sonnet selon complexité)
+- **Agent** : SDK Anthropic (Client SDK) + boucle d'outils maison dans `src/agent/loop.py` (routage Haiku/Sonnet selon complexité)
 - **Voix** : OpenAI Whisper API
 - **Telegram** : `python-telegram-bot` v21+ (webhook)
 - **Billing** : Stripe (checkout + subscriptions + webhooks)

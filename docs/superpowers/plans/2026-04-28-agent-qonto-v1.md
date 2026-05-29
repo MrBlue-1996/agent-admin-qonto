@@ -2,6 +2,11 @@
 
 > **Status: All 16 tasks implemented. Issues open on GitHub — need closing after final verification.**
 
+> **Note (2026-05-28) :** plan historique. Il mentionne `claude-agent-sdk` / « Claude Agent SDK »,
+> mais l'implémentation finale utilise le **SDK Anthropic brut** (`anthropic`, `client.messages.create()`)
+> avec une boucle d'outils écrite à la main dans `src/agent/loop.py`. Une migration vers l'Agent SDK a été
+> évaluée puis écartée. Le corps ci-dessous est laissé tel quel pour l'historique.
+
 **Goal:** Build a Telegram AI agent for French freelancers to manage Qonto quotes, invoices, and business memory via voice and text.
 
 **Architecture:** FastAPI backend with Claude Agent SDK, PostgreSQL+pgvector for multi-tenant storage and RAG, Redis for queuing, Whisper API for voice transcription. Each client gets a Railway proxy that holds their Qonto API key. Communication via WebSocket. Stripe for billing.

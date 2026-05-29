@@ -13,7 +13,7 @@ TON VPS HOSTINGER (8GB RAM, 2 vCPU, 100GB)
 +-- Docker Compose
 |   +-- FastAPI (backend principal)
 |   |   +-- Bot Telegram (webhook, 1 bot pour tous les clients)
-|   |   +-- Agent SDK Claude (Haiku 90% / Sonnet 10%)
+|   |   +-- Agent Claude — SDK Anthropic + boucle d'outils maison (Haiku 90% / Sonnet 10%)
 |   |   +-- Whisper API OpenAI (transcription vocale)
 |   |   +-- RAG engine (memoire business par client)
 |   |   +-- Stripe (billing + webhooks)
@@ -35,8 +35,9 @@ RAILWAY CLIENT (1 par client, ~5$/mois)
 - Token partage genere a l'onboarding, stocke dans les variables d'env Railway du client
 - Health check toutes les 6h, notification client apres 3 echecs consecutifs
 
-## Agent SDK Claude
+## Agent Claude (SDK Anthropic, boucle d'outils maison)
 
+- **Implémentation** : SDK Python `anthropic` (`client.messages.create()`) + boucle d'outils écrite à la main dans `src/agent/loop.py`. Pas le `claude-agent-sdk`.
 - **Instanciation** : stateless, 1 agent par requete, historique en DB
 - **Contexte par requete** : 10 derniers messages + top 5 resultats RAG
 - **Confirmation obligatoire** avant chaque ecriture Qonto (meme comportement que le skill existant)
@@ -156,7 +157,7 @@ RAILWAY CLIENT (1 par client, ~5$/mois)
 | Composant | Technologie |
 |---|---|
 | Backend principal | Python / FastAPI |
-| Agent IA | Claude Agent SDK (Haiku + Sonnet) |
+| Agent IA | SDK Anthropic (Client SDK) + boucle d'outils maison (Haiku + Sonnet) |
 | Transcription vocale | Whisper API (OpenAI) |
 | Base de donnees | PostgreSQL + pgvector |
 | File d'attente | Redis |
