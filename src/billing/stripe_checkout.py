@@ -48,6 +48,12 @@ async def create_checkout_session(
             "tenant_id": str(tenant_id),
             "plan": plan,
         },
+        subscription_data={
+            "metadata": {
+                "tenant_id": str(tenant_id),
+                "plan": plan,
+            }
+        },
         success_url=success_url or f"{settings.webhook_base_url}/billing/success",
         cancel_url=f"{settings.webhook_base_url}/billing/cancel",
     )

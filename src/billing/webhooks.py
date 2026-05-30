@@ -17,6 +17,14 @@ PLAN_LIMITS = {
     "pro": -1,  # unlimited
 }
 
+STATUS_MAP = {
+    "active": "active",
+    "paused": "paused",
+    "canceled": "canceled",
+    "past_due": "paused",
+    "unpaid": "paused",
+}
+
 
 async def handle_stripe_webhook(payload: bytes, sig_header: str, session: AsyncSession) -> None:
     """Verify Stripe webhook signature and dispatch to event handlers."""
@@ -29,10 +37,16 @@ async def handle_stripe_webhook(payload: bytes, sig_header: str, session: AsyncS
 
     if event.type == "checkout.session.completed":
         await _handle_checkout_completed(obj, session)
+    elif event.type == "customer.subscription.created":
+        await _handle_subscription_created(obj, session)
     elif event.type == "customer.subscription.deleted":
         await _handle_subscription_deleted(obj, session)
     elif event.type == "customer.subscription.updated":
         await _handle_subscription_updated(obj, session)
+    elif event.type == "invoice.payment_succeeded":
+        await _handle_invoice_payment_succeeded(obj, session)
+    elif event.type == "invoice.payment_failed":
+        await _handle_invoice_payment_failed(obj, session)
 
 
 def _to_plain_dict(obj):
@@ -141,6 +155,66 @@ async def _handle_subscription_deleted(stripe_sub: dict, session: AsyncSession) 
         await session.commit()
 
 
+async def _handle_subscription_created(stripe_sub: dict, session: AsyncSession) -> None:
+    """Create a local subscription if the checkout webhook did not arrive."""
+    stripe_subscription_id = stripe_sub.get("id", "") or ""
+    if not stripe_subscription_id:
+        return
+
+    existing = (
+        await session.execute(
+            select(Subscription).where(Subscription.stripe_subscription_id == stripe_subscription_id)
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        return
+
+    metadata = stripe_sub.get("metadata", {}) or {}
+    tenant_id_raw = metadata.get("tenant_id")
+    plan = metadata.get("plan", "solo")
+    if not tenant_id_raw:
+        return
+    try:
+        tenant_id = uuid.UUID(tenant_id_raw)
+    except (ValueError, TypeError):
+        return
+
+    tenant = (await session.execute(select(Tenant).where(Tenant.id == tenant_id))).scalar_one_or_none()
+    if tenant is None:
+        return
+
+    status = STATUS_MAP.get(stripe_sub.get("status", "active"), stripe_sub.get("status", "active"))
+    actions_limit = PLAN_LIMITS.get(plan, 50)
+    stripe_customer_id = stripe_sub.get("customer", "") or ""
+
+    tenant_subscription = (
+        await session.execute(select(Subscription).where(Subscription.tenant_id == tenant.id))
+    ).scalar_one_or_none()
+    if tenant_subscription is not None:
+        tenant_subscription.stripe_customer_id = stripe_customer_id
+        tenant_subscription.stripe_subscription_id = stripe_subscription_id
+        tenant_subscription.plan = plan
+        tenant_subscription.status = status
+        tenant_subscription.actions_limit = actions_limit
+    else:
+        session.add(
+            Subscription(
+                tenant_id=tenant.id,
+                stripe_customer_id=stripe_customer_id,
+                stripe_subscription_id=stripe_subscription_id,
+                plan=plan,
+                status=status,
+                actions_used=0,
+                actions_limit=actions_limit,
+            )
+        )
+
+    if tenant.onboarding_step != "active":
+        tenant.onboarding_step = "paid"
+
+    await session.commit()
+
+
 async def _handle_subscription_updated(stripe_sub: dict, session: AsyncSession) -> None:
     """Update plan and status on subscription update."""
     stripe_subscription_id = stripe_sub.get("id", "")
@@ -153,13 +227,40 @@ async def _handle_subscription_updated(stripe_sub: dict, session: AsyncSession) 
     if subscription is None:
         return
 
-    # Map Stripe statuses to our statuses
-    status_map = {
-        "active": "active",
-        "paused": "paused",
-        "canceled": "canceled",
-        "past_due": "paused",
-        "unpaid": "paused",
-    }
-    subscription.status = status_map.get(new_status, new_status)
+    subscription.status = STATUS_MAP.get(new_status, new_status)
+    await session.commit()
+
+
+async def _handle_invoice_payment_succeeded(invoice: dict, session: AsyncSession) -> None:
+    """Reset monthly usage when Stripe confirms a renewal payment."""
+    stripe_subscription_id = invoice.get("subscription", "") or ""
+    if not stripe_subscription_id:
+        return
+
+    result = await session.execute(
+        select(Subscription).where(Subscription.stripe_subscription_id == stripe_subscription_id)
+    )
+    subscription = result.scalar_one_or_none()
+    if subscription is None:
+        return
+
+    subscription.actions_used = 0
+    subscription.status = "active"
+    await session.commit()
+
+
+async def _handle_invoice_payment_failed(invoice: dict, session: AsyncSession) -> None:
+    """Pause usage when Stripe cannot collect the subscription renewal."""
+    stripe_subscription_id = invoice.get("subscription", "") or ""
+    if not stripe_subscription_id:
+        return
+
+    result = await session.execute(
+        select(Subscription).where(Subscription.stripe_subscription_id == stripe_subscription_id)
+    )
+    subscription = result.scalar_one_or_none()
+    if subscription is None:
+        return
+
+    subscription.status = "paused"
     await session.commit()

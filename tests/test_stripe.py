@@ -76,6 +76,8 @@ async def test_create_checkout_session_returns_url():
     assert call_kwargs["metadata"]["tenant_id"] == str(tenant_id)
     assert "telegram_user_id" not in call_kwargs["metadata"]
     assert call_kwargs["metadata"]["plan"] == "solo"
+    assert call_kwargs["subscription_data"]["metadata"]["tenant_id"] == str(tenant_id)
+    assert call_kwargs["subscription_data"]["metadata"]["plan"] == "solo"
     assert call_kwargs["mode"] == "subscription"
 
 
@@ -337,6 +339,89 @@ async def test_webhook_subscription_updated_status(db_session: AsyncSession):
     result = await db_session.execute(select(Subscription).where(Subscription.tenant_id == tenant.id))
     sub = result.scalar_one_or_none()
     assert sub.status == "paused"
+
+
+# ---------------------------------------------------------------------------
+# handle_stripe_webhook — invoice payment lifecycle
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_webhook_invoice_payment_succeeded_resets_usage(db_session: AsyncSession):
+    """invoice.payment_succeeded should reset usage and reactivate the subscription."""
+    tenant, _ = await _create_tenant_and_user(db_session, telegram_user_id=445)
+    await _create_subscription(
+        db_session,
+        tenant.id,
+        actions_used=37,
+        stripe_subscription_id="sub_invoice_ok",
+    )
+
+    fake_event = MagicMock()
+    fake_event.type = "invoice.payment_succeeded"
+    fake_event.data.object = {"subscription": "sub_invoice_ok"}
+
+    with patch("src.billing.webhooks.stripe.Webhook.construct_event", return_value=fake_event):
+        await handle_stripe_webhook(b"payload", "sig_header", db_session)
+
+    from sqlalchemy import select
+
+    result = await db_session.execute(select(Subscription).where(Subscription.tenant_id == tenant.id))
+    sub = result.scalar_one_or_none()
+    assert sub.actions_used == 0
+    assert sub.status == "active"
+
+
+@pytest.mark.asyncio
+async def test_webhook_invoice_payment_failed_pauses_subscription(db_session: AsyncSession):
+    """invoice.payment_failed should pause the subscription."""
+    tenant, _ = await _create_tenant_and_user(db_session, telegram_user_id=446)
+    await _create_subscription(db_session, tenant.id, stripe_subscription_id="sub_invoice_failed")
+
+    fake_event = MagicMock()
+    fake_event.type = "invoice.payment_failed"
+    fake_event.data.object = {"subscription": "sub_invoice_failed"}
+
+    with patch("src.billing.webhooks.stripe.Webhook.construct_event", return_value=fake_event):
+        await handle_stripe_webhook(b"payload", "sig_header", db_session)
+
+    from sqlalchemy import select
+
+    result = await db_session.execute(select(Subscription).where(Subscription.tenant_id == tenant.id))
+    sub = result.scalar_one_or_none()
+    assert sub.status == "paused"
+
+
+@pytest.mark.asyncio
+async def test_webhook_subscription_created_fallback_creates_subscription(db_session: AsyncSession):
+    """customer.subscription.created should create the row if checkout was missed."""
+    tenant, _ = await _create_tenant_and_user(db_session, telegram_user_id=447)
+
+    fake_event = MagicMock()
+    fake_event.type = "customer.subscription.created"
+    fake_event.data.object = {
+        "id": "sub_created",
+        "customer": "cus_created",
+        "status": "active",
+        "metadata": {"tenant_id": str(tenant.id), "plan": "pro"},
+    }
+
+    with patch("src.billing.webhooks.stripe.Webhook.construct_event", return_value=fake_event):
+        await handle_stripe_webhook(b"payload", "sig_header", db_session)
+
+    from sqlalchemy import select
+
+    result = await db_session.execute(select(Subscription).where(Subscription.tenant_id == tenant.id))
+    sub = result.scalar_one_or_none()
+    assert sub is not None
+    assert sub.stripe_customer_id == "cus_created"
+    assert sub.stripe_subscription_id == "sub_created"
+    assert sub.plan == "pro"
+    assert sub.status == "active"
+    assert sub.actions_limit == -1
+
+    await db_session.refresh(tenant)
+    assert tenant.onboarding_step == "paid"
 
 
 # ---------------------------------------------------------------------------
